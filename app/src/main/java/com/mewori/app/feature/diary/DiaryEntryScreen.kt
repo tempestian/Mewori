@@ -80,6 +80,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -579,6 +580,21 @@ fun DiaryEntryScreen(
             var diaryTextLayout by remember(uiState.epochDay, diaryPaperStyle) {
                 mutableStateOf<TextLayoutResult?>(null)
             }
+            var diaryHintLayout by remember(uiState.epochDay, diaryPaperStyle) {
+                mutableStateOf<TextLayoutResult?>(null)
+            }
+            val diaryTextMeasurer = rememberTextMeasurer()
+            val diaryMeasuredStepPx = remember(diaryAlignedStyle, diaryDensity) {
+                val sample = diaryTextMeasurer.measure(
+                    text = "A\nA",
+                    style = diaryAlignedStyle,
+                )
+                if (sample.lineCount >= 2) {
+                    (sample.getLineBaseline(1) - sample.getLineBaseline(0)).takeIf { it > 0f }
+                } else {
+                    null
+                }
+            }
             val nextDiaryPaperStyle = when (diaryPaperStyle) {
                 DiaryPaperStyle.LINED -> DiaryPaperStyle.DOTTED
                 DiaryPaperStyle.DOTTED -> DiaryPaperStyle.PLAIN
@@ -689,25 +705,30 @@ fun DiaryEntryScreen(
                                 .drawBehind {
                                     if (diaryPaperStyle == DiaryPaperStyle.PLAIN) return@drawBehind
                                     val stepPx = diaryStepDp.toPx()
+                                    val effectiveStepPx = diaryMeasuredStepPx ?: stepPx
                                     val baselineGapPx = 3.dp.toPx()
                                     val strokePx = 1.dp.toPx()
-                                    val layout = diaryTextLayout
+                                    val layout = if (localContent.isEmpty()) {
+                                        diaryHintLayout ?: diaryTextLayout
+                                    } else {
+                                        diaryTextLayout
+                                    }
 
                                     val lineYs = mutableListOf<Float>()
                                     if (layout != null && layout.lineCount > 0) {
                                         for (i in 0 until layout.lineCount) {
                                             lineYs += layout.getLineBaseline(i) + baselineGapPx
                                         }
-                                        var nextY = lineYs.last() + stepPx
+                                        var nextY = lineYs.last() + effectiveStepPx
                                         while (nextY < size.height) {
                                             lineYs += nextY
-                                            nextY += stepPx
+                                            nextY += effectiveStepPx
                                         }
                                     } else {
-                                        var y = stepPx
+                                        var y = effectiveStepPx
                                         while (y < size.height) {
                                             lineYs += y
-                                            y += stepPx
+                                            y += effectiveStepPx
                                         }
                                     }
 
@@ -766,6 +787,7 @@ fun DiaryEntryScreen(
                                 Text(
                                     text = stringResource(id = R.string.diary_content_hint),
                                     style = diaryAlignedStyle.copy(color = colors.inkMuted),
+                                    onTextLayout = { diaryHintLayout = it },
                                 )
                             }
                             BasicTextField(

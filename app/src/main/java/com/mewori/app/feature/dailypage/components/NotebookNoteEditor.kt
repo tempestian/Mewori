@@ -31,6 +31,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -71,6 +72,7 @@ fun NotebookNoteEditor(
     var bringIntoViewJob by remember(pageKey) { mutableStateOf<Job?>(null) }
     var debouncedPreviewText by remember(pageKey) { mutableStateOf(persistedText) }
     var lastLayoutResult by remember(pageKey) { mutableStateOf<TextLayoutResult?>(null) }
+    var hintLayoutResult by remember(pageKey) { mutableStateOf<TextLayoutResult?>(null) }
 
     LaunchedEffect(pageKey, persistedText, isLoaded) {
         if (!hasLocalEdits && fieldValue.text != persistedText) {
@@ -126,6 +128,18 @@ fun NotebookNoteEditor(
         ),
         platformStyle = PlatformTextStyle(includeFontPadding = false),
     )
+    val textMeasurer = rememberTextMeasurer()
+    val measuredLineStepPx = remember(alignedTextStyle, density) {
+        val sample = textMeasurer.measure(
+            text = "A\nA",
+            style = alignedTextStyle,
+        )
+        if (sample.lineCount >= 2) {
+            (sample.getLineBaseline(1) - sample.getLineBaseline(0)).takeIf { it > 0f }
+        } else {
+            null
+        }
+    }
 
     fun bringOffsetIntoView(
         layout: TextLayoutResult,
@@ -154,16 +168,21 @@ fun NotebookNoteEditor(
                 .defaultMinSize(minHeight = minPaperHeight)
                 .drawBehind {
                     val stepPx = metrics.lineSpacing.toPx()
+                    val effectiveStepPx = measuredLineStepPx ?: stepPx
                     val topPx = topPadding.toPx()
                     val baselineGapPx = 3.dp.toPx()
                     val strokePx = 1.dp.toPx()
-                    val layout = lastLayoutResult
+                    val layout = if (fieldValue.text.isEmpty()) {
+                        hintLayoutResult ?: lastLayoutResult
+                    } else {
+                        lastLayoutResult
+                    }
 
                     val lineYs = mutableListOf<Float>()
                     if (layout != null && layout.lineCount > 0) {
                         val firstY = topPx + layout.getLineBaseline(0) + baselineGapPx
                         if (template == PageTemplate.PASTEL_GRID || template == PageTemplate.CREAM_DOTTED) {
-                            val aboveFirst = firstY - stepPx
+                            val aboveFirst = firstY - effectiveStepPx
                             if (aboveFirst >= 2f) {
                                 lineYs += aboveFirst
                             }
@@ -171,16 +190,16 @@ fun NotebookNoteEditor(
                         for (i in 0 until layout.lineCount) {
                             lineYs += topPx + layout.getLineBaseline(i) + baselineGapPx
                         }
-                        var nextY = lineYs.last() + stepPx
+                        var nextY = lineYs.last() + effectiveStepPx
                         while (nextY < size.height) {
                             lineYs += nextY
-                            nextY += stepPx
+                            nextY += effectiveStepPx
                         }
                     } else {
-                        var y = topPx + stepPx
+                        var y = topPx + effectiveStepPx
                         while (y < size.height) {
                             lineYs += y
-                            y += stepPx
+                            y += effectiveStepPx
                         }
                     }
 
@@ -270,6 +289,7 @@ fun NotebookNoteEditor(
                     text = hintText,
                     style = alignedTextStyle,
                     color = colors.inkMuted,
+                    onTextLayout = { hintLayoutResult = it },
                 )
             }
             BasicTextField(
