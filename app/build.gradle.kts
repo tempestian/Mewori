@@ -9,8 +9,8 @@ plugins {
     alias(libs.plugins.hilt.android)
 }
 
-val appVersionName = providers.gradleProperty("meworiVersionName").orElse("0.5.2").get()
-val appVersionCode = providers.gradleProperty("meworiVersionCode").map(String::toInt).orElse(26).get()
+val appVersionName = providers.gradleProperty("meworiVersionName").orElse("0.5.3").get()
+val appVersionCode = providers.gradleProperty("meworiVersionCode").map(String::toInt).orElse(27).get()
 
 val keystorePath = providers.environmentVariable("MEWORI_KEYSTORE_PATH").orNull
 val keystorePassword = providers.environmentVariable("MEWORI_KEYSTORE_PASSWORD").orNull

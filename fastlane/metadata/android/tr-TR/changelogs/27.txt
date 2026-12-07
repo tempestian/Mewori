@@ -1,0 +1,5 @@
+- Ajanda ve Günlük'te genişletilebilir çıkartma paneli ve sayfaya sabitlenen çıkartmalar
+- Not düzenlerken klavye gizleme ve metin seçimi kaydırma davranışları iyileştirildi
+- Defter ve Günlük'te çizgili/noktalı satır hizalaması boş sayfalarda bile tam oturacak şekilde düzeltildi
+- Xiaomi MIUI/HyperOS cihazlardaki widget çökme sorunu giderildi
+- Not: v0.5.2 ve öncesinde ana ekrana eklenen eski widget'ların bir kez kaldırılıp yeniden eklenmesi gerekebilir

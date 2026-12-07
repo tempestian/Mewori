@@ -1,0 +1,5 @@
+- Expandable sticker picker sheet and page-anchored stickers in Planner & Diary
+- Improved keyboard dismissal and text selection scrolling while editing notes
+- Aligned ruled and dotted notebook/diary lines accurately even on empty pages
+- Fixed Xiaomi MIUI/HyperOS widget crash by moving widget providers under the runtime package
+- Note: Existing home screen widgets from v0.5.2 or earlier may need to be re-added once

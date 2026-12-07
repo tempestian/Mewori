@@ -1,0 +1,5 @@
+- Erweiterbares Sticker-Panel und seitenverankerte Sticker in Planer & Tagebuch
+- Verbessertes Ausblenden der Tastatur und flüssigeres Scrollen bei Textauswahl
+- Präzise Ausrichtung der linierten und gepunkteten Notiz-/Tagebuchzeilen auch auf leeren Seiten
+- Xiaomi-MIUI/HyperOS-Widget-Absturz durch Umzug der Widget-Provider in das Laufzeit-Paket behoben
+- Hinweis: Bestehende Startbildschirm-Widgets aus v0.5.2 oder älter müssen ggf. einmal neu hinzugefügt werden
