@@ -37,7 +37,7 @@ fun CalendarMonthHeader(
     modifier: Modifier = Modifier,
 ) {
     val colors = MeworiThemeTokens.colors
-    val currentLocale = Locale.getDefault()
+    val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val monthTitle = remember(displayedMonth, currentLocale) {
         val formatter = DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale)
         displayedMonth.format(formatter).replaceFirstChar { ch ->

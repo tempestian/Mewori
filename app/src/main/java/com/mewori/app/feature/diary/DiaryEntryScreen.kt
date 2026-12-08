@@ -178,9 +178,10 @@ fun DiaryEntryScreen(
         }
     }
 
-    val currentLocale = Locale.getDefault()
-    val dayNumberText = remember(uiState.date) {
-        String.format(Locale.getDefault(), "%02d", uiState.date.dayOfMonth)
+    val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
+    val voiceNoteDefaultTitleFormat = stringResource(id = R.string.voice_note_default_title, "%1\$s")
+    val dayNumberText = remember(uiState.date, currentLocale) {
+        String.format(currentLocale, "%02d", uiState.date.dayOfMonth)
     }
     val monthYearText = remember(uiState.date, currentLocale) {
         uiState.date.format(DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale))
@@ -1020,7 +1021,7 @@ fun DiaryEntryScreen(
                                     val timeLabel = LocalTime.now()
                                         .format(DateTimeFormatter.ofPattern("HH:mm"))
                                     viewModel.onAddVoiceNote(
-                                        title = context.getString(R.string.voice_note_default_title, timeLabel),
+                                        title = String.format(currentLocale, voiceNoteDefaultTitleFormat, timeLabel),
                                         filePath = result.filePath,
                                         durationMillis = result.durationMillis,
                                     )

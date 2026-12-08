@@ -115,7 +115,7 @@ fun CalendarScreen(
         viewModel.onNextMonth()
     }
 
-    val currentLocale = java.util.Locale.getDefault()
+    val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val weekdayLabels = remember(uiState.weekStartsOnMonday, currentLocale) {
         val order = if (uiState.weekStartsOnMonday) {
             listOf(

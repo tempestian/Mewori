@@ -147,7 +147,7 @@ fun SettingsScreen(
     val oemGuidance = remember(context) { BatteryOptimizationHelper.manufacturerGuidance(context) }
     val availableFonts = remember(context) { AssetFontLoader.availableFonts(context) }
     val selectedTemplate = PageTemplate.fromId(prefs.defaultTemplateId)
-    val currentLocale = Locale.getDefault()
+    val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val dateFormatter = remember(currentLocale) {
         DateTimeFormatter.ofPattern("d MMM yyyy", currentLocale)
     }

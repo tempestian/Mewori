@@ -68,7 +68,7 @@ internal fun DiaryReferencesSection(
     modifier: Modifier = Modifier,
 ) {
     val colors = MeworiThemeTokens.colors
-    val currentLocale = Locale.getDefault()
+    val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val dateFormatter = remember(currentLocale) {
         DateTimeFormatter.ofPattern("d MMM yyyy", currentLocale)
     }
@@ -285,7 +285,7 @@ internal fun DiaryReferencePickerDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
-    val currentLocale = Locale.getDefault()
+    val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val dateFormatter = remember(currentLocale) {
         DateTimeFormatter.ofPattern("d MMM yyyy, EEE", currentLocale)
     }

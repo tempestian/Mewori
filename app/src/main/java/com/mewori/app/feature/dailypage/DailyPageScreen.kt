@@ -431,7 +431,8 @@ fun DailyPageScreen(
         voiceNoteAudioPickerLauncher.launch(AlarmSoundPickerHelper.buildSafAudioPickerIntent())
     }
 
-    val currentLocale = Locale.getDefault()
+    val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
+    val voiceNoteDefaultTitleFormat = stringResource(id = R.string.voice_note_default_title, "%1\$s")
     val formattedDate = remember(uiState.date, currentLocale) {
         val formatter = DateTimeFormatter.ofPattern("d MMM yyyy, EEE", currentLocale)
         uiState.date.format(formatter)
@@ -730,8 +731,9 @@ fun DailyPageScreen(
                                         if (result != null) {
                                             val timeLabel = LocalTime.now()
                                                 .format(DateTimeFormatter.ofPattern("HH:mm"))
+                                            val voiceTitleTemplate = voiceNoteDefaultTitleFormat
                                             viewModel.onAddVoiceNote(
-                                                title = context.getString(R.string.voice_note_default_title, timeLabel),
+                                                title = String.format(currentLocale, voiceTitleTemplate, timeLabel),
                                                 filePath = result.filePath,
                                                 durationMillis = result.durationMillis,
                                             )

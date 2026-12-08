@@ -62,7 +62,7 @@ fun DiaryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = MeworiThemeTokens.colors
-    val currentLocale = Locale.getDefault()
+    val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val dateFormatter = remember(currentLocale) {
         DateTimeFormatter.ofPattern("d MMM yyyy, EEE", currentLocale)
     }

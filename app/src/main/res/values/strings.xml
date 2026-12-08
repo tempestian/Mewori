@@ -305,7 +305,7 @@
     <string name="settings_calendar_section">Calendar</string>
     <string name="settings_about_section">About</string>
     <string name="settings_version_label">Mewori v%1$s</string>
-    <string name="settings_offline_note">100% offline. Your notes, drawings, and voice memos stay only on your device.</string>
+    <string name="settings_offline_note" formatted="false">100% offline. Your notes, drawings, and voice memos stay only on your device.</string>
 
     <string name="media_add_photo">Photo</string>
     <string name="media_add_video">Video</string>

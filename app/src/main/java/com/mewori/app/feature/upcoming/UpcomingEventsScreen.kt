@@ -140,7 +140,7 @@ fun UpcomingEventsScreen(
         if (permissionStatus.allGranted) showPermissionDialog = false
     }
 
-    val currentLocale = Locale.getDefault()
+    val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val dateFormatter = remember(currentLocale) {
         DateTimeFormatter.ofPattern("d MMM yyyy, EEE", currentLocale)
     }
@@ -1167,7 +1167,7 @@ private fun PlannedEventEditorDialog(
                     ) {
                         Text(
                             text = String.format(
-                                Locale.getDefault(),
+                                androidx.compose.ui.text.intl.Locale.current.platformLocale,
                                 "%02d:%02d",
                                 state.remindHour,
                                 state.remindMinute,

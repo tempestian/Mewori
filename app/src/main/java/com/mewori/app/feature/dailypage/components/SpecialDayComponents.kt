@@ -76,7 +76,7 @@ fun repeatDisplayLabel(
     val base = stringResource(id = repeatRule.labelRes)
     if (repeatRule != SpecialDayRepeat.WEEKLY) return base
     if (selectedWeekdays.isEmpty()) return base
-    val locale = Locale.getDefault()
+    val locale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val daysText = if (selectedWeekdays.size == 1) {
         selectedWeekdays.first().getDisplayName(TextStyle.FULL, locale)
     } else {
@@ -95,7 +95,7 @@ fun SpecialDayRepeatSelector(
     modifier: Modifier = Modifier,
 ) {
     val colors = MeworiThemeTokens.colors
-    val locale = Locale.getDefault()
+    val locale = androidx.compose.ui.text.intl.Locale.current.platformLocale
 
     Column(
         modifier = modifier,
