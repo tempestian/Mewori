@@ -289,7 +289,6 @@ class DiaryEntryViewModel @Inject constructor(
 
     fun onDeleteEntry() {
         val epochDay = epochDayFlow.value
-        val currentState = uiState.value
         viewModelScope.launch {
             diaryRepository.deleteEntry(epochDay)
             mediaAttachmentRepository.deleteAttachmentsForPage(epochDay, DIARY_MEDIA_PAGE_INDEX)
@@ -298,19 +297,21 @@ class DiaryEntryViewModel @Inject constructor(
                 pageIndex = DIARY_MEDIA_PAGE_INDEX,
                 surfaceType = StickerSurfaceType.DIARY,
             )
-            currentState.voiceNotes.forEach { voice ->
-                voiceNoteRepository.deleteVoiceNote(voice)
-            }
+            voiceNoteRepository.deleteVoiceNotesForPage(epochDay, DIARY_MEDIA_PAGE_INDEX)
             MeworiWidgetProvider.requestUpdate(appContext)
         }
     }
 
-    fun onAddMedia(type: MediaType, filePath: String, thumbnailPath: String? = null) {
-        val epochDay = epochDayFlow.value
+    fun onAddMedia(
+        targetEpochDay: Long,
+        type: MediaType,
+        filePath: String,
+        thumbnailPath: String? = null,
+    ) {
         viewModelScope.launch {
             mediaAttachmentRepository.addAttachment(
                 MediaAttachment(
-                    epochDay = epochDay,
+                    epochDay = targetEpochDay,
                     pageIndex = DIARY_MEDIA_PAGE_INDEX,
                     type = type,
                     filePath = filePath,
@@ -332,12 +333,16 @@ class DiaryEntryViewModel @Inject constructor(
         }
     }
 
-    fun onAddVoiceNote(title: String, filePath: String, durationMillis: Long) {
-        val epochDay = epochDayFlow.value
+    fun onAddVoiceNote(
+        targetEpochDay: Long,
+        title: String,
+        filePath: String,
+        durationMillis: Long,
+    ) {
         viewModelScope.launch {
             voiceNoteRepository.addVoiceNote(
                 VoiceNoteItem(
-                    epochDay = epochDay,
+                    epochDay = targetEpochDay,
                     pageIndex = DIARY_MEDIA_PAGE_INDEX,
                     title = title,
                     filePath = filePath,

@@ -115,6 +115,7 @@ import com.mewori.app.feature.dailypage.components.TodoNotebookHeader
 import com.mewori.app.feature.dailypage.components.VoiceNotesSection
 import com.mewori.app.ui.theme.MeworiThemeTokens
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -149,15 +150,22 @@ fun DailyPageScreen(
     val voicePlayer = remember { VoiceNotePlayer() }
     val pageTurnSoundPlayer = remember(context) { PageTurnSoundPlayer.get(context) }
     var isRecording by remember { mutableStateOf(false) }
+    var recordingEpochDay by remember { mutableStateOf<Long?>(null) }
+    var recordingPageIndex by remember { mutableIntStateOf(0) }
     var playingVoiceNoteId by remember { mutableStateOf<Long?>(null) }
 
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
+    var pendingCameraEpochDay by remember { mutableStateOf<Long?>(null) }
+    var pendingCameraPageIndex by remember { mutableIntStateOf(0) }
     var pendingCameraTarget by remember { mutableStateOf(PendingCameraTarget.PAGE_BACKGROUND) }
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
         if (isRecording) {
             voiceRecorder.stopAndRelease()
             isRecording = false
+            recordingEpochDay = null
+            recordingPageIndex = 0
         }
         if (playingVoiceNoteId != null) {
             voicePlayer.stop()
@@ -266,11 +274,14 @@ fun DailyPageScreen(
             val uri = result.data?.data
             if (uri != null) {
                 val title = AlarmSoundPickerHelper.resolveSoundTitle(context, uri)
-                val epochDay = uiState.epochDay
+                val targetEpochDay = uiState.epochDay
+                val targetPageIndex = uiState.pageIndexForSlot(uiState.activePageSlot)
                 scope.launch {
-                    val copiedPath = LocalPhotoStorage.importAudioFile(context, uri, epochDay)
+                    val copiedPath = LocalPhotoStorage.importAudioFile(context, uri, targetEpochDay)
                     if (copiedPath != null) {
                         viewModel.onAddVoiceNote(
+                            targetEpochDay = targetEpochDay,
+                            targetPageIndex = targetPageIndex,
                             title = title,
                             filePath = copiedPath,
                             durationMillis = 0L,
@@ -286,11 +297,11 @@ fun DailyPageScreen(
     ) { uri ->
         if (uri != null) {
             val previousPath = uiState.page.backgroundImageUri
-            val epochDay = uiState.epochDay
+            val targetEpochDay = uiState.epochDay
             scope.launch {
-                val savedPath = LocalPhotoStorage.importPickedImage(context, uri, epochDay)
+                val savedPath = LocalPhotoStorage.importPickedImage(context, uri, targetEpochDay)
                 if (savedPath != null) {
-                    viewModel.onBackgroundImageChanged(savedPath)
+                    viewModel.onBackgroundImageChanged(targetEpochDay, savedPath)
                     LocalPhotoStorage.deleteLocalImage(previousPath)
                 }
             }
@@ -301,11 +312,17 @@ fun DailyPageScreen(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri != null) {
-            val epochDay = uiState.epochDay
+            val targetEpochDay = uiState.epochDay
+            val targetPageIndex = uiState.pageIndexForSlot(uiState.activePageSlot)
             scope.launch {
-                val savedPath = LocalPhotoStorage.importNotePhoto(context, uri, epochDay)
+                val savedPath = LocalPhotoStorage.importNotePhoto(context, uri, targetEpochDay)
                 if (savedPath != null) {
-                    viewModel.onAddMediaAttachment(type = MediaType.PHOTO, filePath = savedPath)
+                    viewModel.onAddMediaAttachment(
+                        targetEpochDay = targetEpochDay,
+                        targetPageIndex = targetPageIndex,
+                        type = MediaType.PHOTO,
+                        filePath = savedPath,
+                    )
                 }
             }
         }
@@ -315,11 +332,14 @@ fun DailyPageScreen(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri != null) {
-            val epochDay = uiState.epochDay
+            val targetEpochDay = uiState.epochDay
+            val targetPageIndex = uiState.pageIndexForSlot(uiState.activePageSlot)
             scope.launch {
-                val imported = LocalPhotoStorage.importNoteVideo(context, uri, epochDay)
+                val imported = LocalPhotoStorage.importNoteVideo(context, uri, targetEpochDay)
                 if (imported != null) {
                     viewModel.onAddMediaAttachment(
+                        targetEpochDay = targetEpochDay,
+                        targetPageIndex = targetPageIndex,
                         type = MediaType.VIDEO,
                         filePath = imported.first,
                         thumbnailPath = imported.second,
@@ -333,32 +353,47 @@ fun DailyPageScreen(
         contract = ActivityResultContracts.TakePicture(),
     ) { success ->
         val uri = pendingCameraUri
+        val tempFile = pendingCameraFile
         val target = pendingCameraTarget
+        val targetEpochDay = pendingCameraEpochDay ?: uiState.epochDay
+        val targetPageIndex = pendingCameraPageIndex
         pendingCameraUri = null
+        pendingCameraFile = null
+        pendingCameraEpochDay = null
         if (success && uri != null) {
-            val epochDay = uiState.epochDay
-            when (target) {
-                PendingCameraTarget.PAGE_BACKGROUND -> {
-                    val previousPath = uiState.page.backgroundImageUri
-                    scope.launch {
-                        val savedPath = LocalPhotoStorage.importPickedImage(context, uri, epochDay)
-                        if (savedPath != null) {
-                            viewModel.onBackgroundImageChanged(savedPath)
-                            LocalPhotoStorage.deleteLocalImage(previousPath)
+            val previousPath = if (targetEpochDay == uiState.epochDay) uiState.page.backgroundImageUri else null
+            scope.launch {
+                try {
+                    when (target) {
+                        PendingCameraTarget.PAGE_BACKGROUND -> {
+                            val savedPath = LocalPhotoStorage.importPickedImage(context, uri, targetEpochDay)
+                            if (savedPath != null) {
+                                viewModel.onBackgroundImageChanged(targetEpochDay, savedPath)
+                                LocalPhotoStorage.deleteLocalImage(previousPath)
+                            }
                         }
-                    }
-                }
 
-                PendingCameraTarget.NOTE_PHOTO -> {
-                    scope.launch {
-                        val savedPath = LocalPhotoStorage.importNotePhoto(context, uri, epochDay)
-                        if (savedPath != null) {
-                            viewModel.onAddMediaAttachment(type = MediaType.PHOTO, filePath = savedPath)
+                        PendingCameraTarget.NOTE_PHOTO -> {
+                            val savedPath = LocalPhotoStorage.importNotePhoto(context, uri, targetEpochDay)
+                            if (savedPath != null) {
+                                viewModel.onAddMediaAttachment(
+                                    targetEpochDay = targetEpochDay,
+                                    targetPageIndex = targetPageIndex,
+                                    type = MediaType.PHOTO,
+                                    filePath = savedPath,
+                                )
+                            }
                         }
-                    }
-                }
 
-                PendingCameraTarget.NOTE_VIDEO -> Unit
+                        PendingCameraTarget.NOTE_VIDEO -> Unit
+                    }
+                } finally {
+                    LocalPhotoStorage.deleteLocalImage(tempFile?.absolutePath)
+                }
+            }
+        } else {
+            tempFile?.let { file ->
+                scope.launch { LocalPhotoStorage.deleteLocalImage(file.absolutePath) }
             }
         }
     }
@@ -367,31 +402,52 @@ fun DailyPageScreen(
         contract = ActivityResultContracts.CaptureVideo(),
     ) { success ->
         val uri = pendingCameraUri
+        val tempFile = pendingCameraFile
+        val targetEpochDay = pendingCameraEpochDay ?: uiState.epochDay
+        val targetPageIndex = pendingCameraPageIndex
         pendingCameraUri = null
+        pendingCameraFile = null
+        pendingCameraEpochDay = null
         if (success && uri != null) {
-            val epochDay = uiState.epochDay
             scope.launch {
-                val imported = LocalPhotoStorage.importNoteVideo(context, uri, epochDay)
-                if (imported != null) {
-                    viewModel.onAddMediaAttachment(
-                        type = MediaType.VIDEO,
-                        filePath = imported.first,
-                        thumbnailPath = imported.second,
-                    )
+                try {
+                    val imported = LocalPhotoStorage.importNoteVideo(context, uri, targetEpochDay)
+                    if (imported != null) {
+                        viewModel.onAddMediaAttachment(
+                            targetEpochDay = targetEpochDay,
+                            targetPageIndex = targetPageIndex,
+                            type = MediaType.VIDEO,
+                            filePath = imported.first,
+                            thumbnailPath = imported.second,
+                        )
+                    }
+                } finally {
+                    LocalPhotoStorage.deleteLocalImage(tempFile?.absolutePath)
                 }
+            }
+        } else {
+            tempFile?.let { file ->
+                scope.launch { LocalPhotoStorage.deleteLocalImage(file.absolutePath) }
             }
         }
     }
 
     fun launchCameraForTarget(target: PendingCameraTarget) {
         pendingCameraTarget = target
+        pendingCameraEpochDay = uiState.epochDay
+        pendingCameraPageIndex = uiState.pageIndexForSlot(uiState.activePageSlot)
+        pendingCameraFile?.let { staleFile ->
+            scope.launch { LocalPhotoStorage.deleteLocalImage(staleFile.absolutePath) }
+        }
         if (target == PendingCameraTarget.NOTE_VIDEO) {
-            val (uri, _) = LocalPhotoStorage.createCameraVideoUri(context)
+            val (uri, file) = LocalPhotoStorage.createCameraVideoUri(context)
             pendingCameraUri = uri
+            pendingCameraFile = file
             captureVideoLauncher.launch(uri)
         } else {
-            val (uri, _) = LocalPhotoStorage.createCameraCaptureUri(context)
+            val (uri, file) = LocalPhotoStorage.createCameraCaptureUri(context)
             pendingCameraUri = uri
+            pendingCameraFile = file
             takePictureLauncher.launch(uri)
         }
     }
@@ -421,14 +477,15 @@ fun DailyPageScreen(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            isRecording = voiceRecorder.startRecording(uiState.epochDay)
+            val targetEpochDay = uiState.epochDay
+            val targetPageIndex = uiState.pageIndexForSlot(uiState.activePageSlot)
+            val started = voiceRecorder.startRecording(targetEpochDay)
+            if (started) {
+                recordingEpochDay = targetEpochDay
+                recordingPageIndex = targetPageIndex
+                isRecording = true
+            }
         }
-    }
-
-    val audioMediaPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) {
-        voiceNoteAudioPickerLauncher.launch(AlarmSoundPickerHelper.buildSafAudioPickerIntent())
     }
 
     val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
@@ -726,13 +783,19 @@ fun DailyPageScreen(
                                 onDeleteTask = viewModel::onDeleteTask,
                                 onToggleRecord = {
                                     if (isRecording) {
+                                        val targetEpochDay = recordingEpochDay ?: uiState.epochDay
+                                        val targetPageIndex = recordingPageIndex
                                         val result = voiceRecorder.stopRecording()
                                         isRecording = false
+                                        recordingEpochDay = null
+                                        recordingPageIndex = 0
                                         if (result != null) {
                                             val timeLabel = LocalTime.now()
                                                 .format(DateTimeFormatter.ofPattern("HH:mm"))
                                             val voiceTitleTemplate = voiceNoteDefaultTitleFormat
                                             viewModel.onAddVoiceNote(
+                                                targetEpochDay = targetEpochDay,
+                                                targetPageIndex = targetPageIndex,
                                                 title = String.format(currentLocale, voiceTitleTemplate, timeLabel),
                                                 filePath = result.filePath,
                                                 durationMillis = result.durationMillis,
@@ -744,29 +807,23 @@ fun DailyPageScreen(
                                             Manifest.permission.RECORD_AUDIO,
                                         ) == PackageManager.PERMISSION_GRANTED
                                         if (hasMic) {
-                                            isRecording = voiceRecorder.startRecording(uiState.epochDay)
+                                            val targetEpochDay = uiState.epochDay
+                                            val targetPageIndex = uiState.pageIndexForSlot(uiState.activePageSlot)
+                                            val started = voiceRecorder.startRecording(targetEpochDay)
+                                            if (started) {
+                                                recordingEpochDay = targetEpochDay
+                                                recordingPageIndex = targetPageIndex
+                                                isRecording = true
+                                            }
                                         } else {
                                             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                         }
                                     }
                                 },
                                 onAttachAudioFile = {
-                                    val audioPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        Manifest.permission.READ_MEDIA_AUDIO
-                                    } else {
-                                        Manifest.permission.READ_EXTERNAL_STORAGE
-                                    }
-                                    val granted = ContextCompat.checkSelfPermission(
-                                        context,
-                                        audioPerm,
-                                    ) == PackageManager.PERMISSION_GRANTED
-                                    if (granted) {
-                                        voiceNoteAudioPickerLauncher.launch(
-                                            AlarmSoundPickerHelper.buildSafAudioPickerIntent(),
-                                        )
-                                    } else {
-                                        audioMediaPermissionLauncher.launch(audioPerm)
-                                    }
+                                    voiceNoteAudioPickerLauncher.launch(
+                                        AlarmSoundPickerHelper.buildSafAudioPickerIntent(),
+                                    )
                                 },
                                 onTogglePlay = { item ->
                                     if (playingVoiceNoteId == item.id) {
@@ -1015,7 +1072,7 @@ fun DailyPageScreen(
             },
             onRemovePhoto = {
                 val previous = uiState.page.backgroundImageUri
-                viewModel.onBackgroundImageChanged(null)
+                viewModel.onBackgroundImageChanged(uiState.epochDay, null)
                 scope.launch { LocalPhotoStorage.deleteLocalImage(previous) }
             },
             onSelectFont = viewModel::onSelectFont,
@@ -1105,10 +1162,22 @@ fun DailyPageScreen(
                 }
             },
             onOpenExactAlarmSettings = {
-                context.startActivity(AlarmPermissionHelper.exactAlarmSettingsIntent(context))
+                runCatching {
+                    context.startActivity(AlarmPermissionHelper.exactAlarmSettingsIntent(context))
+                }.onFailure {
+                    runCatching {
+                        context.startActivity(AlarmPermissionHelper.appDetailsSettingsIntent(context))
+                    }
+                }
             },
             onOpenFullScreenSettings = {
-                context.startActivity(AlarmPermissionHelper.fullScreenIntentSettingsIntent(context))
+                runCatching {
+                    context.startActivity(AlarmPermissionHelper.fullScreenIntentSettingsIntent(context))
+                }.onFailure {
+                    runCatching {
+                        context.startActivity(AlarmPermissionHelper.appDetailsSettingsIntent(context))
+                    }
+                }
             },
             onDismiss = {
                 permissionStatus = AlarmPermissionHelper.checkStatus(context)

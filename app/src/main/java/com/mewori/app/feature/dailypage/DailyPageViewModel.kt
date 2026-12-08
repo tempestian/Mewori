@@ -343,17 +343,17 @@ class DailyPageViewModel @Inject constructor(
     }
 
     fun onAddMediaAttachment(
+        targetEpochDay: Long,
+        targetPageIndex: Int,
         type: MediaType,
         filePath: String,
         thumbnailPath: String? = null,
     ) {
-        val state = uiState.value
-        val activePageIndex = state.pageIndexForSlot(state.activePageSlot)
         viewModelScope.launch {
             mediaAttachmentRepository.addAttachment(
                 MediaAttachment(
-                    epochDay = state.epochDay,
-                    pageIndex = activePageIndex,
+                    epochDay = targetEpochDay,
+                    pageIndex = targetPageIndex,
                     type = type,
                     filePath = filePath,
                     thumbnailPath = thumbnailPath,
@@ -381,10 +381,9 @@ class DailyPageViewModel @Inject constructor(
         }
     }
 
-    fun onBackgroundImageChanged(imagePath: String?) {
-        val epochDay = selectedEpochDayFlow.value
+    fun onBackgroundImageChanged(targetEpochDay: Long, imagePath: String?) {
         viewModelScope.launch {
-            dailyPageRepository.updateBackgroundImage(epochDay, imagePath)
+            dailyPageRepository.updateBackgroundImage(targetEpochDay, imagePath)
         }
     }
 
@@ -545,13 +544,18 @@ class DailyPageViewModel @Inject constructor(
         }
     }
 
-    fun onAddVoiceNote(title: String, filePath: String, durationMillis: Long) {
-        val epochDay = selectedEpochDayFlow.value
+    fun onAddVoiceNote(
+        targetEpochDay: Long,
+        targetPageIndex: Int,
+        title: String,
+        filePath: String,
+        durationMillis: Long,
+    ) {
         viewModelScope.launch {
             voiceNoteRepository.addVoiceNote(
                 VoiceNoteItem(
-                    epochDay = epochDay,
-                    pageIndex = 0,
+                    epochDay = targetEpochDay,
+                    pageIndex = targetPageIndex,
                     title = title,
                     filePath = filePath,
                     durationMillis = durationMillis,

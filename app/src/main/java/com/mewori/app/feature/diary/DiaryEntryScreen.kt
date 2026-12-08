@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -113,6 +112,7 @@ import com.mewori.app.ui.theme.MeworiThemeTokens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -139,6 +139,7 @@ fun DiaryEntryScreen(
     val soundPlayer = remember(context) { PageTurnSoundPlayer.get(context) }
     val voicePlayer = remember { VoiceNotePlayer() }
     var isRecording by remember { mutableStateOf(false) }
+    var recordingEpochDay by remember { mutableStateOf<Long?>(null) }
     var playingVoiceNoteId by remember { mutableStateOf<Long?>(null) }
     var viewingMedia by remember { mutableStateOf<MediaAttachment?>(null) }
     var peekingItem by remember { mutableStateOf<PeekPreviewItem?>(null) }
@@ -157,12 +158,15 @@ fun DiaryEntryScreen(
         }
     }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
+    var pendingCameraEpochDay by remember { mutableStateOf<Long?>(null) }
     var pendingCameraMode by remember { mutableStateOf(DiaryCameraMode.PHOTO) }
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
         if (isRecording) {
             voiceRecorder.stopAndRelease()
             isRecording = false
+            recordingEpochDay = null
         }
         if (playingVoiceNoteId != null) {
             voicePlayer.stop()
@@ -197,11 +201,15 @@ fun DiaryEntryScreen(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri != null) {
-            val epochDay = uiState.epochDay
+            val targetEpochDay = uiState.epochDay
             scope.launch {
-                val savedPath = LocalPhotoStorage.importNotePhoto(context, uri, epochDay)
+                val savedPath = LocalPhotoStorage.importNotePhoto(context, uri, targetEpochDay)
                 if (savedPath != null) {
-                    viewModel.onAddMedia(type = MediaType.PHOTO, filePath = savedPath)
+                    viewModel.onAddMedia(
+                        targetEpochDay = targetEpochDay,
+                        type = MediaType.PHOTO,
+                        filePath = savedPath,
+                    )
                 }
             }
         }
@@ -211,11 +219,12 @@ fun DiaryEntryScreen(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri != null) {
-            val epochDay = uiState.epochDay
+            val targetEpochDay = uiState.epochDay
             scope.launch {
-                val imported = LocalPhotoStorage.importNoteVideo(context, uri, epochDay)
+                val imported = LocalPhotoStorage.importNoteVideo(context, uri, targetEpochDay)
                 if (imported != null) {
                     viewModel.onAddMedia(
+                        targetEpochDay = targetEpochDay,
                         type = MediaType.VIDEO,
                         filePath = imported.first,
                         thumbnailPath = imported.second,
@@ -229,14 +238,29 @@ fun DiaryEntryScreen(
         contract = ActivityResultContracts.TakePicture(),
     ) { success ->
         val uri = pendingCameraUri
+        val tempFile = pendingCameraFile
+        val targetEpochDay = pendingCameraEpochDay ?: uiState.epochDay
         pendingCameraUri = null
+        pendingCameraFile = null
+        pendingCameraEpochDay = null
         if (success && uri != null) {
-            val epochDay = uiState.epochDay
             scope.launch {
-                val savedPath = LocalPhotoStorage.importNotePhoto(context, uri, epochDay)
-                if (savedPath != null) {
-                    viewModel.onAddMedia(type = MediaType.PHOTO, filePath = savedPath)
+                try {
+                    val savedPath = LocalPhotoStorage.importNotePhoto(context, uri, targetEpochDay)
+                    if (savedPath != null) {
+                        viewModel.onAddMedia(
+                            targetEpochDay = targetEpochDay,
+                            type = MediaType.PHOTO,
+                            filePath = savedPath,
+                        )
+                    }
+                } finally {
+                    LocalPhotoStorage.deleteLocalImage(tempFile?.absolutePath)
                 }
+            }
+        } else {
+            tempFile?.let { file ->
+                scope.launch { LocalPhotoStorage.deleteLocalImage(file.absolutePath) }
             }
         }
     }
@@ -245,31 +269,49 @@ fun DiaryEntryScreen(
         contract = ActivityResultContracts.CaptureVideo(),
     ) { success ->
         val uri = pendingCameraUri
+        val tempFile = pendingCameraFile
+        val targetEpochDay = pendingCameraEpochDay ?: uiState.epochDay
         pendingCameraUri = null
+        pendingCameraFile = null
+        pendingCameraEpochDay = null
         if (success && uri != null) {
-            val epochDay = uiState.epochDay
             scope.launch {
-                val imported = LocalPhotoStorage.importNoteVideo(context, uri, epochDay)
-                if (imported != null) {
-                    viewModel.onAddMedia(
-                        type = MediaType.VIDEO,
-                        filePath = imported.first,
-                        thumbnailPath = imported.second,
-                    )
+                try {
+                    val imported = LocalPhotoStorage.importNoteVideo(context, uri, targetEpochDay)
+                    if (imported != null) {
+                        viewModel.onAddMedia(
+                            targetEpochDay = targetEpochDay,
+                            type = MediaType.VIDEO,
+                            filePath = imported.first,
+                            thumbnailPath = imported.second,
+                        )
+                    }
+                } finally {
+                    LocalPhotoStorage.deleteLocalImage(tempFile?.absolutePath)
                 }
+            }
+        } else {
+            tempFile?.let { file ->
+                scope.launch { LocalPhotoStorage.deleteLocalImage(file.absolutePath) }
             }
         }
     }
 
     fun launchCamera(mode: DiaryCameraMode) {
         pendingCameraMode = mode
+        pendingCameraEpochDay = uiState.epochDay
+        pendingCameraFile?.let { staleFile ->
+            scope.launch { LocalPhotoStorage.deleteLocalImage(staleFile.absolutePath) }
+        }
         if (mode == DiaryCameraMode.VIDEO) {
-            val (uri, _) = LocalPhotoStorage.createCameraVideoUri(context)
+            val (uri, file) = LocalPhotoStorage.createCameraVideoUri(context)
             pendingCameraUri = uri
+            pendingCameraFile = file
             captureVideoLauncher.launch(uri)
         } else {
-            val (uri, _) = LocalPhotoStorage.createCameraCaptureUri(context)
+            val (uri, file) = LocalPhotoStorage.createCameraCaptureUri(context)
             pendingCameraUri = uri
+            pendingCameraFile = file
             takePhotoLauncher.launch(uri)
         }
     }
@@ -297,7 +339,12 @@ fun DiaryEntryScreen(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            isRecording = voiceRecorder.startRecording(uiState.epochDay)
+            val targetEpochDay = uiState.epochDay
+            val started = voiceRecorder.startRecording(targetEpochDay)
+            if (started) {
+                recordingEpochDay = targetEpochDay
+                isRecording = true
+            }
         }
     }
 
@@ -308,21 +355,20 @@ fun DiaryEntryScreen(
             val uri = result.data?.data
             if (uri != null) {
                 val title = AlarmSoundPickerHelper.resolveSoundTitle(context, uri)
-                val epochDay = uiState.epochDay
+                val targetEpochDay = uiState.epochDay
                 scope.launch {
-                    val copiedPath = LocalPhotoStorage.importAudioFile(context, uri, epochDay)
+                    val copiedPath = LocalPhotoStorage.importAudioFile(context, uri, targetEpochDay)
                     if (copiedPath != null) {
-                        viewModel.onAddVoiceNote(title = title, filePath = copiedPath, durationMillis = 0L)
+                        viewModel.onAddVoiceNote(
+                            targetEpochDay = targetEpochDay,
+                            title = title,
+                            filePath = copiedPath,
+                            durationMillis = 0L,
+                        )
                     }
                 }
             }
         }
-    }
-
-    val audioMediaPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) {
-        voiceAudioPickerLauncher.launch(AlarmSoundPickerHelper.buildSafAudioPickerIntent())
     }
 
     val pageKey = uiState.epochDay
@@ -400,6 +446,11 @@ fun DiaryEntryScreen(
 
     val wordCount = remember(localContent) {
         localContent.trim().split(DIARY_WHITESPACE_REGEX).count { it.isNotBlank() }
+    }
+
+    val scrollState = rememberScrollState()
+    LaunchedEffect(uiState.epochDay) {
+        scrollState.scrollTo(0)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -493,7 +544,7 @@ fun DiaryEntryScreen(
                 .padding(innerPadding)
                 .imePadding()
                 .verticalScroll(
-                    state = rememberScrollState(),
+                    state = scrollState,
                     enabled = !isEditingStickers,
                 )
                 .padding(bottom = 48.dp),
@@ -1015,12 +1066,15 @@ fun DiaryEntryScreen(
                         onPeekEnd = { peekingItem = null },
                         onToggleRecord = {
                             if (isRecording) {
+                                val targetEpochDay = recordingEpochDay ?: uiState.epochDay
                                 val result = voiceRecorder.stopRecording()
                                 isRecording = false
+                                recordingEpochDay = null
                                 if (result != null) {
                                     val timeLabel = LocalTime.now()
                                         .format(DateTimeFormatter.ofPattern("HH:mm"))
                                     viewModel.onAddVoiceNote(
+                                        targetEpochDay = targetEpochDay,
                                         title = String.format(currentLocale, voiceNoteDefaultTitleFormat, timeLabel),
                                         filePath = result.filePath,
                                         durationMillis = result.durationMillis,
@@ -1032,29 +1086,21 @@ fun DiaryEntryScreen(
                                     Manifest.permission.RECORD_AUDIO,
                                 ) == PackageManager.PERMISSION_GRANTED
                                 if (hasMic) {
-                                    isRecording = voiceRecorder.startRecording(uiState.epochDay)
+                                    val targetEpochDay = uiState.epochDay
+                                    val started = voiceRecorder.startRecording(targetEpochDay)
+                                    if (started) {
+                                        recordingEpochDay = targetEpochDay
+                                        isRecording = true
+                                    }
                                 } else {
                                     micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                 }
                             }
                         },
                         onAttachAudioFile = {
-                            val audioPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                Manifest.permission.READ_MEDIA_AUDIO
-                            } else {
-                                Manifest.permission.READ_EXTERNAL_STORAGE
-                            }
-                            val granted = ContextCompat.checkSelfPermission(
-                                context,
-                                audioPerm,
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (granted) {
-                                voiceAudioPickerLauncher.launch(
-                                    AlarmSoundPickerHelper.buildSafAudioPickerIntent(),
-                                )
-                            } else {
-                                audioMediaPermissionLauncher.launch(audioPerm)
-                            }
+                            voiceAudioPickerLauncher.launch(
+                                AlarmSoundPickerHelper.buildSafAudioPickerIntent(),
+                            )
                         },
                         onTogglePlay = { item ->
                             if (playingVoiceNoteId == item.id) {
