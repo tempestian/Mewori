@@ -1,5 +1,6 @@
 package com.mewori.app.feature.search
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,8 +12,10 @@ import com.mewori.app.data.local.db.dao.MediaAttachmentDao
 import com.mewori.app.data.local.db.dao.SpecialDayDao
 import com.mewori.app.data.local.db.dao.TaskDao
 import com.mewori.app.data.local.db.dao.VoiceNoteDao
+import com.mewori.app.data.repository.SpecialDayRepositoryImpl
 import com.mewori.app.domain.model.MediaType
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +65,7 @@ data class SearchUiState(
     val selectedCategory: SearchCategoryFilter = SearchCategoryFilter.ALL,
     val availableTags: List<String> = emptyList(),
     val results: List<SearchResultItem> = emptyList(),
+    val isSearching: Boolean = false,
 )
 
 private data class SearchQueryState(
@@ -73,6 +77,7 @@ private data class SearchQueryState(
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class SearchViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     dailyPageDao: DailyPageDao,
     diaryEntryDao: DiaryEntryDao,
     extraPageDao: ExtraPageDao,
@@ -107,30 +112,33 @@ class SearchViewModel @Inject constructor(
                 .lowercase(locale)
         }
 
-        val allTags = linkedSetOf<String>()
-        pages.forEach { p ->
-            tagRegex.findAll(p.noteText).forEach { allTags += it.value }
+        val allTagsByLower = linkedMapOf<String, String>()
+        fun collectTags(text: String) {
+            tagRegex.findAll(text).forEach { match ->
+                val rawTag = match.value
+                allTagsByLower.putIfAbsent(rawTag.lowercase(locale), rawTag)
+            }
         }
+        pages.forEach { p -> collectTags(p.noteText) }
         diaryEntries.forEach { d ->
-            tagRegex.findAll(d.title).forEach { allTags += it.value }
-            tagRegex.findAll(d.content).forEach { allTags += it.value }
+            collectTags(d.title)
+            collectTags(d.content)
         }
-        extraPages.forEach { ep ->
-            tagRegex.findAll(ep.noteText).forEach { allTags += it.value }
-        }
+        extraPages.forEach { ep -> collectTags(ep.noteText) }
         tasks.forEach { t ->
-            tagRegex.findAll(t.title).forEach { allTags += it.value }
-            tagRegex.findAll(t.notes).forEach { allTags += it.value }
+            collectTags(t.title)
+            collectTags(t.notes)
         }
-        mediaItems.forEach { m ->
-            tagRegex.findAll(m.caption).forEach { allTags += it.value }
+        specialDays.forEach { s ->
+            collectTags(s.title)
+            collectTags(SpecialDayRepositoryImpl.mapLegacyCategory(appContext, s.category))
         }
-        voiceNotes.forEach { v ->
-            tagRegex.findAll(v.title).forEach { allTags += it.value }
-        }
+        mediaItems.forEach { m -> collectTags(m.caption) }
+        voiceNotes.forEach { v -> collectTags(v.title) }
 
         val needle = queryState.query.trim().lowercase(locale)
-        val activeTag = queryState.selectedTag?.takeIf { it in allTags }
+        val selectedLower = queryState.selectedTag?.lowercase(locale)
+        val activeTag = selectedLower?.let { allTagsByLower[it] }
         val activeTagLower = activeTag?.lowercase(locale)
         val category = queryState.category
         val hasCriteria = needle.isNotEmpty() || activeTag != null || category != SearchCategoryFilter.ALL
@@ -142,7 +150,8 @@ class SearchViewModel @Inject constructor(
                 val queryMatch = needle.isEmpty() ||
                     lowered.contains(needle) ||
                     dateTokensFor(epochDay).contains(needle)
-                val tagMatch = activeTagLower == null || lowered.contains(activeTagLower)
+                val tagMatch = activeTagLower == null ||
+                    tagRegex.findAll(lowered).any { it.value == activeTagLower }
                 return queryMatch && tagMatch
             }
 
@@ -207,14 +216,15 @@ class SearchViewModel @Inject constructor(
 
             if (category == SearchCategoryFilter.ALL || category == SearchCategoryFilter.EVENTS) {
                 specialDays.forEach { s ->
-                    val combined = "${s.title} ${s.category}"
+                    val localizedCategory = SpecialDayRepositoryImpl.mapLegacyCategory(appContext, s.category)
+                    val combined = "${s.title} $localizedCategory"
                     if (matches(combined, s.epochDay)) {
                         results += SearchResultItem(
                             key = "event_${s.id}",
                             epochDay = s.epochDay,
                             type = SearchResultType.EVENT,
                             title = s.title,
-                            snippet = s.category,
+                            snippet = localizedCategory,
                         )
                     }
                 }
@@ -262,11 +272,15 @@ class SearchViewModel @Inject constructor(
             query = queryState.query,
             selectedTag = activeTag,
             selectedCategory = category,
-            availableTags = allTags.toList().sorted(),
+            availableTags = allTagsByLower.values.sortedBy { it.lowercase(locale) },
             results = results.sortedByDescending { it.epochDay },
+            isSearching = false,
         )
     }.flowOn(Dispatchers.Default).combine(queryFlow) { state, liveQuery ->
-        state.copy(query = liveQuery)
+        state.copy(
+            query = liveQuery,
+            isSearching = liveQuery.trim() != state.query.trim(),
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

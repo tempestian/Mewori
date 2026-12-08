@@ -112,15 +112,19 @@ class SpecialDayRepositoryImpl @Inject constructor(
         createdAtMillis = createdAtMillis,
     )
 
-    private fun mapLegacyCategory(raw: String): String {
-        return when (raw) {
-            SpecialDayEntity.CATEGORY_BIRTHDAY -> appContext.getString(R.string.special_day_cat_birthday)
-            SpecialDayEntity.CATEGORY_VALENTINES -> appContext.getString(R.string.special_day_cat_valentines)
-            SpecialDayEntity.CATEGORY_ANNIVERSARY -> appContext.getString(R.string.special_day_cat_anniversary)
-            SpecialDayEntity.CATEGORY_MEETING -> appContext.getString(R.string.special_day_cat_meeting)
-            SpecialDayEntity.CATEGORY_EXAM -> appContext.getString(R.string.special_day_cat_exam)
-            SpecialDayEntity.CATEGORY_OTHER -> appContext.getString(R.string.special_day_default_category)
-            else -> raw.ifBlank { appContext.getString(R.string.special_day_default_category) }
+    private fun mapLegacyCategory(raw: String): String = mapLegacyCategory(appContext, raw)
+
+    companion object {
+        fun mapLegacyCategory(context: Context, raw: String): String {
+            return when (raw) {
+                SpecialDayEntity.CATEGORY_BIRTHDAY -> context.getString(R.string.special_day_cat_birthday)
+                SpecialDayEntity.CATEGORY_VALENTINES -> context.getString(R.string.special_day_cat_valentines)
+                SpecialDayEntity.CATEGORY_ANNIVERSARY -> context.getString(R.string.special_day_cat_anniversary)
+                SpecialDayEntity.CATEGORY_MEETING -> context.getString(R.string.special_day_cat_meeting)
+                SpecialDayEntity.CATEGORY_EXAM -> context.getString(R.string.special_day_cat_exam)
+                SpecialDayEntity.CATEGORY_OTHER -> context.getString(R.string.special_day_default_category)
+                else -> raw.ifBlank { context.getString(R.string.special_day_default_category) }
+            }
         }
     }
 }

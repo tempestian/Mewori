@@ -172,11 +172,10 @@ fun SearchScreen(
             }
 
             if (uiState.availableTags.isNotEmpty()) {
-                FlowRow(
+                LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    uiState.availableTags.forEach { tag ->
+                    items(uiState.availableTags, key = { it }) { tag ->
                         FilterChip(
                             selected = uiState.selectedTag == tag,
                             onClick = { viewModel.onToggleTag(tag) },
@@ -208,7 +207,7 @@ fun SearchScreen(
                         modifier = Modifier.padding(16.dp),
                     )
                 }
-            } else if (uiState.results.isEmpty()) {
+            } else if (uiState.results.isEmpty() && !uiState.isSearching) {
                 Surface(
                     shape = MaterialTheme.shapes.large,
                     color = colors.paperSurface,
