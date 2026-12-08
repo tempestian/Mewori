@@ -619,10 +619,10 @@ fun UpcomingEventsScreen(
                 }
             },
             onOpenExactAlarmSettings = {
-                context.startActivity(AlarmPermissionHelper.exactAlarmSettingsIntent(context))
+                AlarmPermissionHelper.openExactAlarmSettings(context)
             },
             onOpenFullScreenSettings = {
-                context.startActivity(AlarmPermissionHelper.fullScreenIntentSettingsIntent(context))
+                AlarmPermissionHelper.openFullScreenIntentSettings(context)
             },
             onDismiss = {
                 permissionStatus = AlarmPermissionHelper.checkStatus(context)

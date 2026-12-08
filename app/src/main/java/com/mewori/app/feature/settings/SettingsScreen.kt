@@ -677,7 +677,7 @@ fun SettingsScreen(
                     isOk = alarmStatus.canScheduleExactAlarms,
                     actionLabel = stringResource(id = R.string.permission_action_settings),
                     onAction = {
-                        context.startActivity(AlarmPermissionHelper.exactAlarmSettingsIntent(context))
+                        AlarmPermissionHelper.openExactAlarmSettings(context)
                     },
                 )
 
@@ -688,7 +688,7 @@ fun SettingsScreen(
                     isOk = alarmStatus.canUseFullScreenIntent,
                     actionLabel = stringResource(id = R.string.permission_action_settings),
                     onAction = {
-                        context.startActivity(AlarmPermissionHelper.fullScreenIntentSettingsIntent(context))
+                        AlarmPermissionHelper.openFullScreenIntentSettings(context)
                     },
                 )
 
@@ -699,9 +699,7 @@ fun SettingsScreen(
                     isOk = isBatteryUnrestricted,
                     actionLabel = stringResource(id = R.string.permission_action_settings),
                     onAction = {
-                        context.startActivity(
-                            BatteryOptimizationHelper.batteryOptimizationSettingsIntent(context),
-                        )
+                        BatteryOptimizationHelper.openBatteryOptimizationSettings(context)
                     },
                 )
 
@@ -722,9 +720,7 @@ fun SettingsScreen(
                         )
                         OutlinedButton(
                             onClick = {
-                                context.startActivity(
-                                    AlarmPermissionHelper.appDetailsSettingsIntent(context),
-                                )
+                                AlarmPermissionHelper.openAppDetailsSettings(context)
                             },
                             shape = MaterialTheme.shapes.small,
                             border = BorderStroke(1.dp, colors.sakuraPink),

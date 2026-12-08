@@ -12,6 +12,7 @@ class PageTurnSoundPlayer private constructor(context: Context) {
 
     private val audioManager: AudioManager? =
         context.applicationContext.getSystemService(AudioManager::class.java)
+    @Volatile
     private var soundPool: SoundPool? = null
     private var pageTurnId: Int = 0
     private var pencilId: Int = 0
@@ -20,6 +21,7 @@ class PageTurnSoundPlayer private constructor(context: Context) {
     private var softPopId: Int = 0
     private val loadedIds = mutableSetOf<Int>()
 
+    @Volatile
     private var lastDrawSoundAtMs: Long = 0L
 
     init {
@@ -102,6 +104,26 @@ class PageTurnSoundPlayer private constructor(context: Context) {
         if (!isReady(softPopId)) return
         val rate = 0.96f + Random.nextFloat() * 0.08f
         pool.play(softPopId, 0.24f, 0.24f, 1, 0, rate)
+    }
+
+    fun release() {
+        synchronized(this) {
+            soundPool?.release()
+            soundPool = null
+            synchronized(loadedIds) {
+                loadedIds.clear()
+            }
+            pageTurnId = 0
+            pencilId = 0
+            eraserId = 0
+            checkPopId = 0
+            softPopId = 0
+        }
+        synchronized(Companion) {
+            if (instance === this) {
+                instance = null
+            }
+        }
     }
 
     companion object {

@@ -63,12 +63,17 @@ object AssetFontLoader {
         if (fontId.isNullOrBlank()) return FontFamily.SansSerif
         if (fontId == BUILTIN_SERIF) return FontFamily.Serif
         if (fontId == BUILTIN_CURSIVE) return FontFamily.Cursive
-
-        return fontCache.getOrPut(fontId) {
-            runCatching {
-                val typeface = Typeface.createFromAsset(context.assets, "$FONTS_DIR/$fontId")
-                FontFamily(typeface)
-            }.getOrDefault(FontFamily.SansSerif)
+        if (fontId.contains('/') || fontId.contains('\\') || fontId.contains("..")) {
+            return FontFamily.SansSerif
         }
+
+        fontCache[fontId]?.let { return it }
+
+        val loaded = runCatching {
+            val typeface = Typeface.createFromAsset(context.assets, "$FONTS_DIR/$fontId")
+            FontFamily(typeface)
+        }.getOrNull() ?: return FontFamily.SansSerif
+
+        return fontCache.computeIfAbsent(fontId) { loaded }
     }
 }

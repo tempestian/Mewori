@@ -1,8 +1,8 @@
 package com.mewori.app.core.permission
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -16,14 +16,19 @@ object BatteryOptimizationHelper {
     }
 
     fun batteryOptimizationSettingsIntent(context: Context): Intent {
-        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-        return if (intent.resolveActivity(context.packageManager) != null) {
-            intent
-        } else {
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.parse("package:${context.packageName}")
-            }
+        return Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+    }
+
+    fun openBatteryOptimizationSettings(context: Context): Boolean {
+        val primary = batteryOptimizationSettingsIntent(context).apply {
+            if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        val launched = runCatching {
+            context.startActivity(primary)
+            true
+        }.getOrDefault(false)
+        if (launched) return true
+        return AlarmPermissionHelper.openAppDetailsSettings(context)
     }
 
     fun manufacturerGuidance(

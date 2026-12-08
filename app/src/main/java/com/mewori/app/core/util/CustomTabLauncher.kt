@@ -1,5 +1,6 @@
 package com.mewori.app.core.util
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -20,8 +21,11 @@ object CustomTabLauncher {
         @ColorInt toolbarColor: Int,
         isDarkTheme: Boolean,
     ) {
-        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        val trimmedUrl = url.trim()
+        if (trimmedUrl.isEmpty()) return
+        val uri = runCatching { Uri.parse(trimmedUrl) }.getOrNull() ?: return
         val scheme = uri.scheme?.lowercase()
+        if (scheme.isNullOrBlank()) return
         if (scheme != "http" && scheme != "https") {
             openExternalFallback(context, uri)
             return
@@ -47,6 +51,9 @@ object CustomTabLauncher {
                 .setShareState(CustomTabsIntent.SHARE_STATE_ON)
                 .build()
 
+            if (context !is Activity) {
+                customTabsIntent.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             customTabsIntent.launchUrl(context, uri)
             true
         }.getOrDefault(false)
@@ -59,7 +66,9 @@ object CustomTabLauncher {
     private fun openExternalFallback(context: Context, uri: Uri) {
         runCatching {
             val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (context !is Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
             }
             context.startActivity(intent)
         }

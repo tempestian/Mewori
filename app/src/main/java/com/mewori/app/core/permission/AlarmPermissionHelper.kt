@@ -1,6 +1,7 @@
 package com.mewori.app.core.permission
 
 import android.Manifest
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
@@ -73,9 +74,57 @@ object AlarmPermissionHelper {
         }
     }
 
+    fun appNotificationSettingsIntent(context: Context): Intent {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+        } else {
+            appDetailsSettingsIntent(context)
+        }
+    }
+
     fun appDetailsSettingsIntent(context: Context): Intent {
         return Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.parse("package:${context.packageName}")
+        }
+    }
+
+    fun openExactAlarmSettings(context: Context): Boolean {
+        return launchSettingsWithFallback(context, exactAlarmSettingsIntent(context))
+    }
+
+    fun openFullScreenIntentSettings(context: Context): Boolean {
+        return launchSettingsWithFallback(context, fullScreenIntentSettingsIntent(context))
+    }
+
+    fun openAppNotificationSettings(context: Context): Boolean {
+        return launchSettingsWithFallback(context, appNotificationSettingsIntent(context))
+    }
+
+    fun openAppDetailsSettings(context: Context): Boolean {
+        return runCatching {
+            context.startActivity(prepareIntent(context, appDetailsSettingsIntent(context)))
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun launchSettingsWithFallback(context: Context, primary: Intent): Boolean {
+        val launched = runCatching {
+            context.startActivity(prepareIntent(context, primary))
+            true
+        }.getOrDefault(false)
+        if (launched) return true
+        if (primary.action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) return false
+        return runCatching {
+            context.startActivity(prepareIntent(context, appDetailsSettingsIntent(context)))
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun prepareIntent(context: Context, intent: Intent): Intent = intent.apply {
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
 }
