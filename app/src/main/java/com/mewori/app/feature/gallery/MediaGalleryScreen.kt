@@ -344,6 +344,7 @@ fun MediaGalleryScreen(
                     onOpenDayClick(latest.epochDay)
                 }
             },
+            onDelete = { viewModel.onDeleteMedia(latest) },
         )
     }
 

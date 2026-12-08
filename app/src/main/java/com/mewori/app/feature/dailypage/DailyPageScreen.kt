@@ -296,13 +296,11 @@ fun DailyPageScreen(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri != null) {
-            val previousPath = uiState.page.backgroundImageUri
             val targetEpochDay = uiState.epochDay
             scope.launch {
                 val savedPath = LocalPhotoStorage.importPickedImage(context, uri, targetEpochDay)
                 if (savedPath != null) {
                     viewModel.onBackgroundImageChanged(targetEpochDay, savedPath)
-                    LocalPhotoStorage.deleteLocalImage(previousPath)
                 }
             }
         }
@@ -361,7 +359,6 @@ fun DailyPageScreen(
         pendingCameraFile = null
         pendingCameraEpochDay = null
         if (success && uri != null) {
-            val previousPath = if (targetEpochDay == uiState.epochDay) uiState.page.backgroundImageUri else null
             scope.launch {
                 try {
                     when (target) {
@@ -369,7 +366,6 @@ fun DailyPageScreen(
                             val savedPath = LocalPhotoStorage.importPickedImage(context, uri, targetEpochDay)
                             if (savedPath != null) {
                                 viewModel.onBackgroundImageChanged(targetEpochDay, savedPath)
-                                LocalPhotoStorage.deleteLocalImage(previousPath)
                             }
                         }
 
@@ -1071,9 +1067,7 @@ fun DailyPageScreen(
                 requestCameraAndLaunch(PendingCameraTarget.PAGE_BACKGROUND)
             },
             onRemovePhoto = {
-                val previous = uiState.page.backgroundImageUri
                 viewModel.onBackgroundImageChanged(uiState.epochDay, null)
-                scope.launch { LocalPhotoStorage.deleteLocalImage(previous) }
             },
             onSelectFont = viewModel::onSelectFont,
             onDismiss = { showStyleSheet = false },
@@ -1162,22 +1156,10 @@ fun DailyPageScreen(
                 }
             },
             onOpenExactAlarmSettings = {
-                runCatching {
-                    context.startActivity(AlarmPermissionHelper.exactAlarmSettingsIntent(context))
-                }.onFailure {
-                    runCatching {
-                        context.startActivity(AlarmPermissionHelper.appDetailsSettingsIntent(context))
-                    }
-                }
+                AlarmPermissionHelper.openExactAlarmSettings(context)
             },
             onOpenFullScreenSettings = {
-                runCatching {
-                    context.startActivity(AlarmPermissionHelper.fullScreenIntentSettingsIntent(context))
-                }.onFailure {
-                    runCatching {
-                        context.startActivity(AlarmPermissionHelper.appDetailsSettingsIntent(context))
-                    }
-                }
+                AlarmPermissionHelper.openFullScreenIntentSettings(context)
             },
             onDismiss = {
                 permissionStatus = AlarmPermissionHelper.checkStatus(context)
