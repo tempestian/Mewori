@@ -6,8 +6,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -59,9 +62,17 @@ fun TaskRowItem(
     startPadding: Dp = 48.dp,
 ) {
     val colors = MeworiThemeTokens.colors
-    val customAccent = task.colorArgb?.let { Color(it) }
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
+    val customAccent = task.colorArgb?.let {
+        ensureLegibleAccent(
+            accent = Color(it),
+            surface = colors.paperSurface,
+            elevated = colors.paperElevated,
+            isDarkTheme = isDarkTheme,
+        )
+    }
     val effectiveAccent = customAccent ?: colors.sakuraDeep
-    val effectiveSoft = customAccent?.copy(alpha = 0.16f) ?: colors.sakuraSoft
+    val effectiveSoft = customAccent?.copy(alpha = if (isDarkTheme) 0.22f else 0.16f) ?: colors.sakuraSoft
     val isDone = task.effectiveCheckable && task.isCompleted
     val repeatText = repeatDisplayLabel(task.repeatRule, task.selectedWeekdays)
 
@@ -107,7 +118,7 @@ fun TaskRowItem(
             }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(if (task.effectiveCheckable) 4.dp else 12.dp))
 
         Column(
             modifier = Modifier.weight(1f),
@@ -220,52 +231,93 @@ private fun NotebookCheckBox(
 ) {
     val colors = MeworiThemeTokens.colors
 
-    Canvas(
+    Box(
         modifier = modifier
-            .size(28.dp)
-            .clip(MaterialTheme.shapes.extraSmall)
-            .clickable(
+            .size(40.dp)
+            .clip(MaterialTheme.shapes.small)
+            .toggleable(
+                value = checked,
                 role = Role.Checkbox,
-                onClick = onToggle,
-            )
-            .padding(3.dp),
+                onValueChange = { onToggle() },
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        val boxTop = size.height * 0.14f
-        val boxSize = size.minDimension * 0.82f
-        val strokeWidth = 2.dp.toPx()
+        Canvas(
+            modifier = Modifier
+                .size(24.dp)
+                .padding(2.dp),
+        ) {
+            val boxTop = size.height * 0.14f
+            val boxSize = size.minDimension * 0.82f
+            val strokeWidth = 2.dp.toPx()
 
-        if (checked) {
+            if (checked) {
+                drawRoundRect(
+                    color = accentSoftColor,
+                    topLeft = Offset(0f, boxTop),
+                    size = Size(boxSize, boxSize),
+                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                )
+            }
+
             drawRoundRect(
-                color = accentSoftColor,
+                color = if (checked) accentColor else colors.inkPrimary,
                 topLeft = Offset(0f, boxTop),
                 size = Size(boxSize, boxSize),
                 cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                style = Stroke(width = strokeWidth),
             )
-        }
 
-        drawRoundRect(
-            color = if (checked) accentColor else colors.inkPrimary,
-            topLeft = Offset(0f, boxTop),
-            size = Size(boxSize, boxSize),
-            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-            style = Stroke(width = strokeWidth),
-        )
-
-        if (checked) {
-            val checkPath = Path().apply {
-                moveTo(boxSize * 0.22f, boxTop + boxSize * 0.50f)
-                lineTo(boxSize * 0.46f, boxTop + boxSize * 0.76f)
-                lineTo(size.width * 0.96f, size.height * 0.06f)
+            if (checked) {
+                val checkPath = Path().apply {
+                    moveTo(boxSize * 0.22f, boxTop + boxSize * 0.50f)
+                    lineTo(boxSize * 0.46f, boxTop + boxSize * 0.76f)
+                    lineTo(size.width * 0.96f, size.height * 0.06f)
+                }
+                drawPath(
+                    path = checkPath,
+                    color = colors.inkPrimary,
+                    style = Stroke(
+                        width = 2.4.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                    ),
+                )
             }
-            drawPath(
-                path = checkPath,
-                color = colors.inkPrimary,
-                style = Stroke(
-                    width = 2.4.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
-            )
         }
     }
+}
+
+private fun contrastRatio(a: Color, b: Color): Float {
+    val l1 = maxOf(a.luminance(), b.luminance())
+    val l2 = minOf(a.luminance(), b.luminance())
+    return (l1 + 0.05f) / (l2 + 0.05f)
+}
+
+private fun ensureLegibleAccent(
+    accent: Color,
+    surface: Color,
+    elevated: Color,
+    isDarkTheme: Boolean,
+): Color {
+    val minTargetContrast = 4.5f
+    if (minOf(contrastRatio(accent, surface), contrastRatio(accent, elevated)) >= minTargetContrast) {
+        return accent
+    }
+    val target = if (isDarkTheme) Color.White else Color.Black
+    var low = 0f
+    var high = 1f
+    var best = target
+    repeat(8) {
+        val mid = (low + high) * 0.5f
+        val candidate = lerp(accent, target, mid)
+        val ratio = minOf(contrastRatio(candidate, surface), contrastRatio(candidate, elevated))
+        if (ratio >= minTargetContrast) {
+            best = candidate
+            high = mid
+        } else {
+            low = mid
+        }
+    }
+    return best
 }

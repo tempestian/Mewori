@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mewori.app.R
 import com.mewori.app.ui.theme.MeworiThemeTokens
+import java.util.Locale
 
 private val QUICK_SPECTRUM_PRESETS = listOf(
     0xFFD63864L,
@@ -78,7 +79,7 @@ fun ColorSpectrumDialog(
     val selectedColorInt = AndroidColor.HSVToColor(floatArrayOf(hue, saturation, value))
     val selectedColor = Color(selectedColorInt)
     val selectedColorLong = selectedColorInt.toLong() and 0xFFFFFFFFL
-    val hexLabel = String.format("#%06X", 0xFFFFFF and selectedColorInt)
+    val hexLabel = String.format(Locale.US, "#%06X", 0xFFFFFF and selectedColorInt)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -196,6 +197,12 @@ fun ColorSpectrumDialog(
                 ) {
                     drawRect(brush = Brush.horizontalGradient(rainbowColors))
                     val hx = (hue / 360f).coerceIn(0f, 1f) * size.width
+                    drawCircle(
+                        color = Color.Black.copy(alpha = 0.55f),
+                        radius = 12.dp.toPx(),
+                        center = Offset(hx, size.height / 2f),
+                        style = Stroke(width = 1.5.dp.toPx()),
+                    )
                     drawCircle(
                         color = Color.White,
                         radius = 10.dp.toPx(),

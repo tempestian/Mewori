@@ -135,6 +135,7 @@ fun DrawingCanvasLayer(
                     } else {
                         1f
                     }
+                    val prevPoint = activePoints.last()
                     val nextPoint = StrokePoint(
                         x = (change.position.x / canvasW).coerceIn(0f, 1f),
                         y = (change.position.y / canvasH).coerceIn(0f, 1f),
@@ -148,7 +149,7 @@ fun DrawingCanvasLayer(
 
                     if (currentTool == PenToolType.ERASER && currentEraseWhole) {
                         val newlyTouched = StrokeHitTest.findTouchedStrokeIds(
-                            eraserPoints = listOf(nextPoint),
+                            eraserPoints = listOf(prevPoint, nextPoint),
                             strokes = currentStrokes,
                             hitRadiusNorm = hitRadiusNorm,
                         )

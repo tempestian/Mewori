@@ -1,5 +1,6 @@
 package com.mewori.app.feature.dailypage.components
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +60,7 @@ import com.mewori.app.domain.model.PlanItemType
 import com.mewori.app.domain.model.SpecialDayRepeat
 import com.mewori.app.feature.dailypage.TaskEditorState
 import com.mewori.app.ui.theme.MeworiThemeTokens
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -82,6 +85,7 @@ fun TaskEditorBottomSheet(
     if (!state.isVisible) return
 
     val colors = MeworiThemeTokens.colors
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showTimePicker by remember { mutableStateOf(false) }
 
@@ -322,7 +326,7 @@ fun TaskEditorBottomSheet(
                                     color = colors.inkPrimary,
                                 )
                                 Text(
-                                    text = "%02d:%02d".format(state.alarmHour, state.alarmMinute),
+                                    text = String.format(Locale.US, "%02d:%02d", state.alarmHour, state.alarmMinute),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = colors.sakuraDeep,
                                 )
@@ -450,7 +454,7 @@ fun TaskEditorBottomSheet(
         val timePickerState = rememberTimePickerState(
             initialHour = state.alarmHour,
             initialMinute = state.alarmMinute,
-            is24Hour = true,
+            is24Hour = DateFormat.is24HourFormat(context),
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
