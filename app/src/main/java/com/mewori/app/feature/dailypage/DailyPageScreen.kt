@@ -807,7 +807,9 @@ fun DailyPageScreen(
                                     peekingItem = PeekPreviewItem.Voice(item)
                                 },
                                 onPeekEnd = { peekingItem = null },
-                                onNoteTextChange = viewModel::onPageNoteTextChange,
+                                onNoteTextChange = { text ->
+                                    viewModel.onPageNoteTextChange(uiState.epochDay, text)
+                                },
                             )
 
                             androidx.compose.animation.AnimatedVisibility(
@@ -858,7 +860,7 @@ fun DailyPageScreen(
                                     onPeekMediaStart = { peekingItem = PeekPreviewItem.Media(it) },
                                     onPeekEnd = { peekingItem = null },
                                     onNoteTextChange = { text ->
-                                        viewModel.onExtraPageNoteTextChange(extraPage.pageIndex, text)
+                                        viewModel.onExtraPageNoteTextChange(extraPage.epochDay, extraPage.pageIndex, text)
                                     },
                                 )
                             }

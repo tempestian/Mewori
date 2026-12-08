@@ -37,7 +37,10 @@ import com.mewori.app.domain.repository.VoiceNoteRepository
 import com.mewori.app.feature.widget.MeworiWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -365,18 +368,20 @@ class DailyPageViewModel @Inject constructor(
         }
     }
 
-    fun onPageNoteTextChange(newText: String) {
-        val epochDay = selectedEpochDayFlow.value
-        viewModelScope.launch {
+    fun onPageNoteTextChange(epochDay: Long, newText: String) {
+        notePersistScope.launch {
             dailyPageRepository.updateNoteText(epochDay, newText)
         }
     }
 
-    fun onExtraPageNoteTextChange(pageIndex: Int, newText: String) {
-        val epochDay = selectedEpochDayFlow.value
-        viewModelScope.launch {
+    fun onExtraPageNoteTextChange(epochDay: Long, pageIndex: Int, newText: String) {
+        notePersistScope.launch {
             extraPageRepository.updateNoteText(epochDay, pageIndex, newText)
         }
+    }
+
+    companion object {
+        private val notePersistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 
     fun onInputModeChange(mode: DailyPageInputMode) {

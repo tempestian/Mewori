@@ -41,6 +41,20 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private class PageNoteDraftHolder(
+    var text: String,
+    var savedText: String,
+    var onPersist: (String) -> Unit,
+) {
+    fun flushIfDirty() {
+        if (text != savedText) {
+            val toSave = text
+            savedText = toSave
+            onPersist(toSave)
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NotebookNoteEditor(
@@ -63,10 +77,18 @@ fun NotebookNoteEditor(
     val metrics = template.paperMetrics()
     val topPadding = 8.dp
 
+    val draftHolder = remember(pageKey) {
+        PageNoteDraftHolder(
+            text = persistedText,
+            savedText = persistedText,
+            onPersist = onPersistText,
+        )
+    }
+    draftHolder.onPersist = onPersistText
+
     var fieldValue by remember(pageKey) {
         mutableStateOf(TextFieldValue(text = persistedText, selection = TextRange(persistedText.length)))
     }
-    var lastSavedText by remember(pageKey) { mutableStateOf(persistedText) }
     var hasLocalEdits by remember(pageKey) { mutableStateOf(false) }
     var pendingTextEditScroll by remember(pageKey) { mutableStateOf(false) }
     var bringIntoViewJob by remember(pageKey) { mutableStateOf<Job?>(null) }
@@ -77,22 +99,19 @@ fun NotebookNoteEditor(
     LaunchedEffect(pageKey, persistedText, isLoaded) {
         if (!hasLocalEdits && fieldValue.text != persistedText) {
             fieldValue = TextFieldValue(text = persistedText, selection = TextRange(persistedText.length))
-            lastSavedText = persistedText
+            draftHolder.text = persistedText
+            draftHolder.savedText = persistedText
             debouncedPreviewText = persistedText
         }
     }
 
-    val latestOnPersist by rememberUpdatedState(onPersistText)
-    val latestLocalText by rememberUpdatedState(fieldValue.text)
-    val latestSavedText by rememberUpdatedState(lastSavedText)
+    val latestDraftHolder by rememberUpdatedState(draftHolder)
 
     LaunchedEffect(pageKey, fieldValue.text) {
         if (!hasLocalEdits) return@LaunchedEffect
         delay(350L)
-        if (fieldValue.text != lastSavedText) {
-            lastSavedText = fieldValue.text
-            latestOnPersist(fieldValue.text)
-        }
+        draftHolder.flushIfDirty()
+        hasLocalEdits = false
     }
 
     LaunchedEffect(pageKey, fieldValue.text) {
@@ -102,17 +121,12 @@ fun NotebookNoteEditor(
     }
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-        if (latestLocalText != latestSavedText) {
-            lastSavedText = latestLocalText
-            latestOnPersist(latestLocalText)
-        }
+        latestDraftHolder.flushIfDirty()
     }
 
     DisposableEffect(pageKey) {
         onDispose {
-            if (latestLocalText != latestSavedText) {
-                latestOnPersist(latestLocalText)
-            }
+            draftHolder.flushIfDirty()
         }
     }
 
@@ -300,6 +314,7 @@ fun NotebookNoteEditor(
                     val textChanged = updated.text != previousText
                     if (textChanged) {
                         hasLocalEdits = true
+                        draftHolder.text = updated.text
                     }
                     fieldValue = updated
 

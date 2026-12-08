@@ -95,6 +95,7 @@ import com.mewori.app.core.media.VoiceNoteRecorder
 import com.mewori.app.core.util.AssetFontLoader
 import com.mewori.app.core.util.LocalPhotoStorage
 import com.mewori.app.data.local.datastore.DiaryPaperStyle
+import com.mewori.app.domain.model.DailyMood
 import com.mewori.app.domain.model.MediaAttachment
 import com.mewori.app.domain.model.MediaType
 import com.mewori.app.feature.dailypage.components.BlackCatCornerSticker
@@ -323,6 +324,18 @@ fun DiaryEntryScreen(
     }
 
     val pageKey = uiState.epochDay
+    val draftHolder = remember(pageKey) {
+        DiaryDraftHolder(
+            epochDay = pageKey,
+            title = uiState.entry.title,
+            content = uiState.entry.content,
+            mood = uiState.entry.mood,
+            dirty = false,
+            onSave = viewModel::onSaveEntry,
+        )
+    }
+    draftHolder.onSave = viewModel::onSaveEntry
+
     var localTitle by remember(pageKey) { mutableStateOf(uiState.entry.title) }
     var localContentValue by remember(pageKey) {
         mutableStateOf(
@@ -335,6 +348,7 @@ fun DiaryEntryScreen(
     val localContent = localContentValue.text
     var localMood by remember(pageKey) { mutableStateOf(uiState.entry.mood) }
     var hasLocalEdits by remember(pageKey) { mutableStateOf(false) }
+    var debouncedPreviewText by remember(pageKey) { mutableStateOf(uiState.entry.content) }
     val diaryBringIntoViewRequester = remember { BringIntoViewRequester() }
     var diaryBringIntoViewJob by remember(pageKey) { mutableStateOf<Job?>(null) }
     var diaryPendingEditScroll by remember(pageKey) { mutableStateOf(false) }
@@ -347,38 +361,43 @@ fun DiaryEntryScreen(
                 selection = TextRange(uiState.entry.content.length),
             )
             localMood = uiState.entry.mood
+            debouncedPreviewText = uiState.entry.content
+            draftHolder.title = uiState.entry.title
+            draftHolder.content = uiState.entry.content
+            draftHolder.mood = uiState.entry.mood
+            draftHolder.dirty = false
         }
     }
 
-    val latestTitle by rememberUpdatedState(localTitle)
-    val latestContent by rememberUpdatedState(localContent)
-    val latestMood by rememberUpdatedState(localMood)
-    val latestHasEdits by rememberUpdatedState(hasLocalEdits)
+    val latestDraftHolder by rememberUpdatedState(draftHolder)
 
     var showDeleteEntryDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(pageKey, localTitle, localContent, localMood) {
         if (!hasLocalEdits) return@LaunchedEffect
         delay(350L)
-        viewModel.onSaveEntry(localTitle, localContent, localMood, targetEpochDay = pageKey)
+        draftHolder.flushIfDirty()
+        hasLocalEdits = false
+    }
+
+    LaunchedEffect(pageKey, localContent) {
+        if (localContent == debouncedPreviewText) return@LaunchedEffect
+        delay(600L)
+        debouncedPreviewText = localContent
     }
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-        if (latestHasEdits) {
-            viewModel.onSaveEntry(latestTitle, latestContent, latestMood, targetEpochDay = pageKey)
-        }
+        latestDraftHolder.flushIfDirty()
     }
 
     DisposableEffect(pageKey) {
         onDispose {
-            if (latestHasEdits) {
-                viewModel.onSaveEntry(latestTitle, latestContent, latestMood, targetEpochDay = pageKey)
-            }
+            draftHolder.flushIfDirty()
         }
     }
 
     val wordCount = remember(localContent) {
-        localContent.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+        localContent.trim().split(DIARY_WHITESPACE_REGEX).count { it.isNotBlank() }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -552,9 +571,11 @@ fun DiaryEntryScreen(
                     selectedMoodId = localMood?.id,
                     onSelectMood = { mood ->
                         if (uiState.pageTurnSoundEnabled) soundPlayer.playSoftPop()
-                        hasLocalEdits = true
                         localMood = mood
-                        viewModel.onSaveEntry(localTitle, localContent, mood)
+                        draftHolder.mood = mood
+                        draftHolder.dirty = false
+                        hasLocalEdits = false
+                        viewModel.onSaveEntry(localTitle, localContent, mood, targetEpochDay = pageKey)
                     },
                 )
             }
@@ -663,6 +684,8 @@ fun DiaryEntryScreen(
                                     onValueChange = {
                                         hasLocalEdits = true
                                         localTitle = it
+                                        draftHolder.title = it
+                                        draftHolder.dirty = true
                                     },
                                     singleLine = true,
                                     textStyle = MaterialTheme.typography.titleMedium.copy(
@@ -798,6 +821,8 @@ fun DiaryEntryScreen(
                                     val textChanged = updated.text != previousText
                                     if (textChanged) {
                                         hasLocalEdits = true
+                                        draftHolder.content = updated.text
+                                        draftHolder.dirty = true
                                     }
                                     localContentValue = updated
 
@@ -927,7 +952,7 @@ fun DiaryEntryScreen(
             }
 
             LinkPreviewCards(
-                noteText = localContent,
+                noteText = debouncedPreviewText,
                 allowNetworkFetch = uiState.linkPreviewsEnabled,
                 startPadding = 16.dp,
             )
@@ -1137,6 +1162,10 @@ fun DiaryEntryScreen(
                         localTitle = ""
                         localContentValue = TextFieldValue("")
                         localMood = null
+                        draftHolder.title = ""
+                        draftHolder.content = ""
+                        draftHolder.mood = null
+                        draftHolder.dirty = false
                         viewModel.onDeleteEntry()
                     },
                 ) {
@@ -1171,5 +1200,23 @@ fun DiaryEntryScreen(
             },
             onDismiss = { showReferencePicker = false },
         )
+    }
+}
+
+private val DIARY_WHITESPACE_REGEX = Regex("\\s+")
+
+private class DiaryDraftHolder(
+    val epochDay: Long,
+    var title: String,
+    var content: String,
+    var mood: DailyMood?,
+    var dirty: Boolean,
+    var onSave: (String, String, DailyMood?, Long) -> Unit,
+) {
+    fun flushIfDirty() {
+        if (dirty) {
+            dirty = false
+            onSave(title, content, mood, epochDay)
+        }
     }
 }

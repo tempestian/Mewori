@@ -24,7 +24,10 @@ import com.mewori.app.domain.repository.MediaAttachmentRepository
 import com.mewori.app.domain.repository.StickerRepository
 import com.mewori.app.domain.repository.VoiceNoteRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -269,7 +272,7 @@ class DiaryEntryViewModel @Inject constructor(
         mood: DailyMood?,
         targetEpochDay: Long = epochDayFlow.value,
     ) {
-        viewModelScope.launch {
+        diaryPersistScope.launch {
             diaryRepository.saveEntry(
                 DiaryEntry(
                     epochDay = targetEpochDay,
@@ -387,5 +390,6 @@ class DiaryEntryViewModel @Inject constructor(
 
     companion object {
         const val DIARY_MEDIA_PAGE_INDEX = -1
+        private val diaryPersistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }
