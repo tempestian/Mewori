@@ -325,6 +325,7 @@
     <string name="cd_upcoming_events">Planned events &amp; reminders</string>
     <string name="upcoming_title">Planned &amp; Upcoming</string>
     <string name="upcoming_add_event">Add Planned Event</string>
+    <string name="upcoming_edit_event">Edit Planned Event</string>
     <string name="upcoming_see_all">See All</string>
     <string name="upcoming_empty_title">No planned events yet</string>
     <string name="upcoming_empty_desc">Tap + to add birthdays, repeating reminders, or important dates.</string>

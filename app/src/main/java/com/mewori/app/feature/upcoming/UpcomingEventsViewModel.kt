@@ -289,23 +289,30 @@ class UpcomingEventsViewModel @Inject constructor(
     }
 
     fun onOpenEditEventEditor(specialDay: SpecialDay) {
-        editorEpochDayFlow.value = specialDay.epochDay
-        editorStateFlow.value = UnifiedPlannedEditorState(
-            isVisible = true,
-            editingId = specialDay.id,
-            kind = PlannedEditorKind.SPECIAL_DAY,
-            title = specialDay.title,
-            categoryLabel = specialDay.categoryLabel,
-            isCheckable = false,
-            repeatRule = specialDay.repeatRule,
-            repeatDaysMask = specialDay.repeatDaysMask,
-            remindMe = specialDay.remindMe,
-            remindDaysBefore = specialDay.remindDaysBefore,
-            remindHour = specialDay.remindHour,
-            remindMinute = specialDay.remindMinute,
-            colorArgb = specialDay.colorArgb,
-            titleError = false,
-        )
+        viewModelScope.launch {
+            val persisted = if (specialDay.id > 0L) {
+                specialDayRepository.getById(specialDay.id) ?: specialDay
+            } else {
+                specialDay
+            }
+            editorEpochDayFlow.value = persisted.epochDay
+            editorStateFlow.value = UnifiedPlannedEditorState(
+                isVisible = true,
+                editingId = persisted.id,
+                kind = PlannedEditorKind.SPECIAL_DAY,
+                title = persisted.title,
+                categoryLabel = persisted.categoryLabel,
+                isCheckable = false,
+                repeatRule = persisted.repeatRule,
+                repeatDaysMask = persisted.repeatDaysMask,
+                remindMe = persisted.remindMe,
+                remindDaysBefore = persisted.remindDaysBefore,
+                remindHour = persisted.remindHour,
+                remindMinute = persisted.remindMinute,
+                colorArgb = persisted.colorArgb,
+                titleError = false,
+            )
+        }
     }
 
     fun onDismissEditor() {

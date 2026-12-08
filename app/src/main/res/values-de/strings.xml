@@ -325,6 +325,7 @@
     <string name="cd_upcoming_events">Geplante Ereignisse &amp; Erinnerungen</string>
     <string name="upcoming_title">Geplant &amp; Anstehend</string>
     <string name="upcoming_add_event">Ereignis hinzufügen</string>
+    <string name="upcoming_edit_event">Ereignis bearbeiten</string>
     <string name="upcoming_see_all">Alle anzeigen</string>
     <string name="upcoming_empty_title">Noch keine geplanten Ereignisse</string>
     <string name="upcoming_empty_desc">Tippe auf +, um Geburtstage, wiederkehrende Erinnerungen oder wichtige Termine anzulegen.</string>

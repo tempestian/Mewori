@@ -18,7 +18,7 @@ data class SpecialDay(
     val id: Long = 0L,
     val epochDay: Long,
     val title: String,
-    val categoryLabel: String = "Özel Gün",
+    val categoryLabel: String = "",
     val repeatRule: SpecialDayRepeat = SpecialDayRepeat.NONE,
     val repeatDaysMask: Int = 0,
     val remindMe: Boolean = true,

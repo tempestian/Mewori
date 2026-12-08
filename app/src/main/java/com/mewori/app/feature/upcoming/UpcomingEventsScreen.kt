@@ -919,8 +919,17 @@ private fun PlannedEventEditorDialog(
         containerColor = colors.paperSurface,
         shape = MaterialTheme.shapes.large,
         title = {
+            val titleRes = if (state.editingId == null) {
+                R.string.upcoming_add_event
+            } else {
+                when (state.kind) {
+                    PlannedEditorKind.TASK -> R.string.task_editor_edit_title
+                    PlannedEditorKind.REMINDER -> R.string.reminder_editor_edit_title
+                    PlannedEditorKind.SPECIAL_DAY -> R.string.upcoming_edit_event
+                }
+            }
             Text(
-                text = stringResource(id = R.string.upcoming_add_event),
+                text = stringResource(id = titleRes),
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.inkPrimary,
             )

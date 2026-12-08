@@ -325,6 +325,7 @@
     <string name="cd_upcoming_events">Planlanan olaylar ve hatırlatıcılar</string>
     <string name="upcoming_title">Planlananlar ve Yaklaşanlar</string>
     <string name="upcoming_add_event">Planlı Olay Ekle</string>
+    <string name="upcoming_edit_event">Planlı Olayı Düzenle</string>
     <string name="upcoming_see_all">Tümünü Gör</string>
     <string name="upcoming_empty_title">Henüz planlanan bir olay yok</string>
     <string name="upcoming_empty_desc">Doğum günleri, tekrarlayan hatırlatıcılar veya önemli tarihler eklemek için + tuşuna dokun.</string>
