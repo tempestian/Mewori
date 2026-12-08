@@ -99,6 +99,7 @@ fun MediaGalleryScreen(
     val voicePlayer = remember { VoiceNotePlayer() }
     var playingVoiceNoteId by remember { mutableStateOf<Long?>(null) }
     var viewingMedia by remember { mutableStateOf<MediaAttachment?>(null) }
+    var pendingDeleteMedia by remember { mutableStateOf<MediaAttachment?>(null) }
     var peekingItem by remember { mutableStateOf<PeekPreviewItem?>(null) }
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
@@ -252,6 +253,7 @@ fun MediaGalleryScreen(
                                             attachment = media,
                                             dateLabel = LocalDate.ofEpochDay(media.epochDay).format(dateFormatter),
                                             onTap = { viewingMedia = media },
+                                            onDelete = { pendingDeleteMedia = media },
                                             onPeekStart = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 peekingItem = PeekPreviewItem.Media(media)
@@ -344,6 +346,45 @@ fun MediaGalleryScreen(
             },
         )
     }
+
+    pendingDeleteMedia?.let { media ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingDeleteMedia = null },
+            containerColor = colors.paperSurface,
+            title = {
+                Text(
+                    text = stringResource(id = R.string.cd_delete_media),
+                    color = colors.inkPrimary,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        if (viewingMedia?.id == media.id) {
+                            viewingMedia = null
+                        }
+                        viewModel.onDeleteMedia(media)
+                        pendingDeleteMedia = null
+                    },
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.action_delete),
+                        color = colors.alarmCoral,
+                    )
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { pendingDeleteMedia = null },
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.action_cancel),
+                        color = colors.inkSecondary,
+                    )
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -351,6 +392,7 @@ private fun GalleryMediaCard(
     attachment: MediaAttachment,
     dateLabel: String,
     onTap: () -> Unit,
+    onDelete: () -> Unit,
     onPeekStart: () -> Unit,
     onPeekEnd: () -> Unit,
     modifier: Modifier = Modifier,
@@ -448,13 +490,31 @@ private fun GalleryMediaCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            Text(
-                text = dateLabel,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.sakuraDeep,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = dateLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.sakuraDeep,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = stringResource(id = R.string.cd_delete_media),
+                        tint = colors.inkMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
 
             if (attachment.caption.isNotBlank()) {
                 Text(
