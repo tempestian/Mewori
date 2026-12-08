@@ -72,7 +72,8 @@ class UserPreferencesDataStore @Inject constructor(
             val paperToneMode = PaperToneMode.fromName(prefs[Keys.PAPER_TONE_MODE])
             val diaryPaperStyle = DiaryPaperStyle.fromName(prefs[Keys.DIARY_PAPER_STYLE])
 
-            ThemePrefsCache.save(appContext, themeMode, colorTheme, paperToneMode)
+            val appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false
+            ThemePrefsCache.saveIfChanged(appContext, themeMode, colorTheme, paperToneMode, appLockEnabled)
 
             val appLanguage = AppLanguage.fromTag(prefs[Keys.APP_LANGUAGE])
 
@@ -134,21 +135,21 @@ class UserPreferencesDataStore @Inject constructor(
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
-        ThemePrefsCache.saveThemeMode(appContext, mode)
         dataStore.edit { prefs -> prefs[Keys.THEME_MODE] = mode.name }
+        ThemePrefsCache.saveThemeMode(appContext, mode)
     }
 
     suspend fun setColorTheme(colorTheme: AppColorTheme) {
-        ThemePrefsCache.saveColorTheme(appContext, colorTheme)
         dataStore.edit { prefs ->
             prefs[Keys.APP_COLOR_THEME] = colorTheme.name
             prefs[Keys.DYNAMIC_COLOR_ENABLED] = (colorTheme == AppColorTheme.WALLPAPER)
         }
+        ThemePrefsCache.saveColorTheme(appContext, colorTheme)
     }
 
     suspend fun setPaperToneMode(paperToneMode: PaperToneMode) {
-        ThemePrefsCache.savePaperToneMode(appContext, paperToneMode)
         dataStore.edit { prefs -> prefs[Keys.PAPER_TONE_MODE] = paperToneMode.name }
+        ThemePrefsCache.savePaperToneMode(appContext, paperToneMode)
     }
 
     suspend fun setDiaryPaperStyle(style: DiaryPaperStyle) {
@@ -180,6 +181,7 @@ class UserPreferencesDataStore @Inject constructor(
 
     suspend fun setAppLockEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[Keys.APP_LOCK_ENABLED] = enabled }
+        ThemePrefsCache.saveAppLockEnabled(appContext, enabled)
     }
 
     suspend fun completeOnboarding(enableCycleTracking: Boolean) {

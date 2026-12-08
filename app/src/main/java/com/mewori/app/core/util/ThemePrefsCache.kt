@@ -9,6 +9,7 @@ data class CachedThemePrefs(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val colorTheme: AppColorTheme = AppColorTheme.SAKURA,
     val paperToneMode: PaperToneMode = PaperToneMode.CLASSIC_NOTEBOOK,
+    val appLockEnabled: Boolean = false,
 )
 
 object ThemePrefsCache {
@@ -17,6 +18,7 @@ object ThemePrefsCache {
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_COLOR_THEME = "color_theme"
     private const val KEY_PAPER_TONE_MODE = "paper_tone_mode"
+    private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
 
     fun read(context: Context): CachedThemePrefs {
         val sp = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -26,10 +28,12 @@ object ThemePrefsCache {
         val palette = AppColorTheme.fromName(sp.getString(KEY_COLOR_THEME, null))
             ?: AppColorTheme.SAKURA
         val paperTone = PaperToneMode.fromName(sp.getString(KEY_PAPER_TONE_MODE, null))
+        val appLockEnabled = sp.getBoolean(KEY_APP_LOCK_ENABLED, false)
         return CachedThemePrefs(
             themeMode = mode,
             colorTheme = palette,
             paperToneMode = paperTone,
+            appLockEnabled = appLockEnabled,
         )
     }
 
@@ -57,11 +61,38 @@ object ThemePrefsCache {
             .apply()
     }
 
+    fun saveAppLockEnabled(context: Context, enabled: Boolean) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_APP_LOCK_ENABLED, enabled)
+            .apply()
+    }
+
+    fun saveIfChanged(
+        context: Context,
+        mode: ThemeMode,
+        colorTheme: AppColorTheme,
+        paperToneMode: PaperToneMode = PaperToneMode.CLASSIC_NOTEBOOK,
+        appLockEnabled: Boolean = false,
+    ) {
+        val current = read(context)
+        if (current.themeMode == mode &&
+            current.colorTheme == colorTheme &&
+            current.paperToneMode == paperToneMode &&
+            current.appLockEnabled == appLockEnabled
+        ) {
+            return
+        }
+        save(context, mode, colorTheme, paperToneMode, appLockEnabled)
+    }
+
     fun save(
         context: Context,
         mode: ThemeMode,
         colorTheme: AppColorTheme,
         paperToneMode: PaperToneMode = PaperToneMode.CLASSIC_NOTEBOOK,
+        appLockEnabled: Boolean = false,
     ) {
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -69,6 +100,7 @@ object ThemePrefsCache {
             .putString(KEY_THEME_MODE, mode.name)
             .putString(KEY_COLOR_THEME, colorTheme.name)
             .putString(KEY_PAPER_TONE_MODE, paperToneMode.name)
+            .putBoolean(KEY_APP_LOCK_ENABLED, appLockEnabled)
             .apply()
     }
 

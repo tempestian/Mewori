@@ -1,15 +1,20 @@
 package com.mewori.app
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -57,14 +62,60 @@ class MainActivity : ComponentActivity() {
 
     private var isUnlocked by mutableStateOf(false)
     private var pendingWidgetDestination by mutableStateOf<String?>(null)
+    private var authCancellationSignal: CancellationSignal? = null
+
+    private val legacyCredentialLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            isUnlocked = true
+        }
+    }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_IS_UNLOCKED, isUnlocked)
+    }
+
     override fun onStop() {
         super.onStop()
-        isUnlocked = false
+        authCancellationSignal?.cancel()
+        authCancellationSignal = null
+        if (!isChangingConfigurations) {
+            isUnlocked = false
+        }
+    }
+
+    private fun triggerAppLockAuth() {
+        authCancellationSignal?.cancel()
+        authCancellationSignal = AppLockHelper.authenticate(
+            context = this@MainActivity,
+            onSuccess = {
+                authCancellationSignal = null
+                isUnlocked = true
+            },
+            onFailure = {
+                authCancellationSignal = null
+            },
+            onLegacyCredentialRequired = { intent ->
+                runCatching { legacyCredentialLauncher.launch(intent) }
+            },
+        )
+    }
+
+    private fun updateWindowPrivacyFlag(lockedFeatureEnabled: Boolean) {
+        if (lockedFeatureEnabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!lockedFeatureEnabled)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -77,13 +128,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isUnlocked = savedInstanceState?.getBoolean(STATE_IS_UNLOCKED, false) ?: false
         volumeControlStream = AudioManager.STREAM_MUSIC
         pendingWidgetDestination = intent?.getStringExtra(MeworiWidgetRouter.EXTRA_WIDGET_DESTINATION)
         val cachedTheme = ThemePrefsCache.read(this)
+        updateWindowPrivacyFlag(cachedTheme.appLockEnabled)
         val initialPrefs = UserPreferences(
             themeMode = cachedTheme.themeMode,
             colorTheme = cachedTheme.colorTheme,
             paperToneMode = cachedTheme.paperToneMode,
+            appLockEnabled = cachedTheme.appLockEnabled,
         )
         val systemDarkNow = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
@@ -128,15 +182,15 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
+            LaunchedEffect(prefs.appLockEnabled) {
+                updateWindowPrivacyFlag(prefs.appLockEnabled)
+            }
+
             val needsLock = prefs.appLockEnabled && !isUnlocked && AppLockHelper.isDeviceSecure(this)
 
             LaunchedEffect(needsLock) {
                 if (needsLock) {
-                    AppLockHelper.authenticate(
-                        context = this@MainActivity,
-                        onSuccess = { isUnlocked = true },
-                        onFailure = {},
-                    )
+                    triggerAppLockAuth()
                 }
             }
 
@@ -147,24 +201,23 @@ class MainActivity : ComponentActivity() {
                 paperToneMode = prefs.paperToneMode,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    MeworiNavHost(
-                        pendingWidgetDestination = pendingWidgetDestination,
-                        onConsumeWidgetDestination = { pendingWidgetDestination = null },
-                    )
                     if (needsLock) {
                         AppLockOverlay(
-                            onUnlockClick = {
-                                AppLockHelper.authenticate(
-                                    context = this@MainActivity,
-                                    onSuccess = { isUnlocked = true },
-                                    onFailure = {},
-                                )
-                            },
+                            onUnlockClick = { triggerAppLockAuth() },
+                        )
+                    } else {
+                        MeworiNavHost(
+                            pendingWidgetDestination = pendingWidgetDestination,
+                            onConsumeWidgetDestination = { pendingWidgetDestination = null },
                         )
                     }
                 }
             }
         }
+    }
+
+    companion object {
+        private const val STATE_IS_UNLOCKED = "mewori_is_unlocked"
     }
 }
 
