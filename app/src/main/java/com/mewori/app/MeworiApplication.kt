@@ -4,6 +4,7 @@ import android.app.Application
 import com.mewori.app.core.alarm.AlarmNotificationChannels
 import com.mewori.app.core.alarm.AlarmScheduler
 import com.mewori.app.core.util.BackupManager
+import com.mewori.app.core.util.LocalBitmapCache
 import com.mewori.app.domain.repository.SpecialDayRepository
 import com.mewori.app.domain.repository.TaskRepository
 import com.mewori.app.feature.widget.MeworiWidgetProvider
@@ -45,5 +46,10 @@ class MeworiApplication : Application() {
                 }
             }
         }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        LocalBitmapCache.trimMemory(level)
     }
 }

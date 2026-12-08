@@ -32,6 +32,9 @@ object AppLocaleManager {
     }
 
     fun wrapContext(base: Context): Context {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return base
+        }
         val tag = readLanguageTag(base)
         val locale = if (tag.isNullOrBlank()) {
             Resources.getSystem().configuration.locales[0] ?: Locale.getDefault()

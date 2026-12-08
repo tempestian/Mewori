@@ -12,8 +12,9 @@ data class RecordedVoiceResult(
     val durationMillis: Long,
 )
 
-class VoiceNoteRecorder(private val context: Context) {
+class VoiceNoteRecorder(context: Context) {
 
+    private val appContext = context.applicationContext
     private var recorder: MediaRecorder? = null
     private var outputFile: File? = null
     private var startTimeMillis: Long = 0L
@@ -23,11 +24,11 @@ class VoiceNoteRecorder(private val context: Context) {
 
     fun startRecording(epochDay: Long): Boolean {
         stopAndRelease()
-        val dir = File(context.filesDir, "voice_notes").apply { mkdirs() }
+        val dir = File(appContext.filesDir, "voice_notes").apply { mkdirs() }
         val file = File(dir, "voice_${epochDay}_${System.currentTimeMillis()}.m4a")
 
         val instance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            MediaRecorder(context)
+            MediaRecorder(appContext)
         } else {
             @Suppress("DEPRECATION")
             MediaRecorder()
@@ -83,7 +84,11 @@ class VoiceNoteRecorder(private val context: Context) {
             runCatching { release() }
         }
         recorder = null
+        val abandoned = outputFile
         outputFile = null
+        if (abandoned != null) {
+            runCatching { if (abandoned.exists()) abandoned.delete() }
+        }
     }
 }
 
@@ -95,34 +100,40 @@ class VoiceNotePlayer {
         onCompleted: () -> Unit,
     ): Boolean {
         stop()
-        return runCatching {
-            MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build(),
-                )
-                setDataSource(filePath)
-                setOnCompletionListener {
-                    stop()
-                    onCompleted()
-                }
-                prepare()
-                start()
+        val player = MediaPlayer()
+        return try {
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+            player.setDataSource(filePath)
+            player.setOnCompletionListener {
+                stop()
+                onCompleted()
             }
-        }.onSuccess {
-            mediaPlayer = it
-        }.isSuccess
+            player.setOnErrorListener { _, _, _ ->
+                stop()
+                onCompleted()
+                true
+            }
+            player.prepare()
+            player.start()
+            mediaPlayer = player
+            true
+        } catch (_: Throwable) {
+            runCatching { player.release() }
+            false
+        }
     }
 
     fun stop() {
-        mediaPlayer?.run {
-            runCatching {
-                if (isPlaying) stop()
-                release()
-            }
-        }
+        val current = mediaPlayer
         mediaPlayer = null
+        current?.let { player ->
+            runCatching { if (player.isPlaying) player.stop() }
+            runCatching { player.release() }
+        }
     }
 }

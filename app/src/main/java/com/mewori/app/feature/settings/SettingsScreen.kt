@@ -130,11 +130,14 @@ fun SettingsScreen(
         }
     }
 
+    var deviceSecure by remember { mutableStateOf(AppLockHelper.isDeviceSecure(context)) }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 alarmStatus = AlarmPermissionHelper.checkStatus(context)
                 isBatteryUnrestricted = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
+                deviceSecure = AppLockHelper.isDeviceSecure(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -740,8 +743,6 @@ fun SettingsScreen(
             }
 
             SettingsSectionCard(title = stringResource(id = R.string.settings_privacy_backup_section)) {
-                val deviceSecure = remember(context) { AppLockHelper.isDeviceSecure(context) }
-
                 ToggleSettingRow(
                     title = stringResource(id = R.string.settings_app_lock_title),
                     description = stringResource(

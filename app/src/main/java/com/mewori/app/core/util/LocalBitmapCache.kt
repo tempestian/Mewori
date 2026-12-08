@@ -45,4 +45,16 @@ object LocalBitmapCache {
             }.getOrNull()
         }
     }
+
+    fun evictAll() {
+        cache.evictAll()
+    }
+
+    fun trimMemory(level: Int) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            cache.evictAll()
+        } else {
+            cache.trimToSize(maxKb / 2)
+        }
+    }
 }

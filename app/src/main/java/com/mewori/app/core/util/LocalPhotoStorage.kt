@@ -44,16 +44,19 @@ object LocalPhotoStorage {
         return uri to videoFile
     }
 
+    private fun uniqueToken(): String {
+        return "${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
+    }
+
     suspend fun importPickedImage(
         context: Context,
         sourceUri: Uri,
         epochDay: Long,
         folderName: String = FOLDER_NAME,
     ): String? = withContext(Dispatchers.IO) {
+        val dir = File(context.filesDir, folderName).apply { mkdirs() }
+        val targetFile = File(dir, "img_${epochDay}_${uniqueToken()}.jpg")
         runCatching {
-            val dir = File(context.filesDir, folderName).apply { mkdirs() }
-            val targetFile = File(dir, "img_${epochDay}_${System.currentTimeMillis()}.jpg")
-
             val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(sourceUri)?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, boundsOptions)
@@ -79,6 +82,8 @@ object LocalPhotoStorage {
             if (bitmap !== decoded) decoded.recycle()
             bitmap.recycle()
             targetFile.absolutePath
+        }.onFailure {
+            runCatching { if (targetFile.exists()) targetFile.delete() }
         }.getOrNull()
     }
 
@@ -93,11 +98,10 @@ object LocalPhotoStorage {
         sourceUri: Uri,
         epochDay: Long,
     ): Pair<String, String?>? = withContext(Dispatchers.IO) {
+        val dir = File(context.filesDir, NOTE_MEDIA_FOLDER).apply { mkdirs() }
+        val token = uniqueToken()
+        val targetFile = File(dir, "vid_${epochDay}_$token.mp4")
         runCatching {
-            val dir = File(context.filesDir, NOTE_MEDIA_FOLDER).apply { mkdirs() }
-            val ts = System.currentTimeMillis()
-            val targetFile = File(dir, "vid_${epochDay}_$ts.mp4")
-
             context.contentResolver.openInputStream(sourceUri)?.use { input ->
                 FileOutputStream(targetFile).use { output ->
                     input.copyTo(output)
@@ -107,9 +111,11 @@ object LocalPhotoStorage {
             val thumbPath = extractVideoThumbnail(
                 videoPath = targetFile.absolutePath,
                 targetDir = dir,
-                fileName = "thumb_${epochDay}_$ts.jpg",
+                fileName = "thumb_${epochDay}_$token.jpg",
             )
             targetFile.absolutePath to thumbPath
+        }.onFailure {
+            runCatching { if (targetFile.exists()) targetFile.delete() }
         }.getOrNull()
     }
 
@@ -118,15 +124,17 @@ object LocalPhotoStorage {
         sourceUri: Uri,
         epochDay: Long,
     ): String? = withContext(Dispatchers.IO) {
+        val dir = File(context.filesDir, VOICE_FOLDER_NAME).apply { mkdirs() }
+        val targetFile = File(dir, "audio_${epochDay}_${uniqueToken()}.m4a")
         runCatching {
-            val dir = File(context.filesDir, VOICE_FOLDER_NAME).apply { mkdirs() }
-            val targetFile = File(dir, "audio_${epochDay}_${System.currentTimeMillis()}.m4a")
             context.contentResolver.openInputStream(sourceUri)?.use { input ->
                 FileOutputStream(targetFile).use { output ->
                     input.copyTo(output)
                 }
             } ?: return@withContext null
             targetFile.absolutePath
+        }.onFailure {
+            runCatching { if (targetFile.exists()) targetFile.delete() }
         }.getOrNull()
     }
 

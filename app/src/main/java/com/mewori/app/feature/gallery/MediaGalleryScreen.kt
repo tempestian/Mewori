@@ -101,6 +101,14 @@ fun MediaGalleryScreen(
     var viewingMedia by remember { mutableStateOf<MediaAttachment?>(null) }
     var peekingItem by remember { mutableStateOf<PeekPreviewItem?>(null) }
 
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        if (playingVoiceNoteId != null) {
+            voicePlayer.stop()
+            playingVoiceNoteId = null
+        }
+        peekingItem = null
+    }
+
     DisposableEffect(Unit) {
         onDispose { voicePlayer.stop() }
     }
