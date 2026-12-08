@@ -1,5 +1,6 @@
 package com.mewori.app.core.alarm
 
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
@@ -12,12 +13,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.mewori.app.R
+import com.mewori.app.domain.model.AlarmHistoryStatus
 import com.mewori.app.domain.repository.AlarmHistoryRepository
 import com.mewori.app.feature.alarm.AlarmAlertActivity
 import dagger.hilt.android.AndroidEntryPoint
@@ -37,12 +40,27 @@ class AlarmPlaybackService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    @Volatile
+    private var isDestroyed = false
     private val timeoutHandler = Handler(Looper.getMainLooper())
-    private val autoStopRunnable = Runnable { stopSelf() }
+    private val autoStopRunnable = Runnable {
+        val missedId = currentHistoryId
+        if (missedId > 0L) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                runCatching {
+                    alarmHistoryRepository.updateStatus(missedId, AlarmHistoryStatus.MISSED)
+                }
+            }
+        }
+        stopSelf()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        isDestroyed = false
+        currentHistoryId = -1L
         val taskId = intent?.getLongExtra(AlarmExtras.EXTRA_TASK_ID, -1L) ?: -1L
         val title = intent?.getStringExtra(AlarmExtras.EXTRA_TASK_TITLE)
             ?.takeIf { it.isNotBlank() }
@@ -50,6 +68,8 @@ class AlarmPlaybackService : Service() {
         val notes = intent?.getStringExtra(AlarmExtras.EXTRA_TASK_NOTES).orEmpty()
         val epochDay = intent?.getLongExtra(AlarmExtras.EXTRA_EPOCH_DAY, 0L) ?: 0L
         val soundUriString = intent?.getStringExtra(AlarmExtras.EXTRA_SOUND_URI)
+
+        acquireWakeLock()
 
         val initialNotification = buildAlarmNotification(
             taskId = taskId,
@@ -68,12 +88,16 @@ class AlarmPlaybackService : Service() {
         ServiceCompat.startForeground(this, FOREGROUND_NOTIFICATION_ID, initialNotification, serviceType)
 
         serviceScope.launch {
-            val historyId = alarmHistoryRepository.recordTriggeredAlarm(
-                taskId = taskId,
-                epochDay = epochDay,
-                title = title,
-                notes = notes,
-            )
+            val historyId = runCatching {
+                alarmHistoryRepository.recordTriggeredAlarm(
+                    taskId = taskId,
+                    epochDay = epochDay,
+                    title = title,
+                    notes = notes,
+                )
+            }.getOrDefault(-1L)
+            if (isDestroyed || historyId <= 0L) return@launch
+            currentHistoryId = historyId
             val updatedNotification = buildAlarmNotification(
                 taskId = taskId,
                 historyId = historyId,
@@ -82,12 +106,10 @@ class AlarmPlaybackService : Service() {
                 epochDay = epochDay,
                 soundUri = soundUriString,
             )
-            ServiceCompat.startForeground(
-                this@AlarmPlaybackService,
-                FOREGROUND_NOTIFICATION_ID,
-                updatedNotification,
-                serviceType,
-            )
+            if (!isDestroyed) {
+                getSystemService(NotificationManager::class.java)
+                    ?.notify(FOREGROUND_NOTIFICATION_ID, updatedNotification)
+            }
         }
 
         startAlarmSound(soundUriString)
@@ -100,9 +122,15 @@ class AlarmPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        isDestroyed = true
+        currentHistoryId = -1L
         timeoutHandler.removeCallbacks(autoStopRunnable)
         stopAlarmSound()
         stopVibration()
+        releaseWakeLock()
+        sendBroadcast(
+            Intent(AlarmExtras.ACTION_ALARM_STOPPED).setPackage(packageName),
+        )
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -211,54 +239,93 @@ class AlarmPlaybackService : Service() {
         )
     }
 
+    private fun acquireWakeLock() {
+        releaseWakeLock()
+        val pm = getSystemService(PowerManager::class.java) ?: return
+        wakeLock = runCatching {
+            pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mewori:alarm_playback").apply {
+                setReferenceCounted(false)
+                acquire(AUTO_STOP_TIMEOUT_MS + 5_000L)
+            }
+        }.getOrNull()
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { lock ->
+            runCatching {
+                if (lock.isHeld) lock.release()
+            }
+        }
+        wakeLock = null
+    }
+
     private fun startAlarmSound(soundUriString: String?) {
         stopAlarmSound()
-        val candidateUri = soundUriString?.let { Uri.parse(it) }
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val fallbackUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            ?: return
+        val candidateUri = soundUriString?.let { Uri.parse(it) } ?: fallbackUri ?: return
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
-        runCatching {
-            MediaPlayer().apply {
-                setAudioAttributes(audioAttributes)
-                setDataSource(applicationContext, candidateUri)
-                isLooping = true
-                prepare()
-                start()
-            }
-        }.onSuccess { player ->
-            mediaPlayer = player
-        }.onFailure {
-            val fallbackUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                ?: return
-            runCatching {
-                MediaPlayer().apply {
-                    setAudioAttributes(audioAttributes)
-                    setDataSource(applicationContext, fallbackUri)
-                    isLooping = true
-                    prepare()
-                    start()
-                }
-            }.onSuccess { fallbackPlayer ->
-                mediaPlayer = fallbackPlayer
+        if (!prepareAsyncPlayer(candidateUri, audioAttributes, fallbackUri)) {
+            if (fallbackUri != null && fallbackUri != candidateUri) {
+                prepareAsyncPlayer(fallbackUri, audioAttributes, null)
             }
         }
     }
 
-    private fun stopAlarmSound() {
-        mediaPlayer?.run {
-            runCatching {
-                if (isPlaying) stop()
-                release()
+    private fun prepareAsyncPlayer(
+        uri: Uri,
+        audioAttributes: AudioAttributes,
+        fallbackUri: Uri?,
+    ): Boolean {
+        val player = MediaPlayer()
+        return try {
+            player.setAudioAttributes(audioAttributes)
+            player.setDataSource(applicationContext, uri)
+            player.isLooping = true
+            player.setOnPreparedListener { ready ->
+                if (isDestroyed || mediaPlayer !== ready) {
+                    runCatching { ready.release() }
+                } else {
+                    runCatching { ready.start() }.onFailure {
+                        stopAlarmSound()
+                    }
+                }
             }
+            player.setOnErrorListener { failed, _, _ ->
+                if (mediaPlayer === failed) {
+                    stopAlarmSound()
+                } else {
+                    runCatching { failed.release() }
+                }
+                if (!isDestroyed && fallbackUri != null && fallbackUri != uri) {
+                    prepareAsyncPlayer(fallbackUri, audioAttributes, null)
+                }
+                true
+            }
+            mediaPlayer = player
+            player.prepareAsync()
+            true
+        } catch (_: Throwable) {
+            if (mediaPlayer === player) {
+                mediaPlayer = null
+            }
+            runCatching { player.release() }
+            false
         }
+    }
+
+    private fun stopAlarmSound() {
+        val current = mediaPlayer
         mediaPlayer = null
+        current?.let { player ->
+            runCatching { if (player.isPlaying) player.stop() }
+            runCatching { player.release() }
+        }
     }
 
     private fun startVibration() {
@@ -287,5 +354,8 @@ class AlarmPlaybackService : Service() {
         private const val REQUEST_CODE_DISMISS = 4003
         private const val REQUEST_CODE_SNOOZE = 4004
         private const val AUTO_STOP_TIMEOUT_MS = 60_000L
+
+        @Volatile
+        var currentHistoryId: Long = -1L
     }
 }

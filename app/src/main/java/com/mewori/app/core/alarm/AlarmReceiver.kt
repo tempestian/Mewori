@@ -50,7 +50,9 @@ class AlarmReceiver : BroadcastReceiver() {
                     putExtra(AlarmExtras.EXTRA_EPOCH_DAY, epochDay)
                     putExtra(AlarmExtras.EXTRA_SOUND_URI, soundUri)
                 }
-                ContextCompat.startForegroundService(context, serviceIntent)
+                runCatching {
+                    ContextCompat.startForegroundService(context, serviceIntent)
+                }
 
                 if (taskId < 0L && intent.hasExtra(AlarmExtras.EXTRA_TASK_ID)) {
                     val specialDayId = -taskId
@@ -63,6 +65,8 @@ class AlarmReceiver : BroadcastReceiver() {
                                 if (specialDay != null && specialDay.repeatRule != SpecialDayRepeat.NONE) {
                                     alarmScheduler.scheduleNextRepeatingSpecialDayReminder(specialDay)
                                 }
+                            } catch (_: Throwable) {
+                                // Ignore DB/scheduling failure in broadcast receiver
                             } finally {
                                 pendingResult.finish()
                             }
@@ -76,6 +80,8 @@ class AlarmReceiver : BroadcastReceiver() {
                             if (task != null && task.isRepeating) {
                                 alarmScheduler.scheduleNextRepeatingTaskAlarm(task)
                             }
+                        } catch (_: Throwable) {
+                            // Ignore DB/scheduling failure in broadcast receiver
                         } finally {
                             pendingResult.finish()
                         }
@@ -84,12 +90,15 @@ class AlarmReceiver : BroadcastReceiver() {
             }
 
             AlarmExtras.ACTION_ALARM_DISMISS -> {
+                val effectiveHistoryId = if (historyId > 0L) historyId else AlarmPlaybackService.currentHistoryId
                 context.stopService(Intent(context, AlarmPlaybackService::class.java))
-                if (historyId > 0L) {
+                if (effectiveHistoryId > 0L) {
                     val pendingResult = goAsync()
                     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                         try {
-                            alarmHistoryRepository.updateStatus(historyId, AlarmHistoryStatus.DISMISSED)
+                            alarmHistoryRepository.updateStatus(effectiveHistoryId, AlarmHistoryStatus.DISMISSED)
+                        } catch (_: Throwable) {
+                            // Ignore DB update failure
                         } finally {
                             pendingResult.finish()
                         }
@@ -98,8 +107,9 @@ class AlarmReceiver : BroadcastReceiver() {
             }
 
             AlarmExtras.ACTION_ALARM_SNOOZE -> {
+                val effectiveHistoryId = if (historyId > 0L) historyId else AlarmPlaybackService.currentHistoryId
                 context.stopService(Intent(context, AlarmPlaybackService::class.java))
-                if (taskId > 0L) {
+                if (taskId != 0L && intent.hasExtra(AlarmExtras.EXTRA_TASK_ID)) {
                     alarmScheduler.scheduleSnooze(
                         taskId = taskId,
                         title = title,
@@ -108,11 +118,13 @@ class AlarmReceiver : BroadcastReceiver() {
                         soundUri = soundUri,
                     )
                 }
-                if (historyId > 0L) {
+                if (effectiveHistoryId > 0L) {
                     val pendingResult = goAsync()
                     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                         try {
-                            alarmHistoryRepository.updateStatus(historyId, AlarmHistoryStatus.SNOOZED)
+                            alarmHistoryRepository.updateStatus(effectiveHistoryId, AlarmHistoryStatus.SNOOZED)
+                        } catch (_: Throwable) {
+                            // Ignore DB update failure
                         } finally {
                             pendingResult.finish()
                         }

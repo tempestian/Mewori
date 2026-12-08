@@ -1,8 +1,14 @@
 package com.mewori.app.feature.alarm
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import com.mewori.app.core.alarm.AlarmPlaybackService
 import android.graphics.Color
 import android.media.AudioManager
 import android.os.Build
@@ -69,8 +75,45 @@ class AlarmAlertActivity : ComponentActivity() {
     @Inject
     lateinit var userPreferencesDataStore: UserPreferencesDataStore
 
+    private var alarmTaskId by mutableStateOf(-1L)
+    private var alarmHistoryId by mutableStateOf(-1L)
+    private var alarmTitle by mutableStateOf("")
+    private var alarmNotes by mutableStateOf("")
+    private var alarmEpochDay by mutableStateOf(0L)
+    private var alarmSoundUri by mutableStateOf<String?>(null)
+
+    private val alarmStoppedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AlarmExtras.ACTION_ALARM_STOPPED) {
+                finish()
+            }
+        }
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyAlarmIntent(intent)
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(alarmStoppedReceiver) }
+        super.onDestroy()
+    }
+
+    private fun applyAlarmIntent(intent: Intent?) {
+        alarmTaskId = intent?.getLongExtra(AlarmExtras.EXTRA_TASK_ID, -1L) ?: -1L
+        alarmHistoryId = intent?.getLongExtra(AlarmExtras.EXTRA_HISTORY_ID, -1L) ?: -1L
+        alarmTitle = intent?.getStringExtra(AlarmExtras.EXTRA_TASK_TITLE)
+            ?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.app_name)
+        alarmNotes = intent?.getStringExtra(AlarmExtras.EXTRA_TASK_NOTES).orEmpty()
+        alarmEpochDay = intent?.getLongExtra(AlarmExtras.EXTRA_EPOCH_DAY, 0L) ?: 0L
+        alarmSoundUri = intent?.getStringExtra(AlarmExtras.EXTRA_SOUND_URI)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,14 +144,13 @@ class AlarmAlertActivity : ComponentActivity() {
             navigationBarStyle = initialBarStyle,
         )
 
-        val taskId = intent.getLongExtra(AlarmExtras.EXTRA_TASK_ID, -1L)
-        val historyId = intent.getLongExtra(AlarmExtras.EXTRA_HISTORY_ID, -1L)
-        val title = intent.getStringExtra(AlarmExtras.EXTRA_TASK_TITLE)
-            ?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.app_name)
-        val notes = intent.getStringExtra(AlarmExtras.EXTRA_TASK_NOTES).orEmpty()
-        val epochDay = intent.getLongExtra(AlarmExtras.EXTRA_EPOCH_DAY, 0L)
-        val soundUri = intent.getStringExtra(AlarmExtras.EXTRA_SOUND_URI)
+        applyAlarmIntent(intent)
+        ContextCompat.registerReceiver(
+            this,
+            alarmStoppedReceiver,
+            IntentFilter(AlarmExtras.ACTION_ALARM_STOPPED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
 
         setContent {
             val prefs by userPreferencesDataStore.preferencesFlow
@@ -141,29 +183,39 @@ class AlarmAlertActivity : ComponentActivity() {
                 colorTheme = prefs.colorTheme,
             ) {
                 AlarmAlertScreen(
-                    title = title,
-                    notes = notes,
+                    title = alarmTitle,
+                    notes = alarmNotes,
                     onDismiss = {
+                        val effectiveHistoryId = if (alarmHistoryId > 0L) {
+                            alarmHistoryId
+                        } else {
+                            AlarmPlaybackService.currentHistoryId
+                        }
                         dispatchAlarmAction(
                             action = AlarmExtras.ACTION_ALARM_DISMISS,
-                            taskId = taskId,
-                            historyId = historyId,
-                            title = title,
-                            notes = notes,
-                            epochDay = epochDay,
-                            soundUri = soundUri,
+                            taskId = alarmTaskId,
+                            historyId = effectiveHistoryId,
+                            title = alarmTitle,
+                            notes = alarmNotes,
+                            epochDay = alarmEpochDay,
+                            soundUri = alarmSoundUri,
                         )
                         finish()
                     },
                     onSnooze = {
+                        val effectiveHistoryId = if (alarmHistoryId > 0L) {
+                            alarmHistoryId
+                        } else {
+                            AlarmPlaybackService.currentHistoryId
+                        }
                         dispatchAlarmAction(
                             action = AlarmExtras.ACTION_ALARM_SNOOZE,
-                            taskId = taskId,
-                            historyId = historyId,
-                            title = title,
-                            notes = notes,
-                            epochDay = epochDay,
-                            soundUri = soundUri,
+                            taskId = alarmTaskId,
+                            historyId = effectiveHistoryId,
+                            title = alarmTitle,
+                            notes = alarmNotes,
+                            epochDay = alarmEpochDay,
+                            soundUri = alarmSoundUri,
                         )
                         finish()
                     },

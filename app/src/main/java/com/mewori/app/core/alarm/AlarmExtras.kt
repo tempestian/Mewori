@@ -4,6 +4,7 @@ object AlarmExtras {
     const val ACTION_ALARM_TRIGGER = "com.tempestian.mewori.action.ALARM_TRIGGER"
     const val ACTION_ALARM_DISMISS = "com.tempestian.mewori.action.ALARM_DISMISS"
     const val ACTION_ALARM_SNOOZE = "com.tempestian.mewori.action.ALARM_SNOOZE"
+    const val ACTION_ALARM_STOPPED = "com.tempestian.mewori.action.ALARM_STOPPED"
 
     const val EXTRA_TASK_ID = "extra_task_id"
     const val EXTRA_TASK_TITLE = "extra_task_title"

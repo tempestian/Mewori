@@ -4,8 +4,10 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import com.mewori.app.domain.repository.SpecialDayRepository
 import com.mewori.app.domain.repository.TaskRepository
+import com.mewori.app.feature.widget.MeworiWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,13 +28,14 @@ class BootCompletedReceiver : BroadcastReceiver() {
     lateinit var alarmScheduler: AlarmScheduler
 
     override fun onReceive(context: Context, intent: Intent) {
+        val isExactAlarmPermChanged = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            intent.action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
         val validActions = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
-            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
         )
-        if (intent.action !in validActions) return
+        if (intent.action !in validActions && !isExactAlarmPermChanged) return
 
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -43,6 +46,9 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 specialDayRepository.getAllActiveReminders().forEach { specialDay ->
                     alarmScheduler.scheduleSpecialDayReminders(specialDay)
                 }
+                MeworiWidgetProvider.requestUpdate(context)
+            } catch (_: Throwable) {
+                // Ignore recovery errors in boot receiver
             } finally {
                 pendingResult.finish()
             }

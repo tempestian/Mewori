@@ -81,7 +81,7 @@ class AlarmScheduler @Inject constructor(
     ): Boolean {
         val triggerAtMillis = System.currentTimeMillis() + delayMinutes * 60_000L
         return scheduleExactClock(
-            requestCode = requestCodeForTask(taskId),
+            requestCode = requestCodeForSnooze(taskId),
             triggerAtMillis = triggerAtMillis,
             taskId = taskId,
             title = title,
@@ -216,12 +216,19 @@ class AlarmScheduler @Inject constructor(
         )
 
         val clockInfo = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
-        manager.setAlarmClock(clockInfo, pendingIntent)
-        return true
+        return runCatching {
+            manager.setAlarmClock(clockInfo, pendingIntent)
+            true
+        }.getOrDefault(false)
     }
 
     private fun requestCodeForTask(taskId: Long): Int {
         return (taskId % 1_000_000L).toInt()
+    }
+
+    private fun requestCodeForSnooze(taskId: Long): Int {
+        val base = 2_000_000
+        return base + (kotlin.math.abs(taskId) % 500_000L).toInt()
     }
 
     private fun requestCodeForSpecialDay(specialDayId: Long, dayOffset: Int): Int {
