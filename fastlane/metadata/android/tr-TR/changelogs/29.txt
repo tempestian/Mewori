@@ -1,0 +1,1 @@
+- Kök navigasyon iskeletinde yalnızca alt pencere boşlukları tüketilerek üst uygulama çubuğunun sistem durum çubuğuyla çakışması giderildi

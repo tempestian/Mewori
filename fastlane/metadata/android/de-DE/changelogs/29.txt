@@ -1,0 +1,1 @@
+- Überlappung der oberen App-Leiste mit der System-Statusleiste behoben, indem im Root-Navigations-Scaffold nur untere Window-Insets konsumiert werden
