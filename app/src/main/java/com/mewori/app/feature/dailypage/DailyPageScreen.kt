@@ -920,8 +920,8 @@ fun DailyPageScreen(
                             userScrollEnabled = !isDrawMode && !hasSelectedSticker,
                             modifier = Modifier.fillMaxSize(),
                         ) { pageSlot ->
-                            val pageOffset = pagerState.getOffsetDistanceInPages(pageSlot)
                             val flipModifier = Modifier.graphicsLayer {
+                                val pageOffset = pagerState.getOffsetDistanceInPages(pageSlot)
                                 val clamped = pageOffset.coerceIn(-1f, 1f)
                                 cameraDistance = 14f * density
                                 rotationY = clamped * -22f
@@ -945,8 +945,8 @@ fun DailyPageScreen(
                             userScrollEnabled = !isDrawMode && !hasSelectedSticker,
                             modifier = Modifier.fillMaxSize(),
                         ) { pageSlot ->
-                            val pageOffset = pagerState.getOffsetDistanceInPages(pageSlot)
                             val slideModifier = Modifier.graphicsLayer {
+                                val pageOffset = pagerState.getOffsetDistanceInPages(pageSlot)
                                 val clamped = pageOffset.coerceIn(-1f, 1f)
                                 alpha = 1f - (abs(clamped) * 0.15f)
                             }

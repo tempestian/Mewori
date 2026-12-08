@@ -234,13 +234,14 @@ fun CalendarScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .pointerInput(uiState.displayedMonth, uiState.pageTurnSoundEnabled) {
+                        val swipeThresholdPx = 48.dp.toPx()
                         detectHorizontalDragGestures(
                             onDragStart = { dragTotalX = 0f },
                             onHorizontalDrag = { _, dragAmount -> dragTotalX += dragAmount },
                             onDragEnd = {
-                                if (dragTotalX < -90f) {
+                                if (dragTotalX < -swipeThresholdPx) {
                                     switchMonthNext()
-                                } else if (dragTotalX > 90f) {
+                                } else if (dragTotalX > swipeThresholdPx) {
                                     switchMonthPrevious()
                                 }
                                 dragTotalX = 0f

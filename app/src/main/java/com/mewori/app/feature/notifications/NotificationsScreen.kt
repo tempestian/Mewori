@@ -111,6 +111,10 @@ fun NotificationsScreen(
                 )
             }
         } else {
+            val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
+            val timestampFormatter = remember(currentLocale) {
+                DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", currentLocale)
+            }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -124,6 +128,7 @@ fun NotificationsScreen(
                 ) { entry ->
                     NotificationHistoryCard(
                         item = entry,
+                        timestampFormatter = timestampFormatter,
                         onOpenDay = { onOpenDayClick(entry.epochDay) },
                         onDelete = { viewModel.onDeleteItem(entry.id) },
                     )
@@ -136,16 +141,15 @@ fun NotificationsScreen(
 @Composable
 private fun NotificationHistoryCard(
     item: AlarmHistoryItem,
+    timestampFormatter: DateTimeFormatter,
     onOpenDay: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
-    val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
-    val formattedTimestamp = remember(item.triggeredAtMillis, currentLocale) {
-        val formatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", currentLocale)
+    val formattedTimestamp = remember(item.triggeredAtMillis, timestampFormatter) {
         Instant.ofEpochMilli(item.triggeredAtMillis)
             .atZone(ZoneId.systemDefault())
-            .format(formatter)
+            .format(timestampFormatter)
     }
 
     val (statusTextRes, badgeBackground, badgeTextColor) = when (item.status) {
