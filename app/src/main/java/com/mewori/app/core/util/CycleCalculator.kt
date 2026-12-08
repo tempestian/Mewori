@@ -33,6 +33,10 @@ data class CyclePeriodWindow(
 
 object CycleCalculator {
 
+    private fun ovulationOffsetDays(cycleLen: Int, duration: Int): Int {
+        return (cycleLen - 14).coerceAtLeast(duration + 2)
+    }
+
     fun currentStatus(
         lastStartEpochDay: Long?,
         cycleLengthDays: Int,
@@ -50,7 +54,7 @@ object CycleCalculator {
         val nextStart = lastStartEpochDay + cycleLen.toLong()
         val daysUntilNext = (nextStart - todayEpoch).coerceAtLeast(0L)
         val lateDays = (todayEpoch - nextStart).coerceAtLeast(0L)
-        val ovulationOffset = (cycleLen - 14).coerceAtLeast(duration + 2)
+        val ovulationOffset = ovulationOffsetDays(cycleLen, duration)
         val ovulationEpochDay = lastStartEpochDay + ovulationOffset.toLong() - 1L
 
         val phase = when {
@@ -89,24 +93,29 @@ object CycleCalculator {
         rangeStartEpochDay: Long,
         rangeEndEpochDay: Long,
     ): Set<Long> {
-        if (lastStartEpochDay == null) return emptySet()
+        if (lastStartEpochDay == null || rangeEndEpochDay < rangeStartEpochDay) return emptySet()
         val cycleLen = cycleLengthDays.coerceIn(21, 45).toLong()
         val duration = periodDurationDays.coerceIn(2, 10).toLong()
         val result = mutableSetOf<Long>()
 
-        var nextStart = lastStartEpochDay + cycleLen
-        var guard = 0
-        while (nextStart <= rangeEndEpochDay && guard < 120) {
+        val firstPredicted = lastStartEpochDay + cycleLen
+        val minStartForRange = rangeStartEpochDay - (duration - 1L)
+        val cyclesToSkip = if (minStartForRange > firstPredicted) {
+            (minStartForRange - firstPredicted) / cycleLen
+        } else {
+            0L
+        }
+        var nextStart = firstPredicted + cyclesToSkip * cycleLen
+        while (nextStart <= rangeEndEpochDay) {
             val end = nextStart + duration - 1L
             if (end >= rangeStartEpochDay) {
-                for (day in nextStart..end) {
-                    if (day in rangeStartEpochDay..rangeEndEpochDay) {
-                        result += day
-                    }
+                val clampedStart = maxOf(nextStart, rangeStartEpochDay)
+                val clampedEnd = minOf(end, rangeEndEpochDay)
+                for (day in clampedStart..clampedEnd) {
+                    result += day
                 }
             }
             nextStart += cycleLen
-            guard++
         }
         return result
     }
@@ -116,26 +125,37 @@ object CycleCalculator {
         cycleLengthDays: Int,
         rangeStartEpochDay: Long,
         rangeEndEpochDay: Long,
+        periodDurationDays: Int = 5,
     ): Set<Long> {
-        if (lastStartEpochDay == null) return emptySet()
-        val cycleLen = cycleLengthDays.coerceIn(21, 45).toLong()
-        val ovulationOffset = (cycleLen - 14L).coerceAtLeast(7L)
+        if (lastStartEpochDay == null || rangeEndEpochDay < rangeStartEpochDay) return emptySet()
+        val cycleLen = cycleLengthDays.coerceIn(21, 45)
+        val duration = periodDurationDays.coerceIn(2, 10)
+        val cycleLenLong = cycleLen.toLong()
+        val ovulationOffset = ovulationOffsetDays(cycleLen, duration).toLong()
         val result = mutableSetOf<Long>()
 
-        var cycleStart = lastStartEpochDay
-        var guard = 0
-        while (cycleStart <= rangeEndEpochDay && guard < 120) {
-            val fertileStart = cycleStart + (ovulationOffset - 4L)
-            val fertileEnd = cycleStart + (ovulationOffset + 1L)
+        // 1-indexed cycleDay in (ovulationOffset - 4)..(ovulationOffset + 1) and > duration
+        // maps to 0-indexed epoch days [cycleStart + max(ovulationOffset - 5, duration), cycleStart + ovulationOffset]
+        val fertileStartOffset = maxOf(ovulationOffset - 5L, duration.toLong())
+        val fertileEndOffset = ovulationOffset
+        val minCycleStart = rangeStartEpochDay - fertileEndOffset
+        val cyclesToSkip = if (minCycleStart > lastStartEpochDay) {
+            (minCycleStart - lastStartEpochDay) / cycleLenLong
+        } else {
+            0L
+        }
+        var cycleStart = lastStartEpochDay + cyclesToSkip * cycleLenLong
+        while (cycleStart + fertileStartOffset <= rangeEndEpochDay) {
+            val fertileStart = cycleStart + fertileStartOffset
+            val fertileEnd = cycleStart + fertileEndOffset
             if (fertileEnd >= rangeStartEpochDay && fertileStart <= rangeEndEpochDay) {
-                for (day in fertileStart..fertileEnd) {
-                    if (day in rangeStartEpochDay..rangeEndEpochDay) {
-                        result += day
-                    }
+                val clampedStart = maxOf(fertileStart, rangeStartEpochDay)
+                val clampedEnd = minOf(fertileEnd, rangeEndEpochDay)
+                for (day in clampedStart..clampedEnd) {
+                    result += day
                 }
             }
-            cycleStart += cycleLen
-            guard++
+            cycleStart += cycleLenLong
         }
         return result
     }
@@ -147,16 +167,21 @@ object CycleCalculator {
         fromDate: LocalDate,
         count: Int = 3,
     ): List<CyclePeriodWindow> {
-        if (lastStartEpochDay == null) return emptyList()
+        if (lastStartEpochDay == null || count <= 0) return emptyList()
         val cycleLen = cycleLengthDays.coerceIn(21, 45).toLong()
         val duration = periodDurationDays.coerceIn(2, 10).toLong()
         val fromEpoch = fromDate.toEpochDay()
 
-        var nextStart = lastStartEpochDay + cycleLen
-        var guard = 0
-        while (nextStart + duration - 1L < fromEpoch && guard < 120) {
+        val firstPredicted = lastStartEpochDay + cycleLen
+        val minStart = fromEpoch - (duration - 1L)
+        val cyclesToSkip = if (minStart > firstPredicted) {
+            (minStart - firstPredicted + cycleLen - 1L) / cycleLen
+        } else {
+            0L
+        }
+        var nextStart = firstPredicted + cyclesToSkip * cycleLen
+        while (nextStart + duration - 1L < fromEpoch) {
             nextStart += cycleLen
-            guard++
         }
 
         val windows = mutableListOf<CyclePeriodWindow>()

@@ -97,6 +97,7 @@ class CalendarViewModel @Inject constructor(
                 cycleLengthDays = prefs.cycleLengthDays,
                 rangeStartEpochDay = gridStart.toEpochDay(),
                 rangeEndEpochDay = gridEnd.toEpochDay(),
+                periodDurationDays = prefs.periodDurationDays,
             )
         } else {
             emptySet()
