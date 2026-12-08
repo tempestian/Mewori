@@ -1,5 +1,7 @@
 package com.mewori.app.data.repository
 
+import androidx.room.withTransaction
+import com.mewori.app.data.local.db.MeworiDatabase
 import com.mewori.app.data.local.db.dao.DiaryEntryDao
 import com.mewori.app.data.local.db.dao.DiaryReferenceDao
 import com.mewori.app.data.local.db.entity.DiaryEntryEntity
@@ -17,6 +19,7 @@ import javax.inject.Singleton
 
 @Singleton
 class DiaryRepositoryImpl @Inject constructor(
+    private val database: MeworiDatabase,
     private val diaryEntryDao: DiaryEntryDao,
     private val diaryReferenceDao: DiaryReferenceDao,
     private val dailyPageRepository: DailyPageRepository,
@@ -65,29 +68,33 @@ class DiaryRepositoryImpl @Inject constructor(
 
     override suspend fun saveEntry(entry: DiaryEntry) {
         val now = System.currentTimeMillis()
-        if (entry.isBlank) {
-            diaryEntryDao.deleteByEpochDay(entry.epochDay)
-            dailyPageRepository.updateMood(entry.epochDay, null)
-            return
+        database.withTransaction {
+            if (entry.isBlank) {
+                diaryEntryDao.deleteByEpochDay(entry.epochDay)
+                dailyPageRepository.updateMood(entry.epochDay, null)
+                return@withTransaction
+            }
+            val existing = diaryEntryDao.getByEpochDay(entry.epochDay)
+            diaryEntryDao.upsert(
+                DiaryEntryEntity(
+                    epochDay = entry.epochDay,
+                    title = entry.title,
+                    content = entry.content,
+                    mood = entry.mood?.id,
+                    createdAtMillis = existing?.createdAtMillis ?: now,
+                    updatedAtMillis = now,
+                ),
+            )
+            dailyPageRepository.updateMood(entry.epochDay, entry.mood?.id)
         }
-        val existing = diaryEntryDao.getByEpochDay(entry.epochDay)
-        diaryEntryDao.upsert(
-            DiaryEntryEntity(
-                epochDay = entry.epochDay,
-                title = entry.title,
-                content = entry.content,
-                mood = entry.mood?.id,
-                createdAtMillis = existing?.createdAtMillis ?: now,
-                updatedAtMillis = now,
-            ),
-        )
-        dailyPageRepository.updateMood(entry.epochDay, entry.mood?.id)
     }
 
     override suspend fun deleteEntry(epochDay: Long) {
-        diaryEntryDao.deleteByEpochDay(epochDay)
-        diaryReferenceDao.deleteForDay(epochDay)
-        dailyPageRepository.updateMood(epochDay, null)
+        database.withTransaction {
+            diaryEntryDao.deleteByEpochDay(epochDay)
+            diaryReferenceDao.deleteForDay(epochDay)
+            dailyPageRepository.updateMood(epochDay, null)
+        }
     }
 
     private fun DiaryEntryEntity.toDomain(): DiaryEntry {

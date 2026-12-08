@@ -1,6 +1,8 @@
 package com.mewori.app.data.repository
 
+import androidx.room.withTransaction
 import com.mewori.app.core.util.LocalPhotoStorage
+import com.mewori.app.data.local.db.MeworiDatabase
 import com.mewori.app.data.local.db.dao.ExtraPageDao
 import com.mewori.app.data.local.db.dao.MediaAttachmentDao
 import com.mewori.app.data.local.db.dao.PageDrawingDao
@@ -202,6 +204,7 @@ class VoiceNoteRepositoryImpl @Inject constructor(
 
 @Singleton
 class ExtraPageRepositoryImpl @Inject constructor(
+    private val database: MeworiDatabase,
     private val extraPageDao: ExtraPageDao,
 ) : ExtraPageRepository {
 
@@ -229,7 +232,7 @@ class ExtraPageRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun addNewPage(epochDay: Long): Int {
+    override suspend fun addNewPage(epochDay: Long): Int = database.withTransaction {
         val nextIndex = extraPageDao.getMaxPageIndex(epochDay) + 1
         extraPageDao.upsert(
             ExtraPageEntity(
@@ -240,33 +243,38 @@ class ExtraPageRepositoryImpl @Inject constructor(
                 updatedAtMillis = System.currentTimeMillis(),
             ),
         )
-        return nextIndex
+        nextIndex
     }
 
     override suspend fun updateNoteText(epochDay: Long, pageIndex: Int, noteText: String) {
-        val existing = extraPageDao.getPage(epochDay, pageIndex) ?: ExtraPageEntity(
-            epochDay = epochDay,
-            pageIndex = pageIndex,
-        )
-        extraPageDao.upsert(
-            existing.copy(
-                noteText = noteText,
-                updatedAtMillis = System.currentTimeMillis(),
-            ),
-        )
+        database.withTransaction {
+            val existing = extraPageDao.getPage(epochDay, pageIndex) ?: ExtraPageEntity(
+                epochDay = epochDay,
+                pageIndex = pageIndex,
+            )
+            extraPageDao.upsert(
+                existing.copy(
+                    noteText = noteText,
+                    updatedAtMillis = System.currentTimeMillis(),
+                ),
+            )
+        }
     }
 
     override suspend fun saveStrokes(epochDay: Long, pageIndex: Int, strokes: List<DrawingStroke>) {
-        val existing = extraPageDao.getPage(epochDay, pageIndex) ?: ExtraPageEntity(
-            epochDay = epochDay,
-            pageIndex = pageIndex,
-        )
-        extraPageDao.upsert(
-            existing.copy(
-                strokesJson = json.encodeToString(strokes),
-                updatedAtMillis = System.currentTimeMillis(),
-            ),
-        )
+        val encoded = json.encodeToString(strokes)
+        database.withTransaction {
+            val existing = extraPageDao.getPage(epochDay, pageIndex) ?: ExtraPageEntity(
+                epochDay = epochDay,
+                pageIndex = pageIndex,
+            )
+            extraPageDao.upsert(
+                existing.copy(
+                    strokesJson = encoded,
+                    updatedAtMillis = System.currentTimeMillis(),
+                ),
+            )
+        }
     }
 
     override suspend fun deletePage(epochDay: Long, pageIndex: Int) {

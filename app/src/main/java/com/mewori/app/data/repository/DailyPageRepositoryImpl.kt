@@ -1,6 +1,8 @@
 package com.mewori.app.data.repository
 
+import androidx.room.withTransaction
 import com.mewori.app.data.local.datastore.UserPreferencesDataStore
+import com.mewori.app.data.local.db.MeworiDatabase
 import com.mewori.app.data.local.db.dao.DailyPageDao
 import com.mewori.app.data.local.db.entity.DailyPageEntity
 import com.mewori.app.domain.model.DailyMood
@@ -15,6 +17,7 @@ import javax.inject.Singleton
 
 @Singleton
 class DailyPageRepositoryImpl @Inject constructor(
+    private val database: MeworiDatabase,
     private val dailyPageDao: DailyPageDao,
     private val userPreferencesDataStore: UserPreferencesDataStore,
 ) : DailyPageRepository {
@@ -100,15 +103,17 @@ class DailyPageRepositoryImpl @Inject constructor(
         epochDay: Long,
         transform: (DailyPageEntity) -> DailyPageEntity,
     ) {
-        val existing = dailyPageDao.getByEpochDay(epochDay)
         val prefs = userPreferencesDataStore.preferencesFlow.first()
-        val base = existing ?: DailyPageEntity(
-            epochDay = epochDay,
-            templateId = prefs.defaultTemplateId,
-            fontAssetName = prefs.defaultFontAssetName,
-        )
-        dailyPageDao.upsert(
-            transform(base).copy(updatedAtMillis = System.currentTimeMillis()),
-        )
+        database.withTransaction {
+            val existing = dailyPageDao.getByEpochDay(epochDay)
+            val base = existing ?: DailyPageEntity(
+                epochDay = epochDay,
+                templateId = prefs.defaultTemplateId,
+                fontAssetName = prefs.defaultFontAssetName,
+            )
+            dailyPageDao.upsert(
+                transform(base).copy(updatedAtMillis = System.currentTimeMillis()),
+            )
+        }
     }
 }

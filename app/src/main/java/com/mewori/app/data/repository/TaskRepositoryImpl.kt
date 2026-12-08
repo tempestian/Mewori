@@ -1,5 +1,7 @@
 package com.mewori.app.data.repository
 
+import androidx.room.withTransaction
+import com.mewori.app.data.local.db.MeworiDatabase
 import com.mewori.app.data.local.db.dao.TaskCompletionDao
 import com.mewori.app.data.local.db.dao.TaskDao
 import com.mewori.app.data.local.db.entity.TaskCompletionEntity
@@ -18,6 +20,7 @@ import javax.inject.Singleton
 
 @Singleton
 class TaskRepositoryImpl @Inject constructor(
+    private val database: MeworiDatabase,
     private val taskDao: TaskDao,
     private val taskCompletionDao: TaskCompletionDao,
 ) : TaskRepository {
@@ -117,8 +120,9 @@ class TaskRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setTaskCompleted(taskId: Long, completed: Boolean) {
-        val existing = taskDao.getById(taskId)?.toDomain()
-        if (existing != null && existing.isRepeating) {
+        val existing = taskDao.getById(taskId)?.toDomain() ?: return
+        if (!existing.effectiveCheckable) return
+        if (existing.isRepeating) {
             setTaskCompletedForDay(taskId, LocalDate.now().toEpochDay(), completed)
         } else {
             taskDao.setCompleted(taskId = taskId, completed = completed)
@@ -142,8 +146,10 @@ class TaskRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteTask(taskId: Long) {
-        taskCompletionDao.deleteForTask(taskId)
-        taskDao.deleteById(taskId)
+        database.withTransaction {
+            taskCompletionDao.deleteForTask(taskId)
+            taskDao.deleteById(taskId)
+        }
     }
 
     companion object {
