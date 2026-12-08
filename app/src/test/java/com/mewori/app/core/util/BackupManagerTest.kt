@@ -99,4 +99,51 @@ class BackupManagerTest {
         val staging = tempFolder.newFolder("extract_zipslip")
         BackupManager.extractAndVerifyArchive(ByteArrayInputStream(out.toByteArray()), staging)
     }
+
+    @Test
+    fun futureDbSchemaVersion_isRejected() {
+        val db = createFakeSqliteDb("future.db")
+        val futureManifest = MeworiBackupManifest(
+            formatVersion = BackupManager.CURRENT_FORMAT_VERSION,
+            dbSchemaVersion = BackupManager.CURRENT_DB_SCHEMA_VERSION + 1,
+            dbSha256 = BackupManager.sha256Hex(db),
+        )
+        val out = ByteArrayOutputStream()
+        BackupManager.writeMeworiArchive(out, futureManifest, db, null, emptyList())
+
+        val staging = tempFolder.newFolder("extract_future_schema")
+        assertFalse(BackupManager.extractAndVerifyArchive(ByteArrayInputStream(out.toByteArray()), staging))
+    }
+
+    @Test
+    fun unsupportedFormatVersion_isRejected() {
+        val db = createFakeSqliteDb("future_fmt.db")
+        val futureManifest = MeworiBackupManifest(
+            formatVersion = BackupManager.CURRENT_FORMAT_VERSION + 1,
+            dbSchemaVersion = BackupManager.CURRENT_DB_SCHEMA_VERSION,
+            dbSha256 = BackupManager.sha256Hex(db),
+        )
+        val out = ByteArrayOutputStream()
+        BackupManager.writeMeworiArchive(out, futureManifest, db, null, emptyList())
+
+        val staging = tempFolder.newFolder("extract_future_fmt")
+        assertFalse(BackupManager.extractAndVerifyArchive(ByteArrayInputStream(out.toByteArray()), staging))
+    }
+
+    @Test
+    fun oversizedManifest_isRejected() {
+        val db = createFakeSqliteDb("big_manifest.db")
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry(BackupManager.DB_ENTRY))
+            zip.write(db.readBytes())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry(BackupManager.MANIFEST_ENTRY))
+            val padding = "x".repeat((BackupManager.MAX_MANIFEST_BYTES + 1024).toInt())
+            zip.write("""{"appVersionName":"$padding"}""".toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+        val staging = tempFolder.newFolder("extract_big_manifest")
+        assertFalse(BackupManager.extractAndVerifyArchive(ByteArrayInputStream(out.toByteArray()), staging))
+    }
 }

@@ -173,23 +173,21 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun onExportBackup(context: Context, destinationUri: Uri) {
+    fun onExportBackup(@Suppress("UNUSED_PARAMETER") context: Context, destinationUri: Uri) {
         viewModelScope.launch {
             _backupStatus.value = BackupUiStatus.BUSY
-            val ok = BackupManager.exportBackup(context, database, destinationUri)
+            val ok = BackupManager.exportBackup(appContext, database, destinationUri)
             _backupStatus.value = if (ok) BackupUiStatus.EXPORT_SUCCESS else BackupUiStatus.FAILED
         }
     }
 
-    fun onImportBackup(context: Context, sourceUri: Uri) {
+    fun onImportBackup(@Suppress("UNUSED_PARAMETER") context: Context, sourceUri: Uri) {
         viewModelScope.launch {
             _backupStatus.value = BackupUiStatus.BUSY
-            val ok = BackupManager.importBackup(context, database, sourceUri)
-            if (ok) {
-                _backupStatus.value = BackupUiStatus.IMPORT_SUCCESS
-                BackupManager.restartApp(context)
-            } else {
-                _backupStatus.value = BackupUiStatus.FAILED
+            val result = BackupManager.importBackupWithResult(appContext, database, sourceUri)
+            _backupStatus.value = if (result.success) BackupUiStatus.IMPORT_SUCCESS else BackupUiStatus.FAILED
+            if (result.requiresRestart) {
+                BackupManager.restartApp(appContext)
             }
         }
     }

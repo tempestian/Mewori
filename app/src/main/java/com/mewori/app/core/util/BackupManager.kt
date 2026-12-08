@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import com.mewori.app.BuildConfig
 import com.mewori.app.data.local.db.MeworiDatabase
-import com.mewori.app.feature.widget.MeworiWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -26,19 +25,30 @@ import java.util.zip.ZipOutputStream
 
 @Serializable
 data class MeworiBackupManifest(
-    val formatVersion: Int = 1,
+    val formatVersion: Int = BackupManager.CURRENT_FORMAT_VERSION,
     val appVersionName: String = "",
     val appVersionCode: Int = 0,
-    val dbSchemaVersion: Int = 14,
+    val dbSchemaVersion: Int = BackupManager.CURRENT_DB_SCHEMA_VERSION,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val dbSha256: String = "",
     val mediaCount: Int = 0,
+)
+
+data class BackupImportResult(
+    val success: Boolean,
+    val requiresRestart: Boolean,
 )
 
 object BackupManager {
 
     const val BACKUP_EXTENSION = "mewori"
     const val BACKUP_MIME_TYPE = "application/octet-stream"
+    const val CURRENT_FORMAT_VERSION = 1
+    const val CURRENT_DB_SCHEMA_VERSION = 16
+
+    internal const val MAX_ARCHIVE_ENTRIES = 5_000
+    internal const val MAX_TOTAL_EXTRACTED_BYTES = 1_024L * 1024L * 1024L
+    internal const val MAX_MANIFEST_BYTES = 64L * 1024L
 
     internal val MAGIC_HEADER = byteArrayOf(
         'M'.code.toByte(),
@@ -69,72 +79,138 @@ object BackupManager {
         database: MeworiDatabase,
         destinationUri: Uri,
     ): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
-            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { cursor ->
-                cursor.moveToFirst()
-            }
+        val snapshotFile = File(context.cacheDir, "mewori_export_${System.currentTimeMillis()}.db")
+        try {
+            runCatching {
+                val sqlDb = database.openHelper.writableDatabase
+                val dbVersion = sqlDb.version
 
-            val outStream = context.contentResolver.openOutputStream(destinationUri)
-                ?: return@withContext false
+                val snapshotCreated = runCatching {
+                    val escapedPath = snapshotFile.absolutePath.replace("'", "''")
+                    sqlDb.execSQL("VACUUM INTO '$escapedPath'")
+                    snapshotFile.exists() && snapshotFile.length() >= SQLITE_MAGIC.size
+                }.getOrDefault(false)
 
-            val dbFile = context.getDatabasePath(MeworiDatabase.DATABASE_NAME)
-            val prefsFile = File(context.filesDir, PREFS_ENTRY)
-            val mediaFiles = collectMediaFiles(context.filesDir)
-            val dbHash = if (dbFile.exists()) sha256Hex(dbFile) else ""
+                val dbFileToArchive = if (snapshotCreated) {
+                    snapshotFile
+                } else {
+                    sqlDb.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                        cursor.moveToFirst()
+                    }
+                    val liveDb = context.getDatabasePath(MeworiDatabase.DATABASE_NAME)
+                    if (liveDb.exists()) {
+                        liveDb.copyTo(snapshotFile, overwrite = true)
+                        snapshotFile
+                    } else {
+                        null
+                    }
+                }
 
-            val manifest = MeworiBackupManifest(
-                formatVersion = 1,
-                appVersionName = BuildConfig.VERSION_NAME,
-                appVersionCode = BuildConfig.VERSION_CODE,
-                dbSchemaVersion = 16,
-                createdAtMillis = System.currentTimeMillis(),
-                dbSha256 = dbHash,
-                mediaCount = mediaFiles.size,
-            )
+                val prefsFile = File(context.filesDir, PREFS_ENTRY)
+                val mediaFiles = collectMediaFiles(context.filesDir)
+                val dbHash = if (dbFileToArchive != null && dbFileToArchive.exists()) {
+                    sha256Hex(dbFileToArchive)
+                } else {
+                    ""
+                }
 
-            writeMeworiArchive(
-                outputStream = outStream,
-                manifest = manifest,
-                dbFile = dbFile.takeIf { it.exists() },
-                prefsFile = prefsFile.takeIf { it.exists() },
-                mediaEntries = mediaFiles,
-            )
-            true
-        }.getOrDefault(false)
+                val manifest = MeworiBackupManifest(
+                    formatVersion = CURRENT_FORMAT_VERSION,
+                    appVersionName = BuildConfig.VERSION_NAME,
+                    appVersionCode = BuildConfig.VERSION_CODE,
+                    dbSchemaVersion = dbVersion,
+                    createdAtMillis = System.currentTimeMillis(),
+                    dbSha256 = dbHash,
+                    mediaCount = mediaFiles.size,
+                )
+
+                val outStream = context.contentResolver.openOutputStream(destinationUri)
+                    ?: return@runCatching false
+
+                outStream.use { stream ->
+                    writeMeworiArchive(
+                        outputStream = stream,
+                        manifest = manifest,
+                        dbFile = dbFileToArchive?.takeIf { it.exists() },
+                        prefsFile = prefsFile.takeIf { it.exists() },
+                        mediaEntries = mediaFiles,
+                    )
+                }
+                true
+            }.getOrDefault(false)
+        } finally {
+            snapshotFile.delete()
+        }
     }
 
     suspend fun importBackup(
         context: Context,
         database: MeworiDatabase,
         sourceUri: Uri,
-    ): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
-            val stagingDir = File(context.cacheDir, "mewori_restore_${System.currentTimeMillis()}")
+    ): Boolean = importBackupWithResult(context, database, sourceUri).success
+
+    suspend fun importBackupWithResult(
+        context: Context,
+        database: MeworiDatabase,
+        sourceUri: Uri,
+    ): BackupImportResult = withContext(Dispatchers.IO) {
+        val timestamp = System.currentTimeMillis()
+        val stagingDir = File(context.cacheDir, "mewori_restore_$timestamp")
+        val rollbackDir = File(context.cacheDir, "mewori_rollback_$timestamp")
+        var dbClosed = false
+
+        try {
             stagingDir.mkdirs()
 
-            try {
-                val inStream = context.contentResolver.openInputStream(sourceUri)
-                    ?: return@withContext false
+            val inStream = context.contentResolver.openInputStream(sourceUri)
+                ?: return@withContext BackupImportResult(success = false, requiresRestart = false)
 
-                if (!extractAndVerifyArchive(inStream, stagingDir)) {
-                    return@withContext false
+            val verified = inStream.use { stream ->
+                runCatching { extractAndVerifyArchive(stream, stagingDir) }.getOrDefault(false)
+            }
+            if (!verified) {
+                return@withContext BackupImportResult(success = false, requiresRestart = false)
+            }
+
+            val restoredDb = File(stagingDir, DB_ENTRY)
+            val targetDb = context.getDatabasePath(MeworiDatabase.DATABASE_NAME)
+            val targetPrefs = File(context.filesDir, PREFS_ENTRY)
+
+            rollbackDir.mkdirs()
+            database.close()
+            dbClosed = true
+
+            // Snapshot existing live data into rollback directory before mutating anything
+            val rollbackDb = File(rollbackDir, DB_ENTRY)
+            if (targetDb.exists()) {
+                rollbackDb.parentFile?.mkdirs()
+                targetDb.copyTo(rollbackDb, overwrite = true)
+            }
+            val rollbackPrefs = File(rollbackDir, PREFS_ENTRY)
+            if (targetPrefs.exists()) {
+                rollbackPrefs.parentFile?.mkdirs()
+                targetPrefs.copyTo(rollbackPrefs, overwrite = true)
+            }
+            MEDIA_FOLDERS.forEach { folderName ->
+                val liveFolder = File(context.filesDir, folderName)
+                if (liveFolder.exists() && liveFolder.isDirectory) {
+                    val rbFolder = File(rollbackDir, "media/$folderName")
+                    liveFolder.copyRecursively(rbFolder, overwrite = true)
                 }
+            }
 
-                val restoredDb = File(stagingDir, DB_ENTRY)
-                database.close()
-
-                val targetDb = context.getDatabasePath(MeworiDatabase.DATABASE_NAME)
+            try {
                 targetDb.parentFile?.mkdirs()
                 File("${targetDb.absolutePath}-wal").delete()
                 File("${targetDb.absolutePath}-shm").delete()
+                File("${targetDb.absolutePath}-journal").delete()
                 restoredDb.copyTo(targetDb, overwrite = true)
 
                 val restoredPrefs = File(stagingDir, PREFS_ENTRY)
                 if (restoredPrefs.exists()) {
-                    val targetPrefs = File(context.filesDir, PREFS_ENTRY)
                     targetPrefs.parentFile?.mkdirs()
                     restoredPrefs.copyTo(targetPrefs, overwrite = true)
-                    ThemePrefsCache.clear(context)
+                    ThemePrefsCache.clearSync(context)
                 }
 
                 MEDIA_FOLDERS.forEach { folderName ->
@@ -153,12 +229,36 @@ object BackupManager {
                     }
                 }
                 markAlarmsNeedReschedule(context)
-                MeworiWidgetProvider.requestUpdate(context)
-                true
-            } finally {
-                stagingDir.deleteRecursively()
+                BackupImportResult(success = true, requiresRestart = true)
+            } catch (_: Throwable) {
+                // Roll back live DB, prefs, and media folders from rollbackDir
+                runCatching {
+                    File("${targetDb.absolutePath}-wal").delete()
+                    File("${targetDb.absolutePath}-shm").delete()
+                    File("${targetDb.absolutePath}-journal").delete()
+                    if (rollbackDb.exists()) {
+                        rollbackDb.copyTo(targetDb, overwrite = true)
+                    }
+                    if (rollbackPrefs.exists()) {
+                        rollbackPrefs.copyTo(targetPrefs, overwrite = true)
+                    }
+                    MEDIA_FOLDERS.forEach { folderName ->
+                        val destFolder = File(context.filesDir, folderName)
+                        if (destFolder.exists()) destFolder.deleteRecursively()
+                        val rbFolder = File(rollbackDir, "media/$folderName")
+                        if (rbFolder.exists() && rbFolder.isDirectory) {
+                            rbFolder.copyRecursively(destFolder, overwrite = true)
+                        }
+                    }
+                }
+                BackupImportResult(success = false, requiresRestart = dbClosed)
             }
-        }.getOrDefault(false)
+        } catch (_: Throwable) {
+            BackupImportResult(success = false, requiresRestart = dbClosed)
+        } finally {
+            stagingDir.deleteRecursively()
+            rollbackDir.deleteRecursively()
+        }
     }
 
     internal fun writeMeworiArchive(
@@ -210,8 +310,15 @@ object BackupManager {
             }
 
             ZipInputStream(pushback).use { zip ->
+                val buffer = ByteArray(8192)
+                var entryCount = 0
+                var totalExtractedBytes = 0L
                 var entry = zip.nextEntry
                 while (entry != null) {
+                    entryCount += 1
+                    if (entryCount > MAX_ARCHIVE_ENTRIES) {
+                        throw SecurityException("Archive exceeds maximum entry count")
+                    }
                     if (!entry.isDirectory) {
                         val outFile = File(stagingDir, entry.name)
                         if (!outFile.canonicalPath.startsWith(canonicalStaging + File.separator)) {
@@ -219,7 +326,15 @@ object BackupManager {
                         }
                         outFile.parentFile?.mkdirs()
                         FileOutputStream(outFile).use { fos ->
-                            zip.copyTo(fos)
+                            while (true) {
+                                val read = zip.read(buffer)
+                                if (read <= 0) break
+                                totalExtractedBytes += read
+                                if (totalExtractedBytes > MAX_TOTAL_EXTRACTED_BYTES) {
+                                    throw SecurityException("Archive exceeds maximum extracted size")
+                                }
+                                fos.write(buffer, 0, read)
+                            }
                         }
                     }
                     zip.closeEntry()
@@ -241,9 +356,18 @@ object BackupManager {
 
         val manifestFile = File(stagingDir, MANIFEST_ENTRY)
         if (manifestFile.exists()) {
+            if (manifestFile.length() > MAX_MANIFEST_BYTES) {
+                return false
+            }
             val manifest = runCatching {
                 json.decodeFromString<MeworiBackupManifest>(manifestFile.readText(Charsets.UTF_8))
             }.getOrNull() ?: return false
+            if (manifest.formatVersion !in 1..CURRENT_FORMAT_VERSION) {
+                return false
+            }
+            if (manifest.dbSchemaVersion <= 0 || manifest.dbSchemaVersion > CURRENT_DB_SCHEMA_VERSION) {
+                return false
+            }
             if (manifest.dbSha256.isNotBlank()) {
                 val actualHash = sha256Hex(restoredDb)
                 if (!actualHash.equals(manifest.dbSha256, ignoreCase = true)) {

@@ -6,6 +6,7 @@ import com.mewori.app.core.alarm.AlarmScheduler
 import com.mewori.app.core.util.BackupManager
 import com.mewori.app.domain.repository.SpecialDayRepository
 import com.mewori.app.domain.repository.TaskRepository
+import com.mewori.app.feature.widget.MeworiWidgetProvider
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,7 @@ class MeworiApplication : Application() {
                     specialDayRepository.getAllActiveReminders().forEach { specialDay ->
                         alarmScheduler.scheduleSpecialDayReminders(specialDay)
                     }
+                    MeworiWidgetProvider.requestUpdate(this@MeworiApplication)
                 }
             }
         }
