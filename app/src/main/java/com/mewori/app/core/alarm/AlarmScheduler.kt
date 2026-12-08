@@ -186,9 +186,6 @@ class AlarmScheduler @Inject constructor(
         soundUri: String?,
     ): Boolean {
         val manager = alarmManager ?: return false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
-            return false
-        }
 
         val triggerIntent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmExtras.ACTION_ALARM_TRIGGER
@@ -206,18 +203,27 @@ class AlarmScheduler @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val showIntent = PendingIntent.getActivity(
-            context,
-            requestCode,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val canUseExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
+        if (canUseExact) {
+            val showIntent = PendingIntent.getActivity(
+                context,
+                requestCode,
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
 
-        val clockInfo = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
+            val clockInfo = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
+            val exactOk = runCatching {
+                manager.setAlarmClock(clockInfo, pendingIntent)
+                true
+            }.getOrDefault(false)
+            if (exactOk) return true
+        }
+
         return runCatching {
-            manager.setAlarmClock(clockInfo, pendingIntent)
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
             true
         }.getOrDefault(false)
     }
