@@ -265,13 +265,36 @@ class DailyPageViewModel @Inject constructor(
             ),
         )
 
+    private var authoritativeStrokePageKey: Pair<Long, Int>? = null
+    private var authoritativePageStrokes: List<DrawingStroke>? = null
+
+    private fun resetAuthoritativeStrokes() {
+        authoritativeStrokePageKey = null
+        authoritativePageStrokes = null
+    }
+
+    private fun currentStrokesForActivePage(): Triple<Long, Int, List<DrawingStroke>> {
+        val state = uiState.value
+        val epochDay = state.epochDay
+        val pageIndex = state.pageIndexForSlot(state.activePageSlot)
+        val key = epochDay to pageIndex
+        val strokes = if (authoritativeStrokePageKey == key) {
+            authoritativePageStrokes ?: state.drawingState.strokes
+        } else {
+            state.drawingState.strokes
+        }
+        return Triple(epochDay, pageIndex, strokes)
+    }
+
     fun onPreviousDay() {
+        resetAuthoritativeStrokes()
         selectedEpochDayFlow.value = selectedEpochDayFlow.value - 1L
         activePageSlotFlow.value = 0
         drawingControlsFlow.update { it.copy(undoStack = emptyList(), redoStack = emptyList()) }
     }
 
     fun onNextDay() {
+        resetAuthoritativeStrokes()
         selectedEpochDayFlow.value = selectedEpochDayFlow.value + 1L
         activePageSlotFlow.value = 0
         drawingControlsFlow.update { it.copy(undoStack = emptyList(), redoStack = emptyList()) }
@@ -283,6 +306,7 @@ class DailyPageViewModel @Inject constructor(
 
     fun onActivePageSlotChange(slot: Int) {
         if (activePageSlotFlow.value == slot) return
+        resetAuthoritativeStrokes()
         activePageSlotFlow.value = slot.coerceAtLeast(0)
         drawingControlsFlow.update { it.copy(undoStack = emptyList(), redoStack = emptyList()) }
     }
@@ -292,6 +316,7 @@ class DailyPageViewModel @Inject constructor(
         val nextSlot = uiState.value.extraPages.size + 1
         viewModelScope.launch {
             extraPageRepository.addNewPage(epochDay)
+            resetAuthoritativeStrokes()
             activePageSlotFlow.value = nextSlot
             pendingPageScrollSlotFlow.value = nextSlot
             drawingControlsFlow.update { it.copy(undoStack = emptyList(), redoStack = emptyList()) }
@@ -308,6 +333,8 @@ class DailyPageViewModel @Inject constructor(
             extraPageRepository.deletePage(epochDay, extraPage.pageIndex)
             stickerRepository.deleteStickersForPage(epochDay, extraPage.pageIndex)
             mediaAttachmentRepository.deleteAttachmentsForPage(epochDay, extraPage.pageIndex)
+            voiceNoteRepository.deleteVoiceNotesForPage(epochDay, extraPage.pageIndex)
+            resetAuthoritativeStrokes()
             val targetSlot = (slot - 1).coerceAtLeast(0)
             activePageSlotFlow.value = targetSlot
             pendingPageScrollSlotFlow.value = targetSlot
@@ -417,21 +444,24 @@ class DailyPageViewModel @Inject constructor(
         drawingControlsFlow.update { it.copy(eraseWholeStroke = enabled) }
     }
 
-    private fun persistStrokesForActivePage(strokes: List<DrawingStroke>) {
-        val state = uiState.value
-        val epochDay = state.epochDay
-        val activePageIndex = state.pageIndexForSlot(state.activePageSlot)
+    private fun persistStrokesForPage(
+        epochDay: Long,
+        pageIndex: Int,
+        strokes: List<DrawingStroke>,
+    ) {
+        authoritativeStrokePageKey = epochDay to pageIndex
+        authoritativePageStrokes = strokes
         viewModelScope.launch {
-            if (activePageIndex == 0) {
+            if (pageIndex == 0) {
                 pageDrawingRepository.saveStrokes(epochDay, strokes)
             } else {
-                extraPageRepository.saveStrokes(epochDay, activePageIndex, strokes)
+                extraPageRepository.saveStrokes(epochDay, pageIndex, strokes)
             }
         }
     }
 
     fun onStrokeCompleted(stroke: DrawingStroke) {
-        val previous = uiState.value.drawingState.strokes
+        val (epochDay, pageIndex, previous) = currentStrokesForActivePage()
         val updated = previous + stroke
         drawingControlsFlow.update {
             it.copy(
@@ -439,12 +469,12 @@ class DailyPageViewModel @Inject constructor(
                 redoStack = emptyList(),
             )
         }
-        persistStrokesForActivePage(updated)
+        persistStrokesForPage(epochDay, pageIndex, updated)
     }
 
     fun onEraseWholeStrokes(strokeIds: Set<Long>) {
         if (strokeIds.isEmpty()) return
-        val previous = uiState.value.drawingState.strokes
+        val (epochDay, pageIndex, previous) = currentStrokesForActivePage()
         val remaining = previous.filterNot { it.id in strokeIds }
         if (remaining.size == previous.size) return
         drawingControlsFlow.update {
@@ -453,13 +483,13 @@ class DailyPageViewModel @Inject constructor(
                 redoStack = emptyList(),
             )
         }
-        persistStrokesForActivePage(remaining)
+        persistStrokesForPage(epochDay, pageIndex, remaining)
     }
 
     fun onUndoStroke() {
         val undoStack = drawingControlsFlow.value.undoStack
         if (undoStack.isEmpty()) return
-        val currentStrokes = uiState.value.drawingState.strokes
+        val (epochDay, pageIndex, currentStrokes) = currentStrokesForActivePage()
         val restored = undoStack.last()
         drawingControlsFlow.update {
             it.copy(
@@ -467,13 +497,13 @@ class DailyPageViewModel @Inject constructor(
                 redoStack = (it.redoStack + listOf(currentStrokes)).takeLast(50),
             )
         }
-        persistStrokesForActivePage(restored)
+        persistStrokesForPage(epochDay, pageIndex, restored)
     }
 
     fun onRedoStroke() {
         val redoStack = drawingControlsFlow.value.redoStack
         if (redoStack.isEmpty()) return
-        val currentStrokes = uiState.value.drawingState.strokes
+        val (epochDay, pageIndex, currentStrokes) = currentStrokesForActivePage()
         val restored = redoStack.last()
         drawingControlsFlow.update {
             it.copy(
@@ -481,7 +511,7 @@ class DailyPageViewModel @Inject constructor(
                 redoStack = redoStack.dropLast(1),
             )
         }
-        persistStrokesForActivePage(restored)
+        persistStrokesForPage(epochDay, pageIndex, restored)
     }
 
     fun onAddSticker(asset: StickerAsset) {

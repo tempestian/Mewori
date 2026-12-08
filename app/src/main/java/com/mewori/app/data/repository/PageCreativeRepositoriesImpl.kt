@@ -183,6 +183,21 @@ class VoiceNoteRepositoryImpl @Inject constructor(
             }
         }
     }
+
+    override suspend fun deleteVoiceNotesForPage(epochDay: Long, pageIndex: Int) {
+        val items = voiceNoteDao.getByPage(epochDay, pageIndex)
+        voiceNoteDao.deleteByPage(epochDay, pageIndex)
+        if (items.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                items.forEach { entity ->
+                    runCatching {
+                        val file = File(entity.filePath)
+                        if (file.exists()) file.delete()
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Singleton

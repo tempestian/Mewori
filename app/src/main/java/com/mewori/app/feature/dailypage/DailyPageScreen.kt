@@ -213,9 +213,9 @@ fun DailyPageScreen(
 
     LaunchedEffect(uiState.pendingPageScrollSlot, uiState.totalPages) {
         val pending = uiState.pendingPageScrollSlot ?: return@LaunchedEffect
-        val target = pending.coerceIn(0, (uiState.totalPages - 1).coerceAtLeast(0))
-        if (pagerState.currentPage != target) {
-            pagerState.animateScrollToPage(target)
+        if (pending >= uiState.totalPages) return@LaunchedEffect
+        if (pagerState.currentPage != pending) {
+            pagerState.animateScrollToPage(pending)
         }
         viewModel.onConsumePendingPageScroll()
     }
@@ -896,6 +896,7 @@ fun DailyPageScreen(
                             eraseWholeStroke = uiState.drawingState.eraseWholeStroke,
                             onStrokeCompleted = viewModel::onStrokeCompleted,
                             onEraseWholeStrokes = viewModel::onEraseWholeStrokes,
+                            canvasKey = "${uiState.epochDay}_$pageIndex",
                             onStrokeSound = { tool, isStart ->
                                 if (uiState.pageTurnSoundEnabled) {
                                     if (tool == com.mewori.app.domain.model.PenToolType.ERASER) {

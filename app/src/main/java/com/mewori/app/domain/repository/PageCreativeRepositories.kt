@@ -32,6 +32,7 @@ interface VoiceNoteRepository {
     fun observeVoiceNotes(epochDay: Long): Flow<List<VoiceNoteItem>>
     suspend fun addVoiceNote(item: VoiceNoteItem): Long
     suspend fun deleteVoiceNote(item: VoiceNoteItem)
+    suspend fun deleteVoiceNotesForPage(epochDay: Long, pageIndex: Int)
 }
 
 interface ExtraPageRepository {

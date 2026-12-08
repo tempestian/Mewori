@@ -31,4 +31,10 @@ interface VoiceNoteDao {
 
     @Query("DELETE FROM voice_notes WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("SELECT * FROM voice_notes WHERE epoch_day = :epochDay AND page_index = :pageIndex")
+    suspend fun getByPage(epochDay: Long, pageIndex: Int): List<VoiceNoteEntity>
+
+    @Query("DELETE FROM voice_notes WHERE epoch_day = :epochDay AND page_index = :pageIndex")
+    suspend fun deleteByPage(epochDay: Long, pageIndex: Int)
 }

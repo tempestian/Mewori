@@ -48,16 +48,17 @@ fun DrawingCanvasLayer(
     eraseWholeStroke: Boolean,
     onStrokeCompleted: (DrawingStroke) -> Unit,
     onEraseWholeStrokes: (Set<Long>) -> Unit,
-    onStrokeSound: ((PenToolType, Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    canvasKey: Any = Unit,
+    onStrokeSound: ((PenToolType, Boolean) -> Unit)? = null,
 ) {
-    val activePoints = remember { mutableStateListOf<StrokePoint>() }
-    var pendingErasedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    var optimisticAddedStrokes by remember { mutableStateOf<List<DrawingStroke>>(emptyList()) }
-    var optimisticErasedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    val pathCache = remember { HashMap<Long, CachedStrokePath>() }
+    val activePoints = remember(canvasKey) { mutableStateListOf<StrokePoint>() }
+    var pendingErasedIds by remember(canvasKey) { mutableStateOf<Set<Long>>(emptySet()) }
+    var optimisticAddedStrokes by remember(canvasKey) { mutableStateOf<List<DrawingStroke>>(emptyList()) }
+    var optimisticErasedIds by remember(canvasKey) { mutableStateOf<Set<Long>>(emptySet()) }
+    val pathCache = remember(canvasKey) { HashMap<Long, CachedStrokePath>() }
 
-    LaunchedEffect(strokes) {
+    LaunchedEffect(canvasKey, strokes) {
         val persistedIds = strokes.map { it.id }.toSet()
         if (optimisticAddedStrokes.isNotEmpty()) {
             optimisticAddedStrokes = optimisticAddedStrokes.filterNot { it.id in persistedIds }
