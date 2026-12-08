@@ -12,6 +12,35 @@ interface SpecialDayDao {
     @Query("SELECT * FROM special_days ORDER BY epoch_day ASC, created_at_millis ASC")
     fun observeAll(): Flow<List<SpecialDayEntity>>
 
+    @Query(
+        """
+        SELECT * FROM special_days
+        WHERE epoch_day = :epochDay
+           OR (repeat_rule != 'NONE' AND epoch_day <= :epochDay)
+        ORDER BY epoch_day ASC, created_at_millis ASC
+        """
+    )
+    fun observeForDay(epochDay: Long): Flow<List<SpecialDayEntity>>
+
+    @Query(
+        """
+        SELECT * FROM special_days
+        WHERE (epoch_day BETWEEN :startEpochDay AND :endEpochDay)
+           OR (repeat_rule != 'NONE' AND epoch_day <= :endEpochDay)
+        ORDER BY epoch_day ASC, created_at_millis ASC
+        """
+    )
+    fun observeForRange(startEpochDay: Long, endEpochDay: Long): Flow<List<SpecialDayEntity>>
+
+    @Query(
+        """
+        SELECT * FROM special_days
+        WHERE epoch_day >= :fromEpochDay OR repeat_rule != 'NONE'
+        ORDER BY epoch_day ASC, created_at_millis ASC
+        """
+    )
+    fun observeFromDayOrRepeating(fromEpochDay: Long): Flow<List<SpecialDayEntity>>
+
     @Query("SELECT * FROM special_days ORDER BY epoch_day ASC, created_at_millis ASC")
     suspend fun getAll(): List<SpecialDayEntity>
 

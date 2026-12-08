@@ -28,7 +28,7 @@ class TaskRepositoryImpl @Inject constructor(
     override fun observeTasksForDay(epochDay: Long): Flow<List<TaskItem>> {
         val targetDate = LocalDate.ofEpochDay(epochDay)
         return combine(
-            taskDao.observeAll(),
+            taskDao.observeForDay(epochDay),
             taskCompletionDao.observeCompletedTaskIdsForDay(epochDay),
         ) { entities, completedIds ->
             val completedSet = completedIds.toHashSet()
@@ -58,8 +58,8 @@ class TaskRepositoryImpl @Inject constructor(
     override fun observeUpcoming(fromEpochDay: Long, limit: Int): Flow<List<Pair<TaskItem, Long>>> {
         val fromDate = LocalDate.ofEpochDay(fromEpochDay)
         return combine(
-            taskDao.observeAll(),
-            taskCompletionDao.observeAll(),
+            taskDao.observeFromDayOrRepeating(fromEpochDay),
+            taskCompletionDao.observeFromDay(fromEpochDay),
         ) { entities, completions ->
             val completionKeys = completions.mapTo(HashSet()) { it.taskId to it.epochDay }
             entities
@@ -95,7 +95,7 @@ class TaskRepositoryImpl @Inject constructor(
     ): Flow<Set<Long>> {
         val startDate = LocalDate.ofEpochDay(startEpochDay)
         val endDate = LocalDate.ofEpochDay(endEpochDay)
-        return taskDao.observeAll().map { entities ->
+        return taskDao.observeForRange(startEpochDay, endEpochDay).map { entities ->
             val days = HashSet<Long>()
             entities.forEach { entity ->
                 val domain = entity.toDomain()

@@ -23,7 +23,7 @@ class SpecialDayRepositoryImpl @Inject constructor(
 
     override fun observeForDay(epochDay: Long): Flow<List<SpecialDay>> {
         val targetDate = LocalDate.ofEpochDay(epochDay)
-        return specialDayDao.observeAll().map { entities ->
+        return specialDayDao.observeForDay(epochDay).map { entities ->
             entities
                 .map { it.toDomain() }
                 .filter { it.occursOn(targetDate) }
@@ -32,7 +32,7 @@ class SpecialDayRepositoryImpl @Inject constructor(
 
     override fun observeUpcoming(fromEpochDay: Long, limit: Int): Flow<List<SpecialDay>> {
         val fromDate = LocalDate.ofEpochDay(fromEpochDay)
-        return specialDayDao.observeAll().map { entities ->
+        return specialDayDao.observeFromDayOrRepeating(fromEpochDay).map { entities ->
             entities
                 .map { it.toDomain() }
                 .mapNotNull { special ->
@@ -53,7 +53,7 @@ class SpecialDayRepositoryImpl @Inject constructor(
     ): Flow<Set<Long>> {
         val startDate = LocalDate.ofEpochDay(startEpochDay)
         val endDate = LocalDate.ofEpochDay(endEpochDay)
-        return specialDayDao.observeAll().map { entities ->
+        return specialDayDao.observeForRange(startEpochDay, endEpochDay).map { entities ->
             val days = mutableSetOf<Long>()
             entities.forEach { entity ->
                 val domain = entity.toDomain()

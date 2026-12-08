@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface AlarmHistoryDao {
 
-    @Query("SELECT * FROM alarm_history ORDER BY triggered_at_millis DESC")
+    @Query("SELECT * FROM alarm_history ORDER BY triggered_at_millis DESC LIMIT 200")
     fun observeAll(): Flow<List<AlarmHistoryEntity>>
 
     @Query("SELECT COUNT(*) FROM alarm_history WHERE is_read = 0")

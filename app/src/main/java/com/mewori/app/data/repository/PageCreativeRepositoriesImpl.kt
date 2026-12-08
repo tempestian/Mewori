@@ -128,6 +128,7 @@ class StickerRepositoryImpl @Inject constructor(
 
 @Singleton
 class VoiceNoteRepositoryImpl @Inject constructor(
+    private val database: MeworiDatabase,
     private val voiceNoteDao: VoiceNoteDao,
 ) : VoiceNoteRepository {
 
@@ -187,17 +188,13 @@ class VoiceNoteRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteVoiceNotesForPage(epochDay: Long, pageIndex: Int) {
-        val items = voiceNoteDao.getByPage(epochDay, pageIndex)
-        voiceNoteDao.deleteByPage(epochDay, pageIndex)
-        if (items.isNotEmpty()) {
-            withContext(Dispatchers.IO) {
-                items.forEach { entity ->
-                    runCatching {
-                        val file = File(entity.filePath)
-                        if (file.exists()) file.delete()
-                    }
-                }
-            }
+        val paths = database.withTransaction {
+            val items = voiceNoteDao.getByPage(epochDay, pageIndex)
+            voiceNoteDao.deleteByPage(epochDay, pageIndex)
+            items.map { it.filePath }
+        }
+        if (paths.isNotEmpty()) {
+            LocalPhotoStorage.deleteLocalFiles(*paths.toTypedArray())
         }
     }
 }
@@ -284,6 +281,7 @@ class ExtraPageRepositoryImpl @Inject constructor(
 
 @Singleton
 class MediaAttachmentRepositoryImpl @Inject constructor(
+    private val database: MeworiDatabase,
     private val mediaAttachmentDao: MediaAttachmentDao,
 ) : MediaAttachmentRepository {
 
@@ -345,10 +343,13 @@ class MediaAttachmentRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteAttachmentsForPage(epochDay: Long, pageIndex: Int) {
-        val items = mediaAttachmentDao.getByPage(epochDay, pageIndex)
-        mediaAttachmentDao.deleteByPage(epochDay, pageIndex)
-        items.forEach { entity ->
-            LocalPhotoStorage.deleteLocalFiles(entity.filePath, entity.thumbnailPath)
+        val paths = database.withTransaction {
+            val items = mediaAttachmentDao.getByPage(epochDay, pageIndex)
+            mediaAttachmentDao.deleteByPage(epochDay, pageIndex)
+            items.flatMap { listOfNotNull(it.filePath, it.thumbnailPath) }
+        }
+        if (paths.isNotEmpty()) {
+            LocalPhotoStorage.deleteLocalFiles(*paths.toTypedArray())
         }
     }
 }

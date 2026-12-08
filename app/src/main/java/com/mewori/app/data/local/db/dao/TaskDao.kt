@@ -35,6 +35,35 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY epoch_day DESC, created_at_millis DESC")
     fun observeAll(): Flow<List<TaskEntity>>
 
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE epoch_day = :epochDay
+           OR (repeat_rule != 'NONE' AND epoch_day <= :epochDay)
+        ORDER BY epoch_day DESC, created_at_millis DESC
+        """
+    )
+    fun observeForDay(epochDay: Long): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE (epoch_day BETWEEN :startEpochDay AND :endEpochDay)
+           OR (repeat_rule != 'NONE' AND epoch_day <= :endEpochDay)
+        ORDER BY epoch_day DESC, created_at_millis DESC
+        """
+    )
+    fun observeForRange(startEpochDay: Long, endEpochDay: Long): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE epoch_day >= :fromEpochDay OR repeat_rule != 'NONE'
+        ORDER BY epoch_day DESC, created_at_millis DESC
+        """
+    )
+    fun observeFromDayOrRepeating(fromEpochDay: Long): Flow<List<TaskEntity>>
+
     @Query("SELECT * FROM tasks ORDER BY epoch_day ASC, created_at_millis ASC")
     suspend fun getAll(): List<TaskEntity>
 
