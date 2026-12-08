@@ -351,6 +351,11 @@
     <string name="onboarding_option_female">Weiblich (Zykluskalender aktivieren)</string>
     <string name="onboarding_option_male">Männlich (Zykluskalender ausblenden)</string>
     <string name="onboarding_option_skip">Vorerst überspringen</string>
+    <string name="onboarding_permissions_title">Berechtigungen einrichten</string>
+    <string name="onboarding_permissions_desc">Erlaube Benachrichtigungen, Alarme und uneingeschränkte Akkunutzung, damit deine Erinnerungen immer pünktlich klingeln.</string>
+    <string name="onboarding_battery_title">Uneingeschränkter Akku</string>
+    <string name="onboarding_battery_reason">Verhindert, dass Android Erinnerungen im Hintergrund verzögert.</string>
+    <string name="onboarding_permissions_finish">Los geht\'s</string>
 
     <string name="cycle_legend_logged">Periode</string>
     <string name="cycle_legend_predicted">Voraussichtlich</string>

@@ -351,6 +351,11 @@
     <string name="onboarding_option_female">Female (Enable cycle calendar)</string>
     <string name="onboarding_option_male">Male (Keep cycle calendar off)</string>
     <string name="onboarding_option_skip">Skip for now</string>
+    <string name="onboarding_permissions_title">Set Up Permissions</string>
+    <string name="onboarding_permissions_desc">Allow notifications, alarms, and unrestricted battery so your reminders always ring on time.</string>
+    <string name="onboarding_battery_title">Unrestricted Battery</string>
+    <string name="onboarding_battery_reason">Prevents Android from delaying background reminders.</string>
+    <string name="onboarding_permissions_finish">Get Started</string>
 
     <string name="cycle_legend_logged">Period</string>
     <string name="cycle_legend_predicted">Estimated</string>

@@ -351,6 +351,11 @@
     <string name="onboarding_option_female">Kadın (Regl takvimini aç)</string>
     <string name="onboarding_option_male">Erkek (Regl takvimini kapalı tut)</string>
     <string name="onboarding_option_skip">Şimdilik atla</string>
+    <string name="onboarding_permissions_title">Gerekli İzinleri Ayarla</string>
+    <string name="onboarding_permissions_desc">Hatırlatıcılarının ve alarmlarının her zaman tam vaktinde çalması için aşağıdaki izinleri ver.</string>
+    <string name="onboarding_battery_title">Kısıtlamasız Pil</string>
+    <string name="onboarding_battery_reason">Android\'in arka plandaki hatırlatıcıları geciktirmesini önler.</string>
+    <string name="onboarding_permissions_finish">Başla</string>
 
     <string name="cycle_legend_logged">Regl</string>
     <string name="cycle_legend_predicted">Tahmini</string>

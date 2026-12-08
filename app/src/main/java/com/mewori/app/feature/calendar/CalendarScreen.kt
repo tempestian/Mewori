@@ -1,5 +1,9 @@
 package com.mewori.app.feature.calendar
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +36,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -53,6 +58,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -71,6 +79,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mewori.app.R
 import com.mewori.app.core.media.PageTurnSoundPlayer
+import com.mewori.app.core.permission.AlarmPermissionHelper
+import com.mewori.app.core.permission.BatteryOptimizationHelper
 import com.mewori.app.feature.calendar.components.CalendarDayCell
 import com.mewori.app.feature.calendar.components.CalendarMonthHeader
 import com.mewori.app.ui.theme.MeworiThemeTokens
@@ -526,9 +536,9 @@ fun CalendarScreen(
 
     if (uiState.showOnboarding) {
         WelcomeProfileDialog(
-            onSelectFemale = { viewModel.onCompleteOnboarding(enableCycleTracking = true) },
-            onSelectMale = { viewModel.onCompleteOnboarding(enableCycleTracking = false) },
-            onSkip = { viewModel.onCompleteOnboarding(enableCycleTracking = false) },
+            onComplete = { enableCycleTracking ->
+                viewModel.onCompleteOnboarding(enableCycleTracking = enableCycleTracking)
+            },
         )
     }
 }
@@ -559,63 +569,231 @@ private fun CalendarLegendItem(
 
 @Composable
 private fun WelcomeProfileDialog(
-    onSelectFemale: () -> Unit,
-    onSelectMale: () -> Unit,
-    onSkip: () -> Unit,
+    onComplete: (enableCycleTracking: Boolean) -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var step by remember { mutableIntStateOf(0) }
+    var selectedCycleTracking by remember { mutableStateOf(false) }
+    var alarmStatus by remember { mutableStateOf(AlarmPermissionHelper.checkStatus(context)) }
+    var isBatteryUnrestricted by remember {
+        mutableStateOf(BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context))
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        alarmStatus = AlarmPermissionHelper.checkStatus(context)
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                alarmStatus = AlarmPermissionHelper.checkStatus(context)
+                isBatteryUnrestricted = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun proceedFromProfile(enableCycle: Boolean) {
+        selectedCycleTracking = enableCycle
+        val latestAlarm = AlarmPermissionHelper.checkStatus(context)
+        val latestBattery = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
+        alarmStatus = latestAlarm
+        isBatteryUnrestricted = latestBattery
+        if (latestAlarm.allGranted && latestBattery) {
+            onComplete(enableCycle)
+        } else {
+            step = 1
+        }
+    }
 
     AlertDialog(
-        onDismissRequest = onSkip,
+        onDismissRequest = {},
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+        ),
         containerColor = colors.paperSurface,
         shape = MaterialTheme.shapes.extraLarge,
         title = {
             Text(
-                text = stringResource(id = R.string.onboarding_title),
+                text = stringResource(
+                    id = if (step == 0) R.string.onboarding_title else R.string.onboarding_permissions_title,
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.inkPrimary,
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = stringResource(id = R.string.onboarding_cycle_explanation),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.inkSecondary,
-                )
+            if (step == 0) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = stringResource(id = R.string.onboarding_cycle_explanation),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.inkSecondary,
+                    )
 
-                Button(
-                    onClick = onSelectFemale,
-                    shape = MaterialTheme.shapes.medium,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.sakuraDeep,
-                        contentColor = colors.paperElevated,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(id = R.string.onboarding_option_female))
+                    Button(
+                        onClick = { proceedFromProfile(enableCycle = true) },
+                        shape = MaterialTheme.shapes.medium,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.sakuraDeep,
+                            contentColor = colors.paperElevated,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(text = stringResource(id = R.string.onboarding_option_female))
+                    }
+
+                    OutlinedButton(
+                        onClick = { proceedFromProfile(enableCycle = false) },
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(1.dp, colors.paperLine),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.onboarding_option_male),
+                            color = colors.inkPrimary,
+                        )
+                    }
                 }
-
-                OutlinedButton(
-                    onClick = onSelectMale,
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, colors.paperLine),
-                    modifier = Modifier.fillMaxWidth(),
+            } else {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = stringResource(id = R.string.onboarding_option_male),
-                        color = colors.inkPrimary,
+                        text = stringResource(id = R.string.onboarding_permissions_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkSecondary,
+                    )
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        OnboardingPermissionRow(
+                            title = stringResource(id = R.string.permission_notifications_title),
+                            reason = stringResource(id = R.string.permission_notifications_reason),
+                            granted = alarmStatus.hasNotificationPermission,
+                            actionLabel = stringResource(id = R.string.permission_action_allow),
+                            onAction = {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            },
+                        )
+                    }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        OnboardingPermissionRow(
+                            title = stringResource(id = R.string.permission_exact_alarm_title),
+                            reason = stringResource(id = R.string.permission_exact_alarm_reason),
+                            granted = alarmStatus.canScheduleExactAlarms,
+                            actionLabel = stringResource(id = R.string.permission_action_settings),
+                            onAction = {
+                                AlarmPermissionHelper.openExactAlarmSettings(context)
+                            },
+                        )
+                    }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        OnboardingPermissionRow(
+                            title = stringResource(id = R.string.permission_fullscreen_title),
+                            reason = stringResource(id = R.string.permission_fullscreen_reason),
+                            granted = alarmStatus.canUseFullScreenIntent,
+                            actionLabel = stringResource(id = R.string.permission_action_settings),
+                            onAction = {
+                                AlarmPermissionHelper.openFullScreenIntentSettings(context)
+                            },
+                        )
+                    }
+
+                    OnboardingPermissionRow(
+                        title = stringResource(id = R.string.onboarding_battery_title),
+                        reason = stringResource(id = R.string.onboarding_battery_reason),
+                        granted = isBatteryUnrestricted,
+                        actionLabel = stringResource(id = R.string.permission_action_settings),
+                        onAction = {
+                            BatteryOptimizationHelper.openBatteryOptimizationSettings(context)
+                        },
                     )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onSkip) {
-                Text(
-                    text = stringResource(id = R.string.onboarding_option_skip),
-                    color = colors.inkSecondary,
-                )
+            if (step == 0) {
+                TextButton(onClick = { proceedFromProfile(enableCycle = false) }) {
+                    Text(
+                        text = stringResource(id = R.string.onboarding_option_skip),
+                        color = colors.inkSecondary,
+                    )
+                }
+            } else {
+                Button(
+                    onClick = { onComplete(selectedCycleTracking) },
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.sakuraDeep,
+                        contentColor = colors.paperElevated,
+                    ),
+                ) {
+                    Text(text = stringResource(id = R.string.onboarding_permissions_finish))
+                }
             }
         },
     )
+}
+
+@Composable
+private fun OnboardingPermissionRow(
+    title: String,
+    reason: String,
+    granted: Boolean,
+    actionLabel: String,
+    onAction: () -> Unit,
+) {
+    val colors = MeworiThemeTokens.colors
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = colors.paperElevated,
+        border = BorderStroke(1.dp, if (granted) colors.softMint else colors.paperLine),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.inkPrimary,
+                )
+                Text(
+                    text = reason,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.inkSecondary,
+                )
+            }
+            if (granted) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = colors.sakuraDeep,
+                    modifier = Modifier.size(22.dp),
+                )
+            } else {
+                TextButton(onClick = onAction) {
+                    Text(
+                        text = actionLabel,
+                        color = colors.sakuraDeep,
+                    )
+                }
+            }
+        }
+    }
 }
