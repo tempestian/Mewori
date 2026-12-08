@@ -1,0 +1,5 @@
+- İlk kurulumda alarm ve bildirim izni adımı ile esnek alarm geri dönüşü eklendi
+- Uygulama Kilidi, geri almalı atomik yedekleme ve SSRF koruması güçlendirildi
+- Gün/sayfa geçişinde not ve günlük veri kaybı önlendi; çizim, çıkartma ve medya hataları giderildi
+- Galeri kartlarına onaylı silme, monokrom simge ve widget düzeltmeleri eklendi
+- Room/Compose performansı, erişilebilirlik ve etiket arama deneyimi iyileştirildi

@@ -1,0 +1,5 @@
+- Alarm- und Benachrichtigungsberechtigungen im Onboarding sowie Fallback für ungenaue Alarme ergänzt
+- App-Sperre, atomare Backup-Wiederherstellung mit Rollback und SSRF-Schutz gehärtet
+- Datenverlust bei Tag-/Seitenwechsel verhindert; Zeichen-, Sticker- und Medienfehler behoben
+- Löschbestätigung in der Galerie, monochromes App-Icon und Widget-Korrekturen ergänzt
+- Room-/Compose-Leistung, Barrierefreiheit und Hashtag-Suche verbessert

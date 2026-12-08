@@ -1,0 +1,5 @@
+- Added alarm & notification permission onboarding step and inexact alarm fallback
+- Hardened App Lock, atomic backup restore with rollback, and SSRF protection
+- Prevented note/diary data loss on day/page switch and fixed drawing, sticker & media bugs
+- Added gallery media delete confirmation, monochrome launcher icon, and widget fixes
+- Improved Room/Compose performance, accessibility, and search hashtag matching
