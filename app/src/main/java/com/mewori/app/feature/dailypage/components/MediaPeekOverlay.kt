@@ -52,6 +52,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,7 +88,14 @@ fun Modifier.detectTapOrHoldPeek(
     val latestOnPeekStart by rememberUpdatedState(onPeekStart)
     val latestOnPeekEnd by rememberUpdatedState(onPeekEnd)
 
-    return this.pointerInput(key) {
+    return this
+        .semantics {
+            onClick {
+                latestOnTap()
+                true
+            }
+        }
+        .pointerInput(key) {
         val touchSlop = viewConfiguration.touchSlop
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = true)

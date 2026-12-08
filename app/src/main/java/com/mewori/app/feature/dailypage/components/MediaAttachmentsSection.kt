@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -50,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +75,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mewori.app.R
 import com.mewori.app.domain.model.MediaAttachment
 import com.mewori.app.domain.model.MediaType
@@ -353,19 +358,25 @@ private fun MediaThumbnailCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(4.dp)
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.6f))
+                            .size(34.dp)
                             .clickable(onClick = onDelete),
-                        contentAlignment = Alignment.Center,
+                        contentAlignment = Alignment.TopEnd,
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = stringResource(id = R.string.cd_delete_media),
-                            tint = Color.White,
-                            modifier = Modifier.size(13.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(4.dp)
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.6f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(id = R.string.cd_delete_media),
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
                     }
                 }
 
@@ -482,8 +493,11 @@ fun MediaViewerDialog(
     onUpdateCaption: (String) -> Unit,
     onDismiss: () -> Unit,
     onOpenDay: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
-    var showCaptionEditor by remember { mutableStateOf(false) }
+    val colors = MeworiThemeTokens.colors
+    var showCaptionEditor by remember(attachment.id) { mutableStateOf(false) }
+    var showDeleteConfirm by remember(attachment.id) { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -499,20 +513,22 @@ fun MediaViewerDialog(
                     val bitmap by produceState<Bitmap?>(initialValue = null, attachment.filePath) {
                         value = LocalBitmapCache.loadSampled(attachment.filePath, 1600)
                     }
-                    var scale by remember { mutableFloatStateOf(1f) }
-                    var offsetX by remember { mutableFloatStateOf(0f) }
-                    var offsetY by remember { mutableFloatStateOf(0f) }
+                    var scale by remember(attachment.id) { mutableFloatStateOf(1f) }
+                    var offsetX by remember(attachment.id) { mutableFloatStateOf(0f) }
+                    var offsetY by remember(attachment.id) { mutableFloatStateOf(0f) }
 
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .pointerInput(Unit) {
+                            .pointerInput(attachment.id) {
                                 detectTransformGestures { _, pan, zoom, _ ->
                                     val nextScale = (scale * zoom).coerceIn(1f, 4f)
                                     scale = nextScale
                                     if (nextScale > 1f) {
-                                        offsetX += pan.x
-                                        offsetY += pan.y
+                                        val maxOffsetX = (size.width * (nextScale - 1f)) / 2f
+                                        val maxOffsetY = (size.height * (nextScale - 1f)) / 2f
+                                        offsetX = (offsetX + pan.x).coerceIn(-maxOffsetX, maxOffsetX)
+                                        offsetY = (offsetY + pan.y).coerceIn(-maxOffsetY, maxOffsetY)
                                     } else {
                                         offsetX = 0f
                                         offsetY = 0f
@@ -536,31 +552,84 @@ fun MediaViewerDialog(
                                         translationY = offsetY
                                     },
                             )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoLibrary,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.45f),
+                                modifier = Modifier.size(56.dp),
+                            )
                         }
                     }
                 }
 
                 MediaType.VIDEO -> {
-                    AndroidView(
-                        factory = { ctx ->
-                            VideoView(ctx).apply {
-                                val controller = MediaController(ctx)
-                                controller.setAnchorView(this)
-                                setMediaController(controller)
-                                setVideoURI(Uri.fromFile(File(attachment.filePath)))
-                                setOnPreparedListener { mp ->
-                                    mp.isLooping = false
-                                    start()
-                                }
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    var videoViewRef by remember(attachment.id) { mutableStateOf<VideoView?>(null) }
+                    var playbackFailed by remember(attachment.id) { mutableStateOf(false) }
+
+                    DisposableEffect(lifecycleOwner, attachment.id) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_PAUSE) {
+                                runCatching { videoViewRef?.pause() }
                             }
-                        },
-                        onRelease = { videoView ->
-                            runCatching { videoView.stopPlayback() }
-                        },
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose {
+                            lifecycleOwner.lifecycle.removeObserver(observer)
+                        }
+                    }
+
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.Center),
-                    )
+                            .fillMaxSize()
+                            .padding(
+                                top = 72.dp,
+                                bottom = if (attachment.caption.isNotBlank()) 96.dp else 16.dp,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (playbackFailed) {
+                            Icon(
+                                imageVector = Icons.Outlined.Videocam,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.45f),
+                                modifier = Modifier.size(56.dp),
+                            )
+                        } else {
+                            AndroidView(
+                                factory = { ctx ->
+                                    VideoView(ctx).apply {
+                                        videoViewRef = this
+                                        val controller = MediaController(ctx)
+                                        controller.setAnchorView(this)
+                                        setMediaController(controller)
+                                        setOnErrorListener { _, _, _ ->
+                                            playbackFailed = true
+                                            true
+                                        }
+                                        setOnPreparedListener { mp ->
+                                            mp.isLooping = false
+                                            start()
+                                        }
+                                        val file = File(attachment.filePath)
+                                        if (file.exists()) {
+                                            setVideoURI(Uri.fromFile(file))
+                                        } else {
+                                            playbackFailed = true
+                                        }
+                                    }
+                                },
+                                onRelease = { videoView ->
+                                    if (videoViewRef === videoView) {
+                                        videoViewRef = null
+                                    }
+                                    runCatching { videoView.stopPlayback() }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -585,6 +654,20 @@ fun MediaViewerDialog(
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+                if (onDelete != null) {
+                    IconButton(
+                        onClick = { showDeleteConfirm = true },
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = stringResource(id = R.string.cd_delete_media),
+                            tint = Color.White,
                         )
                     }
                 }
@@ -643,6 +726,41 @@ fun MediaViewerDialog(
                 showCaptionEditor = false
             },
             onDismiss = { showCaptionEditor = false },
+        )
+    }
+
+    if (showDeleteConfirm && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            containerColor = colors.paperSurface,
+            shape = MaterialTheme.shapes.large,
+            title = {
+                Text(
+                    text = stringResource(id = R.string.cd_delete_media),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.inkPrimary,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDelete()
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.alarmCoral,
+                        contentColor = colors.paperElevated,
+                    ),
+                ) {
+                    Text(text = stringResource(id = R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(text = stringResource(id = R.string.action_cancel), color = colors.inkSecondary)
+                }
+            },
         )
     }
 }

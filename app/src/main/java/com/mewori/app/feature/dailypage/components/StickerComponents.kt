@@ -54,10 +54,12 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -249,14 +251,18 @@ fun StickerCanvasLayer(
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             var moved = false
+                            var anyConsumed = down.isConsumed
                             val slop = viewConfiguration.touchSlop
                             var acc = Offset.Zero
                             do {
                                 val event = awaitPointerEvent()
+                                if (event.changes.any { it.isConsumed }) {
+                                    anyConsumed = true
+                                }
                                 acc += event.calculatePan()
                                 if (acc.getDistance() > slop) moved = true
                             } while (event.changes.any { it.pressed })
-                            if (!moved && !down.isConsumed) {
+                            if (!moved && !down.isConsumed && !anyConsumed) {
                                 setSelectedStickerId(null)
                             }
                         }
@@ -327,12 +333,18 @@ fun StickerCanvasLayer(
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     isInteracting = true
                                     var hasTransformed = false
+                                    var wasCanceled = false
                                     var accumulatedPan = Offset.Zero
+                                    var lastEvent: androidx.compose.ui.input.pointer.PointerEvent? = null
                                     try {
                                         do {
                                             val event = awaitPointerEvent()
+                                            lastEvent = event
                                             val canceled = event.changes.any { it.isConsumed }
-                                            if (canceled) break
+                                            if (canceled) {
+                                                wasCanceled = true
+                                                break
+                                            }
 
                                             val zoomChange = event.calculateZoom()
                                             val rotationChange = event.calculateRotation()
@@ -369,7 +381,9 @@ fun StickerCanvasLayer(
                                             }
                                         } while (event.changes.any { it.pressed })
 
-                                        if (!hasTransformed && !down.isConsumed) {
+                                        if (!hasTransformed && !wasCanceled && !down.isConsumed) {
+                                            down.consume()
+                                            lastEvent.changes.forEach { it.consume() }
                                             setSelectedStickerId(
                                                 if (latestSelectedId == placed.id) null else placed.id,
                                             )
@@ -407,9 +421,14 @@ fun StickerCanvasLayer(
                 )
 
                 if (isSelected) {
+                    val inverseScale = (1f / scale.coerceAtLeast(0.45f)).coerceIn(0.4f, 2.25f)
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
+                            .graphicsLayer {
+                                scaleX = inverseScale
+                                scaleY = inverseScale
+                            }
                             .size(34.dp)
                             .clickable {
                                 setSelectedStickerId(null)
@@ -472,6 +491,8 @@ fun StickerControlBar(
     var sliderRotation by remember(sticker.id) { mutableFloatStateOf(normalizeAngle(sticker.rotationDegrees)) }
     var isSlidingScale by remember(sticker.id) { mutableStateOf(false) }
     var isSlidingRotation by remember(sticker.id) { mutableStateOf(false) }
+    var lastScaleUpdateMs by remember(sticker.id) { mutableLongStateOf(0L) }
+    var lastRotationUpdateMs by remember(sticker.id) { mutableLongStateOf(0L) }
 
     LaunchedEffect(sticker.scale) {
         if (!isSlidingScale) {
@@ -512,7 +533,7 @@ fun StickerControlBar(
                                 ),
                             )
                         },
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.RotateLeft,
@@ -529,7 +550,7 @@ fun StickerControlBar(
                                 ),
                             )
                         },
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.RotateRight,
@@ -540,7 +561,7 @@ fun StickerControlBar(
                     }
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .background(
                                 if (sticker.flipX) colors.sakuraSoft else colors.paperElevated,
@@ -565,7 +586,7 @@ fun StickerControlBar(
                                 ),
                             )
                         },
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
@@ -582,7 +603,7 @@ fun StickerControlBar(
                 ) {
                     IconButton(
                         onClick = onDelete,
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
@@ -593,7 +614,7 @@ fun StickerControlBar(
                     }
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .background(colors.sakuraDeep)
                             .clickable(onClick = onDone),
@@ -618,20 +639,26 @@ fun StickerControlBar(
                     onClick = {
                         onUpdate(sticker.copy(scale = (sticker.scale - 0.15f).coerceIn(0.45f, 2.5f)))
                     },
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Remove,
                         contentDescription = stringResource(id = R.string.cd_sticker_scale_down),
                         tint = colors.inkSecondary,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
                 Slider(
                     value = sliderScale,
                     onValueChange = { next ->
                         isSlidingScale = true
-                        sliderScale = next.coerceIn(0.45f, 2.5f)
+                        val clamped = next.coerceIn(0.45f, 2.5f)
+                        sliderScale = clamped
+                        val now = SystemClock.uptimeMillis()
+                        if (now - lastScaleUpdateMs >= 32L) {
+                            lastScaleUpdateMs = now
+                            onUpdate(sticker.copy(scale = clamped))
+                        }
                     },
                     onValueChangeFinished = {
                         isSlidingScale = false
@@ -649,13 +676,13 @@ fun StickerControlBar(
                     onClick = {
                         onUpdate(sticker.copy(scale = (sticker.scale + 0.15f).coerceIn(0.45f, 2.5f)))
                     },
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = stringResource(id = R.string.cd_sticker_scale_up),
                         tint = colors.inkSecondary,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -675,7 +702,13 @@ fun StickerControlBar(
                     value = sliderRotation,
                     onValueChange = { next ->
                         isSlidingRotation = true
-                        sliderRotation = normalizeAngle(next)
+                        val normalized = normalizeAngle(next)
+                        sliderRotation = normalized
+                        val now = SystemClock.uptimeMillis()
+                        if (now - lastRotationUpdateMs >= 32L) {
+                            lastRotationUpdateMs = now
+                            onUpdate(sticker.copy(rotationDegrees = normalized))
+                        }
                     },
                     onValueChangeFinished = {
                         isSlidingRotation = false
