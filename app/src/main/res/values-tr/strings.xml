@@ -562,4 +562,8 @@
     <string name="diary_add_sticker">Çıkartma ekle</string>
     <string name="diary_edit_stickers">Çıkartmaları düzenle</string>
     <string name="diary_lock_stickers">Çıkartmaları kilitle</string>
+    <string name="cd_play_voice_note">Sesli notu oynat</string>
+    <string name="cd_stop_voice_note">Sesli notu durdur</string>
+    <string name="cd_decrease">Azalt</string>
+    <string name="cd_increase">Artır</string>
 </resources>

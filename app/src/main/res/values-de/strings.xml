@@ -562,4 +562,8 @@
     <string name="diary_add_sticker">Sticker hinzufügen</string>
     <string name="diary_edit_stickers">Sticker bewegen</string>
     <string name="diary_lock_stickers">Sticker sperren</string>
+    <string name="cd_play_voice_note">Sprachnotiz abspielen</string>
+    <string name="cd_stop_voice_note">Sprachnotiz stoppen</string>
+    <string name="cd_decrease">Verringern</string>
+    <string name="cd_increase">Erhöhen</string>
 </resources>

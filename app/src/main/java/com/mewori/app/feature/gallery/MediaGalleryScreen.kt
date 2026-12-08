@@ -505,7 +505,9 @@ private fun GalleryVoiceCard(
             IconButton(onClick = onTogglePlay) {
                 Icon(
                     imageVector = if (isPlaying) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
-                    contentDescription = null,
+                    contentDescription = stringResource(
+                        id = if (isPlaying) R.string.cd_stop_voice_note else R.string.cd_play_voice_note,
+                    ),
                     tint = colors.sakuraDeep,
                 )
             }

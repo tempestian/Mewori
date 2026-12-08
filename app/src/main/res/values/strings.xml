@@ -562,4 +562,8 @@
     <string name="diary_add_sticker">Add sticker</string>
     <string name="diary_edit_stickers">Move stickers</string>
     <string name="diary_lock_stickers">Lock stickers</string>
+    <string name="cd_play_voice_note">Play voice note</string>
+    <string name="cd_stop_voice_note">Stop voice note</string>
+    <string name="cd_decrease">Decrease</string>
+    <string name="cd_increase">Increase</string>
 </resources>

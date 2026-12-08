@@ -26,7 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mewori.app.R
@@ -93,16 +96,19 @@ fun ReminderColorPickerRow(
 
             REMINDER_COLOR_PRESETS.forEach { preset ->
                 val isSelected = selectedColorArgb == preset
+                val swatchColor = Color(preset)
+                val iconTint = if (swatchColor.luminance() > 0.5f) Color.Black else Color.White
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
-                        .background(Color(preset))
+                        .background(swatchColor)
                         .border(
                             width = if (isSelected) 2.5.dp else 1.dp,
                             color = if (isSelected) colors.inkPrimary else colors.paperLine,
                             shape = CircleShape,
                         )
+                        .semantics { selected = isSelected }
                         .clickable { onColorSelected(preset) },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -110,7 +116,7 @@ fun ReminderColorPickerRow(
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = iconTint,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -119,25 +125,30 @@ fun ReminderColorPickerRow(
 
             // Custom HSV spectrum picker
             val isCustom = selectedColorArgb != null && selectedColorArgb !in REMINDER_COLOR_PRESETS
+            val customBg = if (isCustom) Color(selectedColorArgb) else colors.sakuraSoft
+            val customTint = if (isCustom) {
+                if (customBg.luminance() > 0.5f) Color.Black else Color.White
+            } else {
+                colors.sakuraDeep
+            }
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (isCustom) Color(selectedColorArgb) else colors.sakuraSoft,
-                    )
+                    .background(customBg)
                     .border(
                         width = if (isCustom) 2.5.dp else 1.dp,
                         color = if (isCustom) colors.inkPrimary else colors.sakuraDeep.copy(alpha = 0.5f),
                         shape = CircleShape,
                     )
+                    .semantics { selected = isCustom }
                     .clickable { showSpectrum = true },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Palette,
                     contentDescription = stringResource(id = R.string.reminder_color_custom),
-                    tint = if (isCustom) Color.White else colors.sakuraDeep,
+                    tint = customTint,
                     modifier = Modifier.size(16.dp),
                 )
             }

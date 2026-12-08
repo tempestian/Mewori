@@ -818,22 +818,20 @@ private fun CycleTrackerCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = { onCycleLengthChange(cycleLengthDays - 1) },
-                        modifier = Modifier.size(30.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Remove,
-                            contentDescription = null,
+                            contentDescription = stringResource(id = R.string.cd_decrease),
                             tint = colors.inkPrimary,
                             modifier = Modifier.size(16.dp),
                         )
                     }
                     IconButton(
                         onClick = { onCycleLengthChange(cycleLengthDays + 1) },
-                        modifier = Modifier.size(30.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
-                            contentDescription = null,
+                            contentDescription = stringResource(id = R.string.cd_increase),
                             tint = colors.inkPrimary,
                             modifier = Modifier.size(16.dp),
                         )
@@ -854,22 +852,20 @@ private fun CycleTrackerCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = { onPeriodDurationChange(periodDurationDays - 1) },
-                        modifier = Modifier.size(30.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Remove,
-                            contentDescription = null,
+                            contentDescription = stringResource(id = R.string.cd_decrease),
                             tint = colors.inkPrimary,
                             modifier = Modifier.size(16.dp),
                         )
                     }
                     IconButton(
                         onClick = { onPeriodDurationChange(periodDurationDays + 1) },
-                        modifier = Modifier.size(30.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
-                            contentDescription = null,
+                            contentDescription = stringResource(id = R.string.cd_increase),
                             tint = colors.inkPrimary,
                             modifier = Modifier.size(16.dp),
                         )

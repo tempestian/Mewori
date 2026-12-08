@@ -540,22 +540,20 @@ fun SettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
                                 onClick = { viewModel.onCycleLengthChange(prefs.cycleLengthDays - 1) },
-                                modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Remove,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(id = R.string.cd_decrease),
                                     tint = colors.inkPrimary,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
                             IconButton(
                                 onClick = { viewModel.onCycleLengthChange(prefs.cycleLengthDays + 1) },
-                                modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(id = R.string.cd_increase),
                                     tint = colors.inkPrimary,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -576,22 +574,20 @@ fun SettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
                                 onClick = { viewModel.onPeriodDurationChange(prefs.periodDurationDays - 1) },
-                                modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Remove,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(id = R.string.cd_decrease),
                                     tint = colors.inkPrimary,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
                             IconButton(
                                 onClick = { viewModel.onPeriodDurationChange(prefs.periodDurationDays + 1) },
-                                modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(id = R.string.cd_increase),
                                     tint = colors.inkPrimary,
                                     modifier = Modifier.size(18.dp),
                                 )
