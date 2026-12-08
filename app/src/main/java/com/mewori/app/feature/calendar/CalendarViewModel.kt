@@ -1,5 +1,6 @@
 package com.mewori.app.feature.calendar
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mewori.app.core.util.CalendarGridBuilder
@@ -15,7 +16,9 @@ import com.mewori.app.domain.repository.AlarmHistoryRepository
 import com.mewori.app.domain.repository.CalendarRepository
 import com.mewori.app.domain.repository.DailyPageRepository
 import com.mewori.app.domain.repository.SpecialDayRepository
+import com.mewori.app.feature.widget.MeworiWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,6 +54,7 @@ data class CalendarUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val calendarRepository: CalendarRepository,
     private val dailyPageRepository: DailyPageRepository,
     private val specialDayRepository: SpecialDayRepository,
@@ -189,6 +193,7 @@ class CalendarViewModel @Inject constructor(
     fun onCompleteOnboarding(enableCycleTracking: Boolean) {
         viewModelScope.launch {
             userPreferencesDataStore.completeOnboarding(enableCycleTracking)
+            MeworiWidgetProvider.requestUpdate(appContext)
         }
     }
 

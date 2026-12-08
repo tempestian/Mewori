@@ -28,9 +28,11 @@ open class MeworiPlannedWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val (totalCount, items) = loadUpcomingEvents(context)
-                appWidgetIds.forEach { widgetId ->
-                    updateWidgetView(context, appWidgetManager, widgetId, totalCount, items)
+                kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                    val (totalCount, items) = loadUpcomingEvents(context)
+                    appWidgetIds.forEach { widgetId ->
+                        updateWidgetView(context, appWidgetManager, widgetId, totalCount, items)
+                    }
                 }
             } finally {
                 pendingResult.finish()
@@ -51,8 +53,8 @@ open class MeworiPlannedWidgetProvider : AppWidgetProvider() {
             val taskItems = db.taskDao().getAll()
                 .map { it.toDomain() }
                 .mapNotNull { task ->
-                    val nextDate = task.nextOccurrenceOnOrAfter(today) ?: return@mapNotNull null
-                    val nextEpoch = nextDate.toEpochDay()
+                    var nextDate = task.nextOccurrenceOnOrAfter(today) ?: return@mapNotNull null
+                    var nextEpoch = nextDate.toEpochDay()
                     val isDone = if (!task.effectiveCheckable) {
                         false
                     } else if (task.isRepeating) {
@@ -60,7 +62,11 @@ open class MeworiPlannedWidgetProvider : AppWidgetProvider() {
                     } else {
                         task.isCompleted
                     }
-                    if (isDone && !task.isRepeating) return@mapNotNull null
+                    if (isDone) {
+                        if (!task.isRepeating) return@mapNotNull null
+                        nextDate = task.nextOccurrenceOnOrAfter(today.plusDays(1)) ?: return@mapNotNull null
+                        nextEpoch = nextDate.toEpochDay()
+                    }
                     val prefix = if (task.itemType == PlanItemType.REMINDER) "🔔 " else "✓ "
                     val daysLeft = nextEpoch - todayEpoch
                     PlannedWidgetItem(

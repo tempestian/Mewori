@@ -24,9 +24,11 @@ open class MeworiDiaryMoodWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val summary = loadWeeklyMoodSummary(context)
-                appWidgetIds.forEach { widgetId ->
-                    updateWidgetView(context, appWidgetManager, widgetId, summary)
+                kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                    val summary = loadWeeklyMoodSummary(context)
+                    appWidgetIds.forEach { widgetId ->
+                        updateWidgetView(context, appWidgetManager, widgetId, summary)
+                    }
                 }
             } finally {
                 pendingResult.finish()

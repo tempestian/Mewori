@@ -139,6 +139,7 @@ class SettingsViewModel @Inject constructor(
     fun onCycleColorChange(colorArgb: Long) {
         viewModelScope.launch {
             userPreferencesDataStore.setCycleColorArgb(colorArgb)
+            MeworiWidgetProvider.requestUpdate(appContext)
         }
     }
 
