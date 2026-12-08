@@ -228,6 +228,7 @@ object BackupManager {
                         }
                     }
                 }
+                LocalBitmapCache.evictAll()
                 markAlarmsNeedReschedule(context)
                 BackupImportResult(success = true, requiresRestart = true)
             } catch (_: Throwable) {

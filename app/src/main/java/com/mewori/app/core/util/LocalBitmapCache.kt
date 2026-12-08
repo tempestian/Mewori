@@ -46,6 +46,16 @@ object LocalBitmapCache {
         }
     }
 
+    fun evictPath(path: String) {
+        if (path.isBlank()) return
+        val prefix = "$path@"
+        cache.snapshot().keys.forEach { key ->
+            if (key.startsWith(prefix)) {
+                cache.remove(key)
+            }
+        }
+    }
+
     fun evictAll() {
         cache.evictAll()
     }

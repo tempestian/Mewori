@@ -4,10 +4,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -140,6 +140,7 @@ object LocalPhotoStorage {
 
     suspend fun deleteLocalImage(path: String?) = withContext(Dispatchers.IO) {
         if (path.isNullOrBlank()) return@withContext
+        LocalBitmapCache.evictPath(path)
         runCatching {
             val file = File(path)
             if (file.exists()) file.delete()
@@ -149,6 +150,7 @@ object LocalPhotoStorage {
     suspend fun deleteLocalFiles(vararg paths: String?) = withContext(Dispatchers.IO) {
         paths.forEach { path ->
             if (!path.isNullOrBlank()) {
+                LocalBitmapCache.evictPath(path)
                 runCatching {
                     val file = File(path)
                     if (file.exists()) file.delete()
