@@ -163,6 +163,7 @@ fun DailyPageScreen(
             voicePlayer.stop()
             playingVoiceNoteId = null
         }
+        peekingItem = null
     }
 
     DisposableEffect(Unit) {

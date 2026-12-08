@@ -42,6 +42,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,55 +74,70 @@ sealed interface PeekPreviewItem {
     data class Voice(val voiceNote: VoiceNoteItem) : PeekPreviewItem
 }
 
+@Composable
 fun Modifier.detectTapOrHoldPeek(
     key: Any?,
     onTap: () -> Unit,
     onPeekStart: () -> Unit,
     onPeekEnd: () -> Unit,
     holdDelayMs: Long = 320L,
-): Modifier = this.pointerInput(key) {
-    val touchSlop = viewConfiguration.touchSlop
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        val startPos = down.position
-        var movedBeyondSlop = false
-        var releasedEarly = false
+): Modifier {
+    val latestOnTap by rememberUpdatedState(onTap)
+    val latestOnPeekStart by rememberUpdatedState(onPeekStart)
+    val latestOnPeekEnd by rememberUpdatedState(onPeekEnd)
 
-        val waitResult = withTimeoutOrNull(holdDelayMs) {
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) {
-                    releasedEarly = true
-                    break
-                }
-                if ((change.position - startPos).getDistance() > touchSlop) {
-                    movedBeyondSlop = true
-                    break
-                }
-            }
-        }
+    return this.pointerInput(key) {
+        val touchSlop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = true)
+            val startPos = down.position
+            var movedBeyondSlop = false
+            var releasedEarly = false
+            var consumedByChild = false
 
-        if (releasedEarly && !movedBeyondSlop) {
-            onTap()
-            return@awaitEachGesture
-        }
-        if (movedBeyondSlop || waitResult != null) {
-            return@awaitEachGesture
-        }
-
-        onPeekStart()
-        try {
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                change.consume()
-                if (!change.pressed) {
-                    break
+            val waitResult = withTimeoutOrNull(holdDelayMs) {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (change.isConsumed) {
+                        consumedByChild = true
+                        break
+                    }
+                    if (!change.pressed) {
+                        releasedEarly = true
+                        break
+                    }
+                    if ((change.position - startPos).getDistance() > touchSlop) {
+                        movedBeyondSlop = true
+                        break
+                    }
                 }
             }
-        } finally {
-            onPeekEnd()
+
+            if (consumedByChild) {
+                return@awaitEachGesture
+            }
+            if (releasedEarly && !movedBeyondSlop) {
+                latestOnTap()
+                return@awaitEachGesture
+            }
+            if (movedBeyondSlop || waitResult != null) {
+                return@awaitEachGesture
+            }
+
+            latestOnPeekStart()
+            try {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    change.consume()
+                    if (!change.pressed) {
+                        break
+                    }
+                }
+            } finally {
+                latestOnPeekEnd()
+            }
         }
     }
 }

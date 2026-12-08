@@ -168,6 +168,7 @@ fun DiaryEntryScreen(
             voicePlayer.stop()
             playingVoiceNoteId = null
         }
+        peekingItem = null
     }
 
     DisposableEffect(Unit) {
