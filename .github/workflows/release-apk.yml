@@ -39,25 +39,38 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Run unit tests
+      - name: Run unit tests and lint
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest
+          ./gradlew testDebugUnitTest lintDebug --no-daemon
 
-      - name: Decode release keystore (if configured)
+      - name: Validate & decode release keystore
         id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/mewori-release.jks"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "keystore_path=$RUNNER_TEMP/mewori-release.jks" >> "$GITHUB_OUTPUT"
-          else
-            echo "signed=false" >> "$GITHUB_OUTPUT"
+          missing=()
+          [ -z "$KEYSTORE_BASE64" ] && missing+=("KEYSTORE_BASE64")
+          [ -z "$KEYSTORE_PASSWORD" ] && missing+=("KEYSTORE_PASSWORD")
+          [ -z "$KEY_ALIAS" ] && missing+=("KEY_ALIAS")
+          [ -z "$KEY_PASSWORD" ] && missing+=("KEY_PASSWORD")
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required release signing secrets: ${missing[*]}. Refusing to publish a debug/unsigned APK."
+            exit 1
           fi
 
-      - name: Build APK
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/mewori-release.jks"
+          if [ ! -s "$RUNNER_TEMP/mewori-release.jks" ]; then
+            echo "::error::Decoded release keystore is empty."
+            exit 1
+          fi
+          echo "keystore_path=$RUNNER_TEMP/mewori-release.jks" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK
         id: build
         env:
           MEWORI_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
@@ -69,19 +82,11 @@ jobs:
           VERSION_CODE="${{ inputs.version_code }}"
           mkdir -p dist
 
-          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            ./gradlew assembleRelease \
-              -PmeworiVersionName="$VERSION_NAME" \
-              -PmeworiVersionCode="$VERSION_CODE"
-            APK_PATH="dist/Mewori-v${VERSION_NAME}.apk"
-            cp app/build/outputs/apk/release/app-release.apk "$APK_PATH"
-          else
-            ./gradlew assembleDebug \
-              -PmeworiVersionName="$VERSION_NAME" \
-              -PmeworiVersionCode="$VERSION_CODE"
-            APK_PATH="dist/Mewori-v${VERSION_NAME}-debug.apk"
-            cp app/build/outputs/apk/debug/app-debug.apk "$APK_PATH"
-          fi
+          ./gradlew assembleRelease --no-daemon \
+            -PmeworiVersionName="$VERSION_NAME" \
+            -PmeworiVersionCode="$VERSION_CODE"
+          APK_PATH="dist/Mewori-v${VERSION_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK_PATH"
           echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
 
       - name: Verify APK package ID & signature
@@ -89,7 +94,6 @@ jobs:
           APK_PATH: ${{ steps.build.outputs.apk_path }}
           EXPECTED_VERSION_NAME: ${{ inputs.version_name }}
           EXPECTED_VERSION_CODE: ${{ inputs.version_code }}
-          IS_SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
           BUILD_TOOLS_DIR=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)
           BADGING=$("$BUILD_TOOLS_DIR/aapt2" dump badging "$APK_PATH" | head -n 5)
@@ -108,10 +112,7 @@ jobs:
             exit 1
           }
 
-          if [ "$IS_SIGNED" = "true" ]; then
-            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$APK_PATH"
-          fi
-
+          "$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$APK_PATH"
           sha256sum "$APK_PATH"
 
       - name: Publish GitHub Release
