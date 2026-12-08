@@ -263,17 +263,74 @@ class AlarmPlaybackService : Service() {
         stopAlarmSound()
         val fallbackUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        val candidateUri = soundUriString?.let { Uri.parse(it) } ?: fallbackUri ?: return
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
+        val localPath = soundUriString?.let { raw ->
+            when {
+                raw.startsWith("/") -> raw
+                raw.startsWith("file://") -> Uri.parse(raw).path
+                else -> null
+            }
+        }?.takeIf { java.io.File(it).let { f -> f.exists() && f.length() > 0L } }
+
+        if (localPath != null) {
+            if (!prepareAsyncLocalFile(localPath, audioAttributes, fallbackUri) && fallbackUri != null) {
+                prepareAsyncPlayer(fallbackUri, audioAttributes, null)
+            }
+            return
+        }
+
+        val candidateUri = soundUriString?.let { Uri.parse(it) } ?: fallbackUri ?: return
         if (!prepareAsyncPlayer(candidateUri, audioAttributes, fallbackUri)) {
             if (fallbackUri != null && fallbackUri != candidateUri) {
                 prepareAsyncPlayer(fallbackUri, audioAttributes, null)
             }
+        }
+    }
+
+    private fun prepareAsyncLocalFile(
+        filePath: String,
+        audioAttributes: AudioAttributes,
+        fallbackUri: Uri?,
+    ): Boolean {
+        val player = MediaPlayer()
+        return try {
+            player.setAudioAttributes(audioAttributes)
+            player.setDataSource(filePath)
+            player.isLooping = true
+            player.setOnPreparedListener { ready ->
+                if (isDestroyed || mediaPlayer !== ready) {
+                    runCatching { ready.release() }
+                } else {
+                    runCatching { ready.start() }.onFailure {
+                        stopAlarmSound()
+                    }
+                }
+            }
+            player.setOnErrorListener { failed, _, _ ->
+                if (mediaPlayer === failed) {
+                    stopAlarmSound()
+                } else {
+                    runCatching { failed.release() }
+                }
+                if (!isDestroyed && fallbackUri != null) {
+                    prepareAsyncPlayer(fallbackUri, audioAttributes, null)
+                }
+                true
+            }
+            mediaPlayer = player
+            player.prepareAsync()
+            true
+        } catch (_: Throwable) {
+            if (mediaPlayer === player) {
+                mediaPlayer = null
+            }
+            runCatching { player.release() }
+            false
         }
     }
 

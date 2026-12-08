@@ -260,9 +260,16 @@ fun DailyPageScreen(
         if (result.resultCode == Activity.RESULT_OK) {
             val uri = result.data?.data
             if (uri != null) {
-                AlarmSoundPickerHelper.takePersistableReadPermission(context, uri)
                 val title = AlarmSoundPickerHelper.resolveSoundTitle(context, uri)
-                viewModel.onEditorSoundSelected(uri.toString(), title)
+                scope.launch {
+                    val localPath = LocalPhotoStorage.importAlarmSound(context, uri)
+                    if (localPath != null) {
+                        viewModel.onEditorSoundSelected(localPath, title)
+                    } else {
+                        AlarmSoundPickerHelper.takePersistableReadPermission(context, uri)
+                        viewModel.onEditorSoundSelected(uri.toString(), title)
+                    }
+                }
             }
         }
     }

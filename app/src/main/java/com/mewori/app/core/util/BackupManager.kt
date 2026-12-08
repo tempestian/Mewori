@@ -66,7 +66,7 @@ object BackupManager {
     internal const val MANIFEST_ENTRY = "manifest.json"
     internal const val DB_ENTRY = "db/mewori.db"
     internal const val PREFS_ENTRY = "datastore/mewori_preferences.preferences_pb"
-    internal val MEDIA_FOLDERS = listOf("page_images", "note_media", "voice_notes")
+    internal val MEDIA_FOLDERS = listOf("page_images", "note_media", "voice_notes", "alarm_sounds")
 
     private val json = Json {
         ignoreUnknownKeys = true

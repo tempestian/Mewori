@@ -11,7 +11,9 @@ import com.mewori.app.R
 object AlarmSoundPickerHelper {
 
     fun buildRingtonePickerIntent(context: Context, currentUriString: String?): Intent {
-        val existingUri = currentUriString?.let { Uri.parse(it) }
+        val existingUri = currentUriString
+            ?.takeIf { it.startsWith("content://") }
+            ?.let { Uri.parse(it) }
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
 
         return Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {

@@ -18,6 +18,7 @@ object LocalPhotoStorage {
     private const val FOLDER_NAME = "page_images"
     private const val NOTE_MEDIA_FOLDER = "note_media"
     private const val VOICE_FOLDER_NAME = "voice_notes"
+    private const val ALARM_SOUNDS_FOLDER = "alarm_sounds"
     private const val CAMERA_CACHE_FOLDER = "camera_captures"
     private const val MAX_DIMENSION_PX = 1600
     private const val MAX_THUMB_PX = 480
@@ -132,6 +133,36 @@ object LocalPhotoStorage {
                     input.copyTo(output)
                 }
             } ?: return@withContext null
+            targetFile.absolutePath
+        }.onFailure {
+            runCatching { if (targetFile.exists()) targetFile.delete() }
+        }.getOrNull()
+    }
+
+    suspend fun importAlarmSound(
+        context: Context,
+        sourceUri: Uri,
+    ): String? = withContext(Dispatchers.IO) {
+        val dir = File(context.filesDir, ALARM_SOUNDS_FOLDER).apply { mkdirs() }
+        val mime = runCatching { context.contentResolver.getType(sourceUri) }.getOrNull().orEmpty()
+        val ext = when {
+            mime.contains("mpeg", ignoreCase = true) || mime.contains("mp3", ignoreCase = true) -> "mp3"
+            mime.contains("ogg", ignoreCase = true) -> "ogg"
+            mime.contains("wav", ignoreCase = true) -> "wav"
+            mime.contains("flac", ignoreCase = true) -> "flac"
+            else -> "m4a"
+        }
+        val targetFile = File(dir, "alarm_${uniqueToken()}.$ext")
+        runCatching {
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                FileOutputStream(targetFile).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return@withContext null
+            if (targetFile.length() <= 0L) {
+                targetFile.delete()
+                return@withContext null
+            }
             targetFile.absolutePath
         }.onFailure {
             runCatching { if (targetFile.exists()) targetFile.delete() }
