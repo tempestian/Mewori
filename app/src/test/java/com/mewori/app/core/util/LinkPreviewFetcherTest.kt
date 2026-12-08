@@ -1,7 +1,10 @@
 package com.mewori.app.core.util
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetAddress
 
 class LinkPreviewFetcherTest {
 
@@ -43,5 +46,37 @@ class LinkPreviewFetcherTest {
         assertEquals("Example Page – Notes", meta.title)
         assertEquals("Fast summary here", meta.description)
         assertEquals("https://cdn.example.com/thumb.jpg", meta.imageUrl)
+    }
+
+    @Test
+    fun isPublicAddress_blocksPrivateLoopbackLinkLocalCgnatAndUla() {
+        val blocked = listOf(
+            "127.0.0.1",
+            "10.0.0.1",
+            "172.16.0.1",
+            "192.168.1.10",
+            "169.254.169.254",
+            "100.64.0.1",
+            "0.0.0.0",
+            "::1",
+            "fc00::1",
+            "fd12:3456:789a::1",
+            "fe80::1",
+        )
+        blocked.forEach { ip ->
+            assertFalse("Expected $ip to be blocked", LinkPreviewFetcher.isPublicAddress(InetAddress.getByName(ip)))
+        }
+        assertTrue(LinkPreviewFetcher.isPublicAddress(InetAddress.getByName("8.8.8.8")))
+        assertTrue(LinkPreviewFetcher.isPublicAddress(InetAddress.getByName("1.1.1.1")))
+    }
+
+    @Test
+    fun isSafePublicUrl_blocksNonHttpSchemesAndLocalTargets() {
+        assertFalse(LinkPreviewFetcher.isSafePublicUrl("file:///etc/passwd"))
+        assertFalse(LinkPreviewFetcher.isSafePublicUrl("ftp://example.com/file"))
+        assertFalse(LinkPreviewFetcher.isSafePublicUrl("http://127.0.0.1:8080/admin"))
+        assertFalse(LinkPreviewFetcher.isSafePublicUrl("http://169.254.169.254/latest/meta-data/"))
+        assertFalse(LinkPreviewFetcher.isSafePublicUrl("http://192.168.0.1/"))
+        assertTrue(LinkPreviewFetcher.isSafePublicUrl("https://1.1.1.1/"))
     }
 }

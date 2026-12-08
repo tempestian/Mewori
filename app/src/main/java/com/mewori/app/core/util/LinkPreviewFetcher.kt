@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 import java.nio.charset.Charset
 import java.util.Locale
@@ -182,9 +183,47 @@ object LinkPreviewFetcher {
         return match?.let { decodeHtmlEntities(it) }?.takeIf { it.isNotBlank() }
     }
 
+    internal fun isPublicAddress(address: InetAddress): Boolean {
+        if (address.isAnyLocalAddress ||
+            address.isLoopbackAddress ||
+            address.isLinkLocalAddress ||
+            address.isSiteLocalAddress ||
+            address.isMulticastAddress
+        ) {
+            return false
+        }
+        val bytes = address.address
+        if (bytes.size == 4) {
+            val b0 = bytes[0].toInt() and 0xFF
+            val b1 = bytes[1].toInt() and 0xFF
+            val b2 = bytes[2].toInt() and 0xFF
+            if (b0 == 0) return false // 0.0.0.0/8
+            if (b0 == 100 && (b1 and 0xC0) == 64) return false // 100.64.0.0/10 CGNAT
+            if (b0 == 192 && b1 == 0 && b2 == 0) return false // 192.0.0.0/24
+            if (b0 == 198 && (b1 == 18 || b1 == 19)) return false // 198.18.0.0/15
+            if (b0 >= 240) return false // 240.0.0.0/4 reserved / broadcast
+        } else if (bytes.size == 16) {
+            val b0 = bytes[0].toInt() and 0xFF
+            if ((b0 and 0xFE) == 0xFC) return false // fc00::/7 IPv6 ULA
+        }
+        return true
+    }
+
+    internal fun isSafePublicUrl(urlString: String): Boolean {
+        val parsed = runCatching { URL(urlString) }.getOrNull() ?: return false
+        val scheme = parsed.protocol.lowercase(Locale.ROOT)
+        if (scheme != "http" && scheme != "https") return false
+        val host = parsed.host
+        if (host.isNullOrBlank()) return false
+        val addresses = runCatching { InetAddress.getAllByName(host) }.getOrNull() ?: return false
+        if (addresses.isEmpty()) return false
+        return addresses.all { isPublicAddress(it) }
+    }
+
     private fun fetchHtmlWithRedirects(startUrl: String): Pair<String, String>? {
         var currentUrl = startUrl
         repeat(MAX_REDIRECTS + 1) {
+            if (!isSafePublicUrl(currentUrl)) return null
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 5500
                 readTimeout = 5500
@@ -212,17 +251,19 @@ object LinkPreviewFetcher {
                 }
 
                 val charset = parseCharset(contentType)
-                val reader = BufferedReader(InputStreamReader(conn.inputStream, charset))
                 val sb = StringBuilder()
-                val buffer = CharArray(4096)
-                var total = 0
-                while (total < MAX_HTML_CHARS) {
-                    val read = reader.read(buffer)
-                    if (read <= 0) break
-                    sb.append(buffer, 0, read)
-                    total += read
-                    if (sb.indexOf("</head>", ignoreCase = true) >= 0) {
-                        break
+                BufferedReader(InputStreamReader(conn.inputStream, charset)).use { reader ->
+                    val buffer = CharArray(4096)
+                    var total = 0
+                    while (total < MAX_HTML_CHARS) {
+                        val read = reader.read(buffer)
+                        if (read <= 0) break
+                        sb.append(buffer, 0, read)
+                        total += read
+                        val searchStart = (total - read - 7).coerceAtLeast(0)
+                        if (sb.indexOf("</head>", startIndex = searchStart, ignoreCase = true) >= 0) {
+                            break
+                        }
                     }
                 }
                 return currentUrl to sb.toString()
@@ -251,6 +292,7 @@ object LinkPreviewFetcher {
         return runCatching {
             var currentUrl = imageUrl
             repeat(MAX_REDIRECTS + 1) {
+                if (!isSafePublicUrl(currentUrl)) return@runCatching null
                 val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 5500
                     readTimeout = 5500
