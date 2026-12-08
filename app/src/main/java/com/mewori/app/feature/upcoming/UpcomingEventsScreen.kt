@@ -583,7 +583,14 @@ fun UpcomingEventsScreen(
         epochDay = uiState.editorEpochDay,
         dateFormatter = dateFormatter,
         onEpochDayChange = viewModel::onEditorEpochDayChange,
-        onKindChange = viewModel::onEditorKindChange,
+        onKindChange = { kind ->
+            viewModel.onEditorKindChange(kind)
+            if (kind != PlannedEditorKind.TASK) {
+                val status = AlarmPermissionHelper.checkStatus(context)
+                permissionStatus = status
+                if (!status.allGranted) showPermissionDialog = true
+            }
+        },
         onTitleChange = viewModel::onEditorTitleChange,
         onNotesChange = viewModel::onEditorNotesChange,
         onCategoryChange = viewModel::onEditorCategoryChange,

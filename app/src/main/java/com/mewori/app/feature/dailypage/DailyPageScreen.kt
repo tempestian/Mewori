@@ -1085,7 +1085,16 @@ fun DailyPageScreen(
         state = uiState.editorState,
         onTitleChange = viewModel::onEditorTitleChange,
         onNotesChange = viewModel::onEditorNotesChange,
-        onItemTypeChange = viewModel::onEditorItemTypeChange,
+        onItemTypeChange = { type ->
+            viewModel.onEditorItemTypeChange(type)
+            if (type == com.mewori.app.domain.model.PlanItemType.REMINDER) {
+                val status = AlarmPermissionHelper.checkStatus(context)
+                permissionStatus = status
+                if (!status.allGranted) {
+                    showPermissionDialog = true
+                }
+            }
+        },
         onCheckableChange = viewModel::onEditorCheckableChange,
         onRepeatChange = viewModel::onEditorRepeatChange,
         onToggleRepeatDay = viewModel::onEditorToggleRepeatDay,
