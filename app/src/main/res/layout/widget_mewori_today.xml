@@ -10,7 +10,8 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
         android:scaleType="fitXY"
-        android:src="@drawable/widget_bg_fill" />
+        android:src="@drawable/widget_bg_fill"
+        android:tint="@color/widget_bg" />
 
     <ImageView
         android:id="@+id/widget_bg_stroke"
@@ -18,7 +19,8 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
         android:scaleType="fitXY"
-        android:src="@drawable/widget_bg_stroke" />
+        android:src="@drawable/widget_bg_stroke"
+        android:tint="@color/widget_border" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -64,7 +66,8 @@
                     android:layout_alignBottom="@id/widget_date"
                     android:importantForAccessibility="no"
                     android:scaleType="fitXY"
-                    android:src="@drawable/widget_pill_fill" />
+                    android:src="@drawable/widget_pill_fill"
+                    android:tint="@color/widget_pill_bg" />
 
                 <TextView
                     android:id="@+id/widget_date"
