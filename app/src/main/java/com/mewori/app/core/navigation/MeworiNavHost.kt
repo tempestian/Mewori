@@ -1,5 +1,6 @@
 package com.mewori.app.core.navigation
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -146,12 +147,13 @@ fun MeworiNavHost(
             }
         },
     ) { innerPadding ->
+        val bottomPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding())
         NavHost(
             navController = navController,
             startDestination = CalendarRoute,
             modifier = Modifier
-                .padding(bottom = innerPadding.calculateBottomPadding())
-                .consumeWindowInsets(innerPadding),
+                .padding(bottomPadding)
+                .consumeWindowInsets(bottomPadding),
         ) {
             composable<CalendarRoute> {
                 CalendarScreen(
