@@ -31,7 +31,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -136,9 +135,12 @@ class DiaryEntryViewModel @Inject constructor(
     private val userPreferencesDataStore: UserPreferencesDataStore,
 ) : ViewModel() {
 
-    private val initialEpochDay = savedStateHandle.toRoute<DiaryEntryRoute>().epochDay
-    private val epochDayFlow = MutableStateFlow(initialEpochDay)
-    private val activePageSlotFlow = MutableStateFlow(0)
+    private val epochDayFlow = savedStateHandle.getMutableStateFlow(
+        "diarySelectedDay",
+        savedStateHandle.toRoute<DiaryEntryRoute>().epochDay,
+    )
+    private val initialEpochDay = epochDayFlow.value
+    private val activePageSlotFlow = savedStateHandle.getMutableStateFlow("diaryPageSlot", 0)
 
     val uiState: StateFlow<DiaryEntryUiState> = epochDayFlow
         .flatMapLatest { epochDay ->

@@ -613,10 +613,7 @@ fun DiaryEntryScreen(
         localContent.trim().split(DIARY_WHITESPACE_REGEX).count { it.isNotBlank() }
     }
 
-    val scrollState = rememberScrollState()
-    LaunchedEffect(uiState.epochDay) {
-        scrollState.scrollTo(0)
-    }
+    val scrollState = androidx.compose.runtime.key(uiState.epochDay) { rememberScrollState() }
 
     Box(modifier = modifier.fillMaxSize()) {
     Scaffold(
