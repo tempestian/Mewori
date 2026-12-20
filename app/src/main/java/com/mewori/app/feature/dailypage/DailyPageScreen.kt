@@ -88,7 +88,8 @@ import com.mewori.app.R
 import com.mewori.app.core.alarm.AlarmSoundPickerHelper
 import com.mewori.app.core.media.PageTurnSoundPlayer
 import com.mewori.app.core.media.VoiceNotePlayer
-import com.mewori.app.core.media.VoiceNoteRecorder
+import com.mewori.app.core.media.VoiceRecordingService
+import com.mewori.app.core.media.VoiceRecordingSession
 import com.mewori.app.core.permission.AlarmPermissionDialog
 import com.mewori.app.core.permission.AlarmPermissionHelper
 import com.mewori.app.core.util.AssetFontLoader
@@ -126,8 +127,6 @@ import com.mewori.app.ui.components.RepeatingTaskDeleteDialog
 import com.mewori.app.ui.theme.MeworiThemeTokens
 import kotlinx.coroutines.launch
 import java.io.File
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
@@ -156,12 +155,10 @@ fun DailyPageScreen(
     var peekingItem by remember { mutableStateOf<PeekPreviewItem?>(null) }
     var permissionStatus by remember { mutableStateOf(AlarmPermissionHelper.checkStatus(context)) }
 
-    val voiceRecorder = remember { VoiceNoteRecorder(context) }
     val voicePlayer = remember { VoiceNotePlayer() }
     val pageTurnSoundPlayer = remember(context) { PageTurnSoundPlayer.get(context) }
-    var isRecording by remember { mutableStateOf(false) }
-    var recordingEpochDay by remember { mutableStateOf<Long?>(null) }
-    var recordingPageIndex by remember { mutableIntStateOf(0) }
+    val recording by VoiceRecordingSession.active.collectAsStateWithLifecycle()
+    val isRecording = recording != null
     var playingVoiceNoteId by remember { mutableStateOf<Long?>(null) }
 
     var pendingCameraUriString by rememberSaveable { mutableStateOf<String?>(null) }
@@ -175,12 +172,6 @@ fun DailyPageScreen(
     }
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-        if (isRecording) {
-            voiceRecorder.stopAndRelease()
-            isRecording = false
-            recordingEpochDay = null
-            recordingPageIndex = 0
-        }
         if (playingVoiceNoteId != null) {
             voicePlayer.stop()
             playingVoiceNoteId = null
@@ -190,7 +181,6 @@ fun DailyPageScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            voiceRecorder.stopAndRelease()
             voicePlayer.stop()
         }
     }
@@ -508,38 +498,11 @@ fun DailyPageScreen(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            val targetEpochDay = uiState.epochDay
-            val targetPageIndex = uiState.pageIndexForSlot(uiState.activePageSlot)
-            val started = voiceRecorder.startRecording(targetEpochDay)
-            if (started) {
-                recordingEpochDay = targetEpochDay
-                recordingPageIndex = targetPageIndex
-                isRecording = true
-            }
+            VoiceRecordingService.start(context, uiState.epochDay, uiState.pageIndexForSlot(uiState.activePageSlot))
         }
     }
 
     val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
-    val voiceNoteDefaultTitleFormat = stringResource(id = R.string.voice_note_default_title, "%1\$s")
-    fun stopAndSaveActiveRecording() {
-        if (!isRecording) return
-        val targetEpochDay = recordingEpochDay ?: uiState.epochDay
-        val targetPageIndex = recordingPageIndex
-        val result = voiceRecorder.stopRecording()
-        isRecording = false
-        recordingEpochDay = null
-        recordingPageIndex = 0
-        if (result != null) {
-            val timeLabel = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-            viewModel.onAddVoiceNote(
-                targetEpochDay = targetEpochDay,
-                targetPageIndex = targetPageIndex,
-                title = String.format(currentLocale, voiceNoteDefaultTitleFormat, timeLabel),
-                filePath = result.filePath,
-                durationMillis = result.durationMillis,
-            )
-        }
-    }
     val calendarSystem = LocalCalendarSystem.current
     val formattedDate = remember(uiState.date, currentLocale, calendarSystem) {
         MeworiDateFormatter.formatFullDateWithWeekday(uiState.date, calendarSystem, currentLocale)
@@ -812,7 +775,7 @@ fun DailyPageScreen(
 
             if (isRecording && pagerState.currentPage != 0) {
                 Surface(
-                    onClick = { stopAndSaveActiveRecording() },
+                    onClick = { VoiceRecordingService.stop(context) },
                     shape = RoundedCornerShape(12.dp),
                     color = colors.alarmCoral.copy(alpha = 0.14f),
                     modifier = Modifier
@@ -892,21 +855,14 @@ fun DailyPageScreen(
                                 onMoveTaskToTomorrow = viewModel::onMoveTaskToTomorrow,
                                 onToggleRecord = {
                                     if (isRecording) {
-                                        stopAndSaveActiveRecording()
+                                        VoiceRecordingService.stop(context)
                                     } else {
                                         val hasMic = ContextCompat.checkSelfPermission(
                                             context,
                                             Manifest.permission.RECORD_AUDIO,
                                         ) == PackageManager.PERMISSION_GRANTED
                                         if (hasMic) {
-                                            val targetEpochDay = uiState.epochDay
-                                            val targetPageIndex = uiState.pageIndexForSlot(uiState.activePageSlot)
-                                            val started = voiceRecorder.startRecording(targetEpochDay)
-                                            if (started) {
-                                                recordingEpochDay = targetEpochDay
-                                                recordingPageIndex = targetPageIndex
-                                                isRecording = true
-                                            }
+                                            VoiceRecordingService.start(context, uiState.epochDay, uiState.pageIndexForSlot(uiState.activePageSlot))
                                         } else {
                                             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                         }

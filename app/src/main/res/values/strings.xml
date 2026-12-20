@@ -744,4 +744,8 @@
     <string name="calendar_system_gregorian">Gregorian</string>
     <string name="calendar_system_solar_hijri">Solar Hijri (Jalali)</string>
     <string name="calendar_system_lunar_hijri">Lunar Hijri (Islamic)</string>
+
+    <string name="channel_voice_recording_name">Voice recording</string>
+    <string name="channel_voice_recording_desc">Shown while a voice note is being recorded.</string>
+    <string name="voice_recording_notification_title">Recording voice note…</string>
 </resources>

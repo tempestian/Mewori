@@ -744,4 +744,8 @@
     <string name="calendar_system_gregorian">Miladi (Gregorian)</string>
     <string name="calendar_system_solar_hijri">Hicri Şemsi (Celali)</string>
     <string name="calendar_system_lunar_hijri">Hicri Kameri (İslami)</string>
+
+    <string name="channel_voice_recording_name">Ses kaydı</string>
+    <string name="channel_voice_recording_desc">Sesli not kaydedilirken gösterilir.</string>
+    <string name="voice_recording_notification_title">Sesli not kaydediliyor…</string>
 </resources>
