@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mewori.app.R
 import com.mewori.app.core.media.VoiceNotePlayer
+import com.mewori.app.core.media.VoicePlaybackService
 import com.mewori.app.core.util.LocalPhotoStorage
 import com.mewori.app.domain.model.VoiceNoteItem
 import com.mewori.app.ui.theme.MeworiThemeTokens
@@ -210,24 +211,19 @@ fun VoiceNotePlayerCard(
         null
     }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val togglePauseOrPlay = {
+        if (isActive && voicePlayer != null) {
+            VoicePlaybackService.togglePause(context, item.id)
+        } else {
+            onTogglePlay()
+        }
+    }
+
     val holdModifier = if (onPeekStart != null && onPeekEnd != null) {
         Modifier.detectTapOrHoldPeek(
             key = "voice_${item.id}",
-            onTap = {
-                if (isActive && voicePlayer != null) {
-                    if (voicePlayer.isPaused()) {
-                        voicePlayer.resume()
-                        isPaused = false
-                    } else if (voicePlayer.isPlaying()) {
-                        voicePlayer.pause()
-                        isPaused = true
-                    } else {
-                        onTogglePlay()
-                    }
-                } else {
-                    onTogglePlay()
-                }
-            },
+            onTap = togglePauseOrPlay,
             onPeekStart = onPeekStart,
             onPeekEnd = onPeekEnd,
         )
@@ -256,21 +252,7 @@ fun VoiceNotePlayerCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
-                    onClick = {
-                        if (isActive && voicePlayer != null) {
-                            if (voicePlayer.isPaused()) {
-                                voicePlayer.resume()
-                                isPaused = false
-                            } else if (voicePlayer.isPlaying()) {
-                                voicePlayer.pause()
-                                isPaused = true
-                            } else {
-                                onTogglePlay()
-                            }
-                        } else {
-                            onTogglePlay()
-                        }
-                    },
+                    onClick = togglePauseOrPlay,
                 ) {
                     Icon(
                         imageVector = when {

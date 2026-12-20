@@ -93,7 +93,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mewori.app.R
 import com.mewori.app.core.alarm.AlarmSoundPickerHelper
-import com.mewori.app.core.media.VoiceNotePlayer
+import com.mewori.app.core.media.VoicePlaybackService
+import com.mewori.app.core.media.VoicePlaybackSession
 import com.mewori.app.core.media.PageTurnSoundPlayer
 import com.mewori.app.core.media.VoiceNoteRecorder
 import com.mewori.app.core.util.AssetFontLoader
@@ -148,10 +149,11 @@ fun DiaryEntryScreen(
 
     val voiceRecorder = remember { VoiceNoteRecorder(context) }
     val soundPlayer = remember(context) { PageTurnSoundPlayer.get(context) }
-    val voicePlayer = remember { VoiceNotePlayer() }
+    val playback by VoicePlaybackSession.active.collectAsStateWithLifecycle()
+    val voicePlayer = playback?.player
+    val playingVoiceNoteId = playback?.voiceNoteId
     var isRecording by remember { mutableStateOf(false) }
     var recordingEpochDay by remember { mutableStateOf<Long?>(null) }
-    var playingVoiceNoteId by remember { mutableStateOf<Long?>(null) }
     var viewingMedia by remember { mutableStateOf<MediaAttachment?>(null) }
     var peekingItem by remember { mutableStateOf<PeekPreviewItem?>(null) }
     var showReferencePicker by remember { mutableStateOf(false) }
@@ -202,17 +204,12 @@ fun DiaryEntryScreen(
             isRecording = false
             recordingEpochDay = null
         }
-        if (playingVoiceNoteId != null) {
-            voicePlayer.stop()
-            playingVoiceNoteId = null
-        }
         peekingItem = null
     }
 
     DisposableEffect(Unit) {
         onDispose {
             voiceRecorder.stopAndRelease()
-            voicePlayer.stop()
         }
     }
 
@@ -1347,8 +1344,7 @@ fun DiaryEntryScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         onPeekStart = { item ->
                             if (playingVoiceNoteId != null) {
-                                voicePlayer.stop()
-                                playingVoiceNoteId = null
+                                VoicePlaybackService.stop(context)
                             }
                             peekingItem = PeekPreviewItem.Voice(item)
                         },
@@ -1393,13 +1389,9 @@ fun DiaryEntryScreen(
                         },
                         onTogglePlay = { item ->
                             if (playingVoiceNoteId == item.id) {
-                                voicePlayer.stop()
-                                playingVoiceNoteId = null
+                                VoicePlaybackService.stop(context)
                             } else {
-                                val started = voicePlayer.play(item.filePath) {
-                                    playingVoiceNoteId = null
-                                }
-                                playingVoiceNoteId = if (started) item.id else null
+                                VoicePlaybackService.play(context, item.id, item.filePath)
                             }
                         },
                         onDeleteVoiceNote = { item -> pendingDeleteVoice = item },
@@ -1487,8 +1479,7 @@ fun DiaryEntryScreen(
             message = stringResource(id = R.string.confirm_delete_voice_note_message),
             onConfirm = {
                 if (playingVoiceNoteId == voice.id) {
-                    voicePlayer.stop()
-                    playingVoiceNoteId = null
+                    VoicePlaybackService.stop(context)
                 }
                 viewModel.onDeleteVoiceNote(voice)
                 pendingDeleteVoice = null
