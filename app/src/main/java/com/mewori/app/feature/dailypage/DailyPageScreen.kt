@@ -59,7 +59,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -90,6 +89,8 @@ import com.mewori.app.core.media.PageTurnSoundPlayer
 import com.mewori.app.core.media.VoiceNotePlayer
 import com.mewori.app.core.media.VoiceRecordingService
 import com.mewori.app.core.media.VoiceRecordingSession
+import com.mewori.app.core.media.VoicePlaybackService
+import com.mewori.app.core.media.VoicePlaybackSession
 import com.mewori.app.core.permission.AlarmPermissionDialog
 import com.mewori.app.core.permission.AlarmPermissionHelper
 import com.mewori.app.core.util.AssetFontLoader
@@ -155,11 +156,12 @@ fun DailyPageScreen(
     var peekingItem by remember { mutableStateOf<PeekPreviewItem?>(null) }
     var permissionStatus by remember { mutableStateOf(AlarmPermissionHelper.checkStatus(context)) }
 
-    val voicePlayer = remember { VoiceNotePlayer() }
     val pageTurnSoundPlayer = remember(context) { PageTurnSoundPlayer.get(context) }
     val recording by VoiceRecordingSession.active.collectAsStateWithLifecycle()
     val isRecording = recording != null
-    var playingVoiceNoteId by remember { mutableStateOf<Long?>(null) }
+    val playback by VoicePlaybackSession.active.collectAsStateWithLifecycle()
+    val voicePlayer = playback?.player
+    val playingVoiceNoteId = playback?.voiceNoteId
 
     var pendingCameraUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCameraFilePath by rememberSaveable { mutableStateOf<String?>(null) }
@@ -172,17 +174,7 @@ fun DailyPageScreen(
     }
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-        if (playingVoiceNoteId != null) {
-            voicePlayer.stop()
-            playingVoiceNoteId = null
-        }
         peekingItem = null
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            voicePlayer.stop()
-        }
     }
 
     val pagerState = rememberPagerState(
@@ -210,8 +202,7 @@ fun DailyPageScreen(
             lastSettledPage = 0
             pagerState.scrollToPage(0)
             if (playingVoiceNoteId != null) {
-                voicePlayer.stop()
-                playingVoiceNoteId = null
+                VoicePlaybackService.stop(context)
             }
         }
     }
@@ -875,13 +866,9 @@ fun DailyPageScreen(
                                 },
                                 onTogglePlay = { item ->
                                     if (playingVoiceNoteId == item.id) {
-                                        voicePlayer.stop()
-                                        playingVoiceNoteId = null
+                                        VoicePlaybackService.stop(context)
                                     } else {
-                                        val started = voicePlayer.play(item.filePath) {
-                                            playingVoiceNoteId = null
-                                        }
-                                        playingVoiceNoteId = if (started) item.id else null
+                                        VoicePlaybackService.play(context, item.id, item.filePath)
                                     }
                                 },
                                 onDeleteVoiceNote = { item -> pendingDeleteVoice = item },
@@ -903,8 +890,7 @@ fun DailyPageScreen(
                                 onPeekMediaStart = { peekingItem = PeekPreviewItem.Media(it) },
                                 onPeekVoiceStart = { item ->
                                     if (playingVoiceNoteId != null) {
-                                        voicePlayer.stop()
-                                        playingVoiceNoteId = null
+                                        VoicePlaybackService.stop(context)
                                     }
                                     peekingItem = PeekPreviewItem.Voice(item)
                                 },
@@ -1234,8 +1220,7 @@ fun DailyPageScreen(
             message = stringResource(id = R.string.confirm_delete_voice_note_message),
             onConfirm = {
                 if (playingVoiceNoteId == voice.id) {
-                    voicePlayer.stop()
-                    playingVoiceNoteId = null
+                    VoicePlaybackService.stop(context)
                 }
                 viewModel.onDeleteVoiceNote(voice)
                 pendingDeleteVoice = null
@@ -1325,7 +1310,7 @@ private fun MainDailyPageContent(
     onDeleteSticker: (Long) -> Unit,
     isRecording: Boolean,
     playingVoiceNoteId: Long?,
-    voicePlayer: VoiceNotePlayer,
+    voicePlayer: VoiceNotePlayer?,
     onEditSpecialDay: (com.mewori.app.domain.model.SpecialDay) -> Unit,
     onDeleteSpecialDay: (Long) -> Unit,
     onToggleTaskCompleted: (com.mewori.app.domain.model.TaskItem) -> Unit,
