@@ -135,12 +135,12 @@ class DiaryEntryViewModel @Inject constructor(
     private val userPreferencesDataStore: UserPreferencesDataStore,
 ) : ViewModel() {
 
-    private val epochDayFlow = savedStateHandle.getMutableStateFlow(
-        "diarySelectedDay",
-        savedStateHandle.toRoute<DiaryEntryRoute>().epochDay,
+    private val epochDayFlow = restoreEpochDayFlow(
+        savedStateHandle = savedStateHandle,
+        fallbackEpochDay = savedStateHandle.toRoute<DiaryEntryRoute>().epochDay,
     )
     private val initialEpochDay = epochDayFlow.value
-    private val activePageSlotFlow = savedStateHandle.getMutableStateFlow("diaryPageSlot", 0)
+    private val activePageSlotFlow = restorePageSlotFlow(savedStateHandle)
 
     val uiState: StateFlow<DiaryEntryUiState> = epochDayFlow
         .flatMapLatest { epochDay ->
@@ -506,6 +506,18 @@ class DiaryEntryViewModel @Inject constructor(
 
     companion object {
         const val DIARY_MEDIA_PAGE_INDEX = -1
+        internal const val KEY_SELECTED_DAY = "diarySelectedDay"
+        internal const val KEY_PAGE_SLOT = "diaryPageSlot"
+
+        internal fun restoreEpochDayFlow(
+            savedStateHandle: SavedStateHandle,
+            fallbackEpochDay: Long,
+        ) = savedStateHandle.getMutableStateFlow(KEY_SELECTED_DAY, fallbackEpochDay)
+
+        internal fun restorePageSlotFlow(
+            savedStateHandle: SavedStateHandle,
+        ) = savedStateHandle.getMutableStateFlow(KEY_PAGE_SLOT, 0)
+
         @OptIn(ExperimentalCoroutinesApi::class)
         private val diaryPersistScope = CoroutineScope(
             SupervisorJob() + Dispatchers.IO.limitedParallelism(1),

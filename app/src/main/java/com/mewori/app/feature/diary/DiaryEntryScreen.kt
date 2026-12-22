@@ -1321,10 +1321,12 @@ fun DiaryEntryScreen(
                         voicePlayer = voicePlayer,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         onPeekStart = { item ->
-                            if (playingVoiceNoteId != null) {
-                                VoicePlaybackService.stop(context)
+                            if (!isRecording) {
+                                if (playingVoiceNoteId != null) {
+                                    VoicePlaybackService.stop(context)
+                                }
+                                peekingItem = PeekPreviewItem.Voice(item)
                             }
-                            peekingItem = PeekPreviewItem.Voice(item)
                         },
                         onPeekEnd = { peekingItem = null },
                         onToggleRecord = {

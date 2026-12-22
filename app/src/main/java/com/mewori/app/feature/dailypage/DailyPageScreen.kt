@@ -889,10 +889,12 @@ fun DailyPageScreen(
                                 onDeleteMedia = { item -> pendingDeleteMedia = item },
                                 onPeekMediaStart = { peekingItem = PeekPreviewItem.Media(it) },
                                 onPeekVoiceStart = { item ->
-                                    if (playingVoiceNoteId != null) {
-                                        VoicePlaybackService.stop(context)
+                                    if (!isRecording) {
+                                        if (playingVoiceNoteId != null) {
+                                            VoicePlaybackService.stop(context)
+                                        }
+                                        peekingItem = PeekPreviewItem.Voice(item)
                                     }
-                                    peekingItem = PeekPreviewItem.Voice(item)
                                 },
                                 onPeekEnd = { peekingItem = null },
                                 onNoteTextChange = { text ->

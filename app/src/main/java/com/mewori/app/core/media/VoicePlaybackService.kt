@@ -18,6 +18,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.mewori.app.MainActivity
 import com.mewori.app.R
 import com.mewori.app.core.util.AppLocaleManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +49,7 @@ class VoicePlaybackService : Service() {
 
     private val player by lazy { VoiceNotePlayer(applicationContext) }
     private var current: ActiveVoicePlayback? = null
+    private var lastStartId = 0
     private var focusRequest: AudioFocusRequest? = null
     private var resumeOnFocusGain = false
     private var noisyReceiverRegistered = false
@@ -93,6 +95,7 @@ class VoicePlaybackService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         if (intent?.action != ACTION_PLAY && current == null) {
             stopSelf(startId)
             return START_NOT_STICKY
@@ -101,19 +104,20 @@ class VoicePlaybackService : Service() {
             ACTION_PLAY -> handlePlay(
                 voiceNoteId = intent.getLongExtra(EXTRA_ID, 0L),
                 filePath = intent.getStringExtra(EXTRA_PATH).orEmpty(),
+                startId = startId,
             )
             ACTION_PAUSE -> {
                 resumeOnFocusGain = false
                 handlePause()
             }
             ACTION_RESUME -> handleResume()
-            ACTION_STOP -> shutdown()
-            else -> if (current == null) stopSelf()
+            ACTION_STOP -> shutdown(startId)
+            else -> if (current == null) stopSelf(startId)
         }
         return START_NOT_STICKY
     }
 
-    private fun handlePlay(voiceNoteId: Long, filePath: String) {
+    private fun handlePlay(voiceNoteId: Long, filePath: String, startId: Int) {
         resumeOnFocusGain = false
         player.stop()
         current = null
@@ -131,17 +135,17 @@ class VoicePlaybackService : Service() {
                 },
             )
         }.isSuccess
-        if (!inForeground || filePath.isEmpty() || !requestFocus()) {
-            shutdown()
+        if (!inForeground || filePath.isEmpty() || !VoiceRecordingSession.canStart() || !requestFocus()) {
+            shutdown(startId)
             return
         }
         val started = player.play(filePath) { shutdown() }
         if (!started) {
-            shutdown()
+            shutdown(startId)
             return
         }
         registerNoisyReceiver()
-        publish(playback)
+        publish(playback, notifyNotification = false)
     }
 
     private fun handlePause() {
@@ -154,18 +158,24 @@ class VoicePlaybackService : Service() {
     private fun handleResume() {
         val playback = current ?: return
         if (!playback.isPaused) return
-        if (!requestFocus() || !player.resume()) return
+        if (!VoiceRecordingSession.canStart() || !requestFocus()) return
+        if (!player.resume()) {
+            shutdown()
+            return
+        }
         publish(playback.copy(isPaused = false))
     }
 
-    private fun publish(playback: ActiveVoicePlayback) {
+    private fun publish(playback: ActiveVoicePlayback, notifyNotification: Boolean = true) {
         current = playback
         VoicePlaybackSession.update(playback)
-        getSystemService(NotificationManager::class.java)
-            ?.notify(NOTIFICATION_ID, buildNotification(playback))
+        if (notifyNotification) {
+            getSystemService(NotificationManager::class.java)
+                ?.notify(NOTIFICATION_ID, buildNotification(playback))
+        }
     }
 
-    private fun shutdown() {
+    private fun shutdown(startId: Int = lastStartId) {
         player.stop()
         current = null
         VoicePlaybackSession.update(null)
@@ -173,7 +183,7 @@ class VoicePlaybackService : Service() {
         abandonFocus()
         unregisterNoisyReceiver()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        if (startId > 0) stopSelf(startId) else stopSelf()
     }
 
     override fun onDestroy() {
@@ -266,9 +276,10 @@ class VoicePlaybackService : Service() {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun openAppIntent(): PendingIntent? {
-        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return null
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+    private fun openAppIntent(): PendingIntent {
+        val launch = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
         return PendingIntent.getActivity(
             this,
             REQUEST_OPEN,
@@ -292,6 +303,7 @@ class VoicePlaybackService : Service() {
 
         /** Must be called while the app is in the foreground. */
         fun play(context: Context, voiceNoteId: Long, filePath: String) {
+            if (!VoiceRecordingSession.canStart()) return
             val intent = Intent(context, VoicePlaybackService::class.java)
                 .setAction(ACTION_PLAY)
                 .putExtra(EXTRA_ID, voiceNoteId)
@@ -302,9 +314,16 @@ class VoicePlaybackService : Service() {
         fun togglePause(context: Context, voiceNoteId: Long) {
             val active = VoicePlaybackSession.active.value ?: return
             if (active.voiceNoteId != voiceNoteId) return
+            if (active.isPaused && !VoiceRecordingSession.canStart()) return
             val intent = Intent(context, VoicePlaybackService::class.java)
                 .setAction(if (active.isPaused) ACTION_RESUME else ACTION_PAUSE)
             runCatching { context.startService(intent) }
+        }
+
+        fun seekTo(voiceNoteId: Long, positionMillis: Long) {
+            val active = VoicePlaybackSession.active.value ?: return
+            if (active.voiceNoteId != voiceNoteId) return
+            active.player.seekTo(positionMillis)
         }
 
         fun stop(context: Context) {
