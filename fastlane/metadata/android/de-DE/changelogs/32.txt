@@ -1,0 +1,5 @@
+- Gewohnheitstracking: Ja/Nein & Zählbar (≥/≤), flexible Wochen-/Monatsziele, eigene Status, Tagesnotizen & Archiv
+- Serien, 30-Tage-Statistik, 8-Wochen-Heatmap, 6-Monats- & Wochentags-Diagramme
+- Loop-Habit-Tracker-Import (.db, .zip, .csv) & interaktives Gewohnheiten-Widget
+- 12-Stunden-Zeitformat (AM/PM) für Alarme, Auswahldialoge, Widgets & Ansichten
+- Stabile Sprachaufnahmen im Sperrbildschirm, AppLock-Widget-Schutz, DB-Wiederherstellung & Fixes

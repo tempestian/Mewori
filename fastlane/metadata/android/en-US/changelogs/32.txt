@@ -1,0 +1,5 @@
+- Full Habit Tracking: Yes/No & Countable (≥/≤) habits, flexible weekly/monthly goals, custom states, day notes & archiving
+- Streaks, 30-day stats, interactive 8-week heatmap, 6-month & weekday charts
+- Loop Habit Tracker import (.db, .zip, .csv) & interactive Mewori Habits widget
+- 12-hour (AM/PM) time format option across alarms, pickers, widgets & screens
+- Lockscreen voice stability, AppLock widget privacy, DB downgrade recovery & backup/alarm hardening

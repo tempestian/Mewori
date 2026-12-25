@@ -1,0 +1,5 @@
+- Alışkanlık Takibi: Evet/Hayır ve Sayılabilir (≥/≤), esnek haftalık/aylık hedefler, özel durumlar, gün notları ve arşiv
+- Seriler, 30 günlük istatistikler, 8 haftalık ısı haritası, 6 aylık ve gün bazlı grafikler
+- Loop Habit Tracker içe aktarma (.db, .zip, .csv) ve etkileşimli Alışkanlıklar widget'ı
+- Tüm alarm, seçici, ekran ve widget'larda 12 saat (AM/PM) saat biçimi
+- Kilit ekranı ses kararlılığı, AppLock widget gizliliği, DB kurtarma ve yedek/alarm iyileştirmeleri
