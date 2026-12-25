@@ -9,6 +9,7 @@ import com.mewori.app.core.util.CalendarMonthKey
 import com.mewori.app.core.util.CycleCalculator
 import com.mewori.app.core.util.CyclePeriodWindow
 import com.mewori.app.core.util.CycleStatus
+import com.mewori.app.core.util.HabitCoordinator
 import com.mewori.app.core.util.ThemePrefsCache
 import com.mewori.app.data.local.datastore.CalendarSystem
 import com.mewori.app.data.local.datastore.UserPreferences
@@ -17,6 +18,7 @@ import com.mewori.app.domain.model.CalendarDay
 import com.mewori.app.domain.model.CycleLog
 import com.mewori.app.domain.model.DailyMood
 import com.mewori.app.domain.model.DiaryEntry
+import com.mewori.app.domain.model.HabitDayEntry
 import com.mewori.app.domain.model.PlanItemType
 import com.mewori.app.domain.model.SpecialDay
 import com.mewori.app.domain.model.TaskItem
@@ -25,6 +27,7 @@ import com.mewori.app.domain.repository.CalendarRepository
 import com.mewori.app.domain.repository.CycleLogRepository
 import com.mewori.app.domain.repository.DailyPageRepository
 import com.mewori.app.domain.repository.DiaryRepository
+import com.mewori.app.domain.repository.HabitRepository
 import com.mewori.app.domain.repository.SpecialDayRepository
 import com.mewori.app.domain.repository.TaskRepository
 import com.mewori.app.feature.widget.MeworiWidgetProvider
@@ -63,6 +66,7 @@ sealed interface CalendarUpcomingItem {
 data class SelectedDayAgenda(
     val epochDay: Long,
     val tasks: List<TaskItem> = emptyList(),
+    val habits: List<HabitDayEntry> = emptyList(),
     val reminders: List<TaskItem> = emptyList(),
     val events: List<SpecialDay> = emptyList(),
     val noteSnippet: String? = null,
@@ -71,6 +75,7 @@ data class SelectedDayAgenda(
 ) {
     val isEmpty: Boolean
         get() = tasks.isEmpty() &&
+            habits.isEmpty() &&
             reminders.isEmpty() &&
             events.isEmpty() &&
             noteSnippet == null &&
@@ -144,6 +149,8 @@ class CalendarViewModel @Inject constructor(
     private val diaryRepository: DiaryRepository,
     private val specialDayRepository: SpecialDayRepository,
     private val taskRepository: TaskRepository,
+    private val habitRepository: HabitRepository,
+    private val habitCoordinator: HabitCoordinator,
     private val cycleLogRepository: CycleLogRepository,
     private val alarmHistoryRepository: AlarmHistoryRepository,
     private val alarmScheduler: AlarmScheduler,
@@ -178,12 +185,16 @@ class CalendarViewModel @Inject constructor(
 
     private val selectedDayAgendaFlow = selectedEpochDayFlow.flatMapLatest { epochDay ->
         combine(
-            taskRepository.observeTasksForDay(epochDay),
+            combine(
+                taskRepository.observeTasksForDay(epochDay),
+                habitRepository.observeHabitsForDay(epochDay),
+                ::Pair,
+            ),
             specialDayRepository.observeForDay(epochDay),
             dailyPageRepository.observePage(epochDay),
             diaryRepository.observeEntry(epochDay),
             calendarRepository.observeActiveEpochDays(epochDay, epochDay),
-        ) { dayTasks, dayEvents, dailyPage, diaryEntry, activeDays ->
+        ) { (dayTasks, dayHabits), dayEvents, dailyPage, diaryEntry, activeDays ->
             buildSelectedDayAgenda(
                 epochDay = epochDay,
                 dayTasks = dayTasks,
@@ -191,6 +202,7 @@ class CalendarViewModel @Inject constructor(
                 noteText = dailyPage.noteText,
                 diaryEntry = diaryEntry,
                 hasActiveDayContent = epochDay in activeDays,
+                dayHabits = dayHabits,
             )
         }
     }
@@ -506,6 +518,18 @@ class CalendarViewModel @Inject constructor(
         }
     }
 
+    fun onToggleHabitYesNo(epochDay: Long, habitId: Long) {
+        viewModelScope.launch {
+            habitCoordinator.toggleYesNo(habitId, epochDay)
+        }
+    }
+
+    fun onAdjustHabitCount(epochDay: Long, habitId: Long, delta: Double) {
+        viewModelScope.launch {
+            habitCoordinator.adjustCount(habitId, epochDay, delta)
+        }
+    }
+
     fun onQuickAddTask(epochDay: Long, title: String) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
@@ -532,11 +556,13 @@ class CalendarViewModel @Inject constructor(
             noteText: String = "",
             diaryEntry: DiaryEntry? = null,
             hasActiveDayContent: Boolean = false,
+            dayHabits: List<HabitDayEntry> = emptyList(),
         ): SelectedDayAgenda {
             val (reminders, tasks) = dayTasks.partition { it.itemType == PlanItemType.REMINDER }
             val normalizedNote = noteText.trim().replace(WHITESPACE_REGEX, " ").ifEmpty { null }
             val visibleDiary = diaryEntry?.takeUnless { it.isBlank }
             val hasVisibleItems = tasks.isNotEmpty() ||
+                dayHabits.isNotEmpty() ||
                 reminders.isNotEmpty() ||
                 dayEvents.isNotEmpty() ||
                 normalizedNote != null ||
@@ -544,6 +570,7 @@ class CalendarViewModel @Inject constructor(
             return SelectedDayAgenda(
                 epochDay = epochDay,
                 tasks = tasks,
+                habits = dayHabits,
                 reminders = reminders,
                 events = dayEvents,
                 noteSnippet = normalizedNote,

@@ -9,6 +9,8 @@ import com.mewori.app.data.local.db.dao.DiaryEntryDao
 import com.mewori.app.data.local.db.dao.DiaryExtraPageDao
 import com.mewori.app.data.local.db.dao.DiaryReferenceDao
 import com.mewori.app.data.local.db.dao.ExtraPageDao
+import com.mewori.app.data.local.db.dao.HabitDao
+import com.mewori.app.data.local.db.dao.HabitLogDao
 import com.mewori.app.data.local.db.dao.MediaAttachmentDao
 import com.mewori.app.data.local.db.dao.PageDrawingDao
 import com.mewori.app.data.local.db.dao.SpecialDayDao
@@ -24,6 +26,8 @@ import com.mewori.app.data.local.db.entity.DiaryEntryEntity
 import com.mewori.app.data.local.db.entity.DiaryExtraPageEntity
 import com.mewori.app.data.local.db.entity.DiaryReferenceEntity
 import com.mewori.app.data.local.db.entity.ExtraPageEntity
+import com.mewori.app.data.local.db.entity.HabitEntity
+import com.mewori.app.data.local.db.entity.HabitLogEntity
 import com.mewori.app.data.local.db.entity.MediaAttachmentEntity
 import com.mewori.app.data.local.db.entity.PageDrawingEntity
 import com.mewori.app.data.local.db.entity.SpecialDayEntity
@@ -50,6 +54,8 @@ import com.mewori.app.data.local.db.entity.VoiceNoteEntity
         DiaryExtraPageEntity::class,
         DiaryReferenceEntity::class,
         CycleLogEntity::class,
+        HabitEntity::class,
+        HabitLogEntity::class,
     ],
     version = MeworiDatabase.SCHEMA_VERSION,
     exportSchema = true,
@@ -70,9 +76,11 @@ abstract class MeworiDatabase : RoomDatabase() {
     abstract fun diaryExtraPageDao(): DiaryExtraPageDao
     abstract fun diaryReferenceDao(): DiaryReferenceDao
     abstract fun cycleLogDao(): CycleLogDao
+    abstract fun habitDao(): HabitDao
+    abstract fun habitLogDao(): HabitLogDao
 
     companion object {
         const val DATABASE_NAME = "mewori.db"
-        const val SCHEMA_VERSION = 18
+        const val SCHEMA_VERSION = 19
     }
 }

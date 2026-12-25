@@ -8,6 +8,7 @@ import android.os.Build
 import com.mewori.app.MainActivity
 import com.mewori.app.R
 import com.mewori.app.core.util.AppLocaleManager
+import com.mewori.app.domain.model.HabitItem
 import com.mewori.app.domain.model.PlanItemType
 import com.mewori.app.domain.model.SpecialDay
 import com.mewori.app.domain.model.SpecialDayRepeat
@@ -119,6 +120,78 @@ class AlarmScheduler @Inject constructor(
     fun cancelTaskAlarm(taskId: Long) {
         cancelByRequestCode(requestCodeForTask(taskId))
         cancelByRequestCode(requestCodeForSnooze(taskId))
+    }
+
+    fun scheduleHabitAlarm(
+        habit: HabitItem,
+        fromDate: LocalDate = LocalDate.now(),
+        completedOrSkippedEpochDays: Set<Long> = emptySet(),
+        cancelExistingSnooze: Boolean = false,
+    ): Boolean {
+        val alarmTaskId = habitAlarmTaskId(habit.id)
+        if (cancelExistingSnooze) {
+            cancelByRequestCode(requestCodeForSnooze(alarmTaskId))
+        }
+        val hour = habit.alarmHour ?: run {
+            cancelHabitAlarm(habit.id)
+            return false
+        }
+        val minute = habit.alarmMinute ?: run {
+            cancelHabitAlarm(habit.id)
+            return false
+        }
+        val nowMillis = System.currentTimeMillis()
+        val zoneId = ZoneId.systemDefault()
+        val targetDate = resolveNextHabitAlarmDate(
+            habit = habit,
+            fromDate = fromDate,
+            nowMillis = nowMillis,
+            zoneId = zoneId,
+            completedOrSkippedEpochDays = completedOrSkippedEpochDays,
+        ) ?: run {
+            cancelByRequestCode(requestCodeForHabit(habit.id))
+            if (cancelExistingSnooze) {
+                cancelByRequestCode(requestCodeForSnooze(alarmTaskId))
+            }
+            return false
+        }
+
+        val triggerAtMillis = targetDate
+            .atTime(hour, minute)
+            .atZone(zoneId)
+            .toInstant()
+            .toEpochMilli()
+
+        return scheduleExactClock(
+            requestCode = requestCodeForHabit(habit.id),
+            triggerAtMillis = triggerAtMillis,
+            taskId = alarmTaskId,
+            title = habit.title,
+            notes = habit.notes,
+            epochDay = targetDate.toEpochDay(),
+            soundUri = null,
+            useAlarmClock = true,
+        )
+    }
+
+    fun scheduleNextHabitAlarm(
+        habit: HabitItem,
+        triggeredEpochDay: Long = LocalDate.now().toEpochDay(),
+        completedOrSkippedEpochDays: Set<Long> = emptySet(),
+    ): Boolean {
+        if (!habit.alarmEnabled || habit.isArchived) return false
+        val nextFrom = LocalDate.ofEpochDay(triggeredEpochDay).plusDays(1)
+        return scheduleHabitAlarm(
+            habit = habit,
+            fromDate = nextFrom,
+            completedOrSkippedEpochDays = completedOrSkippedEpochDays,
+            cancelExistingSnooze = false,
+        )
+    }
+
+    fun cancelHabitAlarm(habitId: Long) {
+        cancelByRequestCode(requestCodeForHabit(habitId))
+        cancelByRequestCode(requestCodeForSnooze(habitAlarmTaskId(habitId)))
     }
 
     fun scheduleSpecialDayReminders(
@@ -294,8 +367,47 @@ class AlarmScheduler @Inject constructor(
         return base + ((specialDayId % 10_000L).toInt() * 32) + dayOffset
     }
 
+    private fun requestCodeForHabit(habitId: Long): Int {
+        return REQUEST_CODE_HABIT_BASE + (habitId % 500_000L).toInt()
+    }
+
     companion object {
         private const val REQUEST_CODE_ALARM_CLOCK_SHOW = 3_000_000
+        private const val REQUEST_CODE_HABIT_BASE = 4_000_000
+        internal const val HABIT_ALARM_ID_OFFSET = 1_000_000_000L
+
+        internal fun habitAlarmTaskId(habitId: Long): Long = HABIT_ALARM_ID_OFFSET + habitId
+
+        internal fun isHabitAlarmTaskId(taskId: Long): Boolean = taskId > HABIT_ALARM_ID_OFFSET
+
+        internal fun extractHabitId(taskId: Long): Long = taskId - HABIT_ALARM_ID_OFFSET
+
+        internal fun resolveNextHabitAlarmDate(
+            habit: HabitItem,
+            fromDate: LocalDate,
+            nowMillis: Long,
+            zoneId: ZoneId = ZoneId.systemDefault(),
+            completedOrSkippedEpochDays: Set<Long> = emptySet(),
+        ): LocalDate? {
+            if (!habit.alarmEnabled || habit.isArchived) return null
+            val hour = habit.alarmHour ?: return null
+            val minute = habit.alarmMinute ?: return null
+            var targetDate = habit.nextOccurrenceOnOrAfter(fromDate) ?: return null
+            var attempts = 0
+            while (attempts < MAX_REPEATING_SKIP_OCCURRENCES) {
+                val triggerAtMillis = targetDate
+                    .atTime(hour, minute)
+                    .atZone(zoneId)
+                    .toInstant()
+                    .toEpochMilli()
+                if (triggerAtMillis > nowMillis && !completedOrSkippedEpochDays.contains(targetDate.toEpochDay())) {
+                    return targetDate
+                }
+                targetDate = habit.nextOccurrenceOnOrAfter(targetDate.plusDays(1)) ?: return null
+                attempts++
+            }
+            return null
+        }
         private const val ACTION_ALARM_CLOCK_SHOW = "com.tempestian.mewori.action.ALARM_CLOCK_SHOW"
         private const val MAX_SPECIAL_DAY_OFFSETS = 14
         private const val MAX_REPEATING_SKIP_OCCURRENCES = 366

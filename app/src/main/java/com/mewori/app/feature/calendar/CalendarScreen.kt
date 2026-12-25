@@ -413,6 +413,22 @@ fun CalendarScreen(
                     }
                     viewModel.onToggleTaskCompleted(epochDay, task)
                 },
+                onToggleHabitYesNo = { epochDay, entry ->
+                    if (uiState.pageTurnSoundEnabled) {
+                        if (!entry.isDone) {
+                            pageTurnSoundPlayer.playCheckComplete()
+                        } else {
+                            pageTurnSoundPlayer.playSoftPop()
+                        }
+                    }
+                    viewModel.onToggleHabitYesNo(epochDay, entry.habit.id)
+                },
+                onIncrementHabit = { epochDay, entry ->
+                    if (uiState.pageTurnSoundEnabled) {
+                        pageTurnSoundPlayer.playSoftPop()
+                    }
+                    viewModel.onAdjustHabitCount(epochDay, entry.habit.id, entry.habit.effectiveStepValue)
+                },
                 onQuickAddTask = { epochDay, title ->
                     if (uiState.pageTurnSoundEnabled) {
                         pageTurnSoundPlayer.playSoftPop()

@@ -39,7 +39,10 @@ import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Star
@@ -108,6 +111,7 @@ import com.mewori.app.core.util.CycleStatus
 import com.mewori.app.core.util.LocalCalendarSystem
 import com.mewori.app.core.util.LocalPhotoStorage
 import com.mewori.app.core.util.LocalUse24HourTime
+import com.mewori.app.core.util.LoopHabitImportOutcome
 import com.mewori.app.core.util.MeworiDateFormatter
 import com.mewori.app.domain.model.CycleLog
 import com.mewori.app.domain.model.PlanItemType
@@ -117,6 +121,9 @@ import com.mewori.app.feature.dailypage.components.ReminderColorPickerRow
 import com.mewori.app.feature.dailypage.components.SpecialDayRepeatSelector
 import com.mewori.app.feature.dailypage.components.repeatDisplayLabel
 import com.mewori.app.feature.dailypage.components.specialDayRepeatDisplayLabel
+import com.mewori.app.feature.habit.components.HabitDetailBottomSheet
+import com.mewori.app.feature.habit.components.HabitEditorBottomSheet
+import com.mewori.app.feature.habit.components.HabitRowItem
 import com.mewori.app.ui.components.ConfirmDeleteDialog
 import com.mewori.app.ui.components.ConfirmDiscardDraftDialog
 import com.mewori.app.ui.components.MeworiDatePickerDialog
@@ -160,6 +167,8 @@ fun UpcomingEventsScreen(
     var showPermissionDialog by remember { mutableStateOf(false) }
     var permissionStatus by remember { mutableStateOf(AlarmPermissionHelper.checkStatus(context)) }
     var pendingDeleteTask by remember { mutableStateOf<Pair<com.mewori.app.domain.model.TaskItem, Long>?>(null) }
+    var pendingDeleteHabitId by remember { mutableStateOf<Long?>(null) }
+    var showArchivedHabits by remember { mutableStateOf(false) }
     var pendingDeleteEventId by remember { mutableStateOf<Long?>(null) }
     var pendingDeleteCycleLogId by remember { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
@@ -209,6 +218,14 @@ fun UpcomingEventsScreen(
         if (permissionStatus.allGranted) showPermissionDialog = false
     }
 
+    val loopImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.onImportLoopHabits(uri)
+        }
+    }
+
     val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val calendarSystem = LocalCalendarSystem.current
     val use24HourTime = LocalUse24HourTime.current
@@ -251,6 +268,26 @@ fun UpcomingEventsScreen(
                     }
                 },
                 actions = {
+                    OutlinedButton(
+                        onClick = viewModel::onOpenNewHabitEditor,
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(1.dp, colors.sakuraPink),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(end = 6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Repeat,
+                            contentDescription = null,
+                            tint = colors.sakuraDeep,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(id = R.string.habit_badge_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.sakuraDeep,
+                        )
+                    }
                     FilledIconButton(
                         onClick = viewModel::onOpenNewEventEditor,
                         colors = IconButtonDefaults.filledIconButtonColors(
@@ -304,6 +341,7 @@ fun UpcomingEventsScreen(
                 val filterOptions = buildList {
                     add(UpcomingFilter.ALL to R.string.upcoming_filter_all)
                     add(UpcomingFilter.TASKS to R.string.upcoming_filter_tasks)
+                    add(UpcomingFilter.HABITS to R.string.upcoming_filter_habits)
                     add(UpcomingFilter.REMINDERS to R.string.upcoming_filter_reminders)
                     add(UpcomingFilter.SPECIAL_DAYS to R.string.upcoming_filter_special_days)
                     if (uiState.cycleTrackingEnabled) {
@@ -324,6 +362,149 @@ fun UpcomingEventsScreen(
                                 selectedLabelColor = colors.sakuraDeep,
                             ),
                         )
+                    }
+                }
+            }
+
+            if (uiState.activeFilter == UpcomingFilter.HABITS) {
+                val habitEntries = uiState.timelineItems
+                    .filterIsInstance<UpcomingTimelineItem.PlannedHabit>()
+                    .map { it.entry }
+                val todayEpochForSummary = uiState.today.toEpochDay()
+                val dueTodayHabits = habitEntries.filter { it.epochDay == todayEpochForSummary && !it.isSkipped }
+                if (dueTodayHabits.isNotEmpty()) {
+                    val doneToday = dueTodayHabits.count { it.isDone }
+                    val progress = (doneToday.toFloat() / dueTodayHabits.size.toFloat()).coerceIn(0f, 1f)
+                    item(key = "habits_today_summary") {
+                        Surface(
+                            shape = MaterialTheme.shapes.large,
+                            color = colors.paperSurface,
+                            border = BorderStroke(1.dp, colors.paperLine),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(id = R.string.habit_today_summary_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.inkPrimary,
+                                    )
+                                    Text(
+                                        text = "$doneToday / ${dueTodayHabits.size}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.sakuraDeep,
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(6.dp)),
+                                    color = colors.sakuraDeep,
+                                    trackColor = colors.paperLine,
+                                )
+                                if (doneToday == dueTodayHabits.size) {
+                                    Text(
+                                        text = stringResource(id = R.string.habit_today_all_done),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.sakuraDeep,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                item(key = "habits_actions_bar") {
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = colors.paperSurface,
+                        border = BorderStroke(1.dp, colors.paperLine),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(
+                                    onClick = viewModel::onOpenNewHabitEditor,
+                                    shape = MaterialTheme.shapes.medium,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.sakuraDeep,
+                                        contentColor = colors.paperElevated,
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(id = R.string.habit_editor_new_title),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            loopImportLauncher.launch(arrayOf("*/*"))
+                                        }
+                                    },
+                                    shape = MaterialTheme.shapes.medium,
+                                    border = BorderStroke(1.dp, colors.sakuraPink),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.UploadFile,
+                                        contentDescription = null,
+                                        tint = colors.sakuraDeep,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(id = R.string.habit_import_loop_short),
+                                        color = colors.sakuraDeep,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            uiState.loopImportOutcome?.let { outcome ->
+                                val feedbackText = when (outcome) {
+                                    is LoopHabitImportOutcome.Success -> pluralStringResource(
+                                        id = R.plurals.habit_import_loop_success,
+                                        count = outcome.importedHabits,
+                                        outcome.importedHabits,
+                                        outcome.importedLogs,
+                                    )
+                                    LoopHabitImportOutcome.Empty -> stringResource(id = R.string.habit_import_loop_empty)
+                                    LoopHabitImportOutcome.TooLarge -> stringResource(id = R.string.settings_backup_too_large)
+                                    LoopHabitImportOutcome.InvalidFormat -> stringResource(id = R.string.habit_import_loop_failed)
+                                }
+                                val isError = outcome !is LoopHabitImportOutcome.Success
+                                Text(
+                                    text = feedbackText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isError) colors.alarmCoral else colors.sakuraDeep,
+                                    modifier = Modifier.clickable { viewModel.onClearLoopImportOutcome() },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -359,6 +540,7 @@ fun UpcomingEventsScreen(
                     key = { item ->
                         when (item) {
                             is UpcomingTimelineItem.PlannedTask -> "task_${item.task.id}_${item.sortEpochDay}"
+                            is UpcomingTimelineItem.PlannedHabit -> "habit_${item.entry.habit.id}_${item.sortEpochDay}"
                             is UpcomingTimelineItem.PlannedEvent -> "event_${item.specialDay.id}"
                             is UpcomingTimelineItem.PredictedCycle -> "cycle_${item.window.startEpochDay}"
                         }
@@ -487,6 +669,72 @@ fun UpcomingEventsScreen(
                                         )
                                     }
                                 }
+                            }
+                        }
+
+                        is UpcomingTimelineItem.PlannedHabit -> {
+                            val entry = item.entry
+                            val habit = entry.habit
+                            val customAccent = habit.colorArgb?.let { Color(it) }
+                            val todayEpoch = uiState.today.toEpochDay()
+                            val daysLeft = (item.sortEpochDay - todayEpoch).coerceAtLeast(0L)
+                            val habitDateBadge = when {
+                                daysLeft == 0L -> stringResource(id = R.string.special_day_today)
+                                daysLeft == 1L -> stringResource(id = R.string.special_day_tomorrow)
+                                else -> pluralStringResource(
+                                    R.plurals.special_day_days_left,
+                                    daysLeft.toInt(),
+                                    daysLeft,
+                                )
+                            }
+                            val entryBucketDone = entry.isDone || entry.isSkipped
+                            val bucketHabitIds = uiState.timelineItems
+                                .filterIsInstance<UpcomingTimelineItem.PlannedHabit>()
+                                .filter { candidate ->
+                                    candidate.sortEpochDay == item.sortEpochDay &&
+                                        (candidate.entry.isDone || candidate.entry.isSkipped) == entryBucketDone
+                                }
+                                .map { it.entry.habit.id }
+                            val habitIdx = bucketHabitIds.indexOf(habit.id)
+                            val isHabitsTab = uiState.activeFilter == UpcomingFilter.HABITS
+                            Surface(
+                                shape = MaterialTheme.shapes.large,
+                                color = colors.paperSurface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    customAccent?.copy(alpha = 0.55f) ?: colors.paperLine,
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                HabitRowItem(
+                                    entry = entry,
+                                    onToggleYesNo = {
+                                        if (uiState.pageTurnSoundEnabled && !entry.isDone) {
+                                            soundPlayer.playCheckComplete()
+                                        }
+                                        viewModel.onToggleHabitYesNo(habit.id, todayEpoch)
+                                    },
+                                    onAdjustCount = { delta ->
+                                        viewModel.onAdjustHabitCount(habit.id, delta, todayEpoch)
+                                    },
+                                    onSetCountValue = { value ->
+                                        viewModel.onSetHabitCount(habit.id, value, todayEpoch)
+                                    },
+                                    onSetStatus = { status, label ->
+                                        viewModel.onSetHabitStatus(habit.id, status, label, todayEpoch)
+                                    },
+                                    onOpenDetails = { viewModel.onOpenHabitDetail(habit.id) },
+                                    onEditClick = { viewModel.onOpenEditHabitEditor(habit) },
+                                    onArchiveClick = { viewModel.onArchiveHabit(habit.id, archived = true) },
+                                    onDeleteClick = { pendingDeleteHabitId = habit.id },
+                                    startPadding = 12.dp,
+                                    dateBadgeLabel = habitDateBadge,
+                                    showRecentStrip = isHabitsTab,
+                                    canMoveUp = isHabitsTab && habitIdx > 0,
+                                    canMoveDown = isHabitsTab && habitIdx >= 0 && habitIdx < bucketHabitIds.lastIndex,
+                                    onMoveUp = { viewModel.onMoveHabitOrder(habit.id, moveUp = true) },
+                                    onMoveDown = { viewModel.onMoveHabitOrder(habit.id, moveUp = false) },
+                                )
                             }
                         }
 
@@ -655,6 +903,109 @@ fun UpcomingEventsScreen(
                     }
                 }
             }
+
+            if (uiState.activeFilter == UpcomingFilter.HABITS && uiState.archivedHabits.isNotEmpty()) {
+                item(key = "archived_habits_header") {
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = colors.paperSurface,
+                        border = BorderStroke(1.dp, colors.paperLine),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showArchivedHabits = !showArchivedHabits },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    id = R.string.habit_archived_section_title,
+                                    uiState.archivedHabits.size,
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.inkSecondary,
+                            )
+                            Text(
+                                text = stringResource(
+                                    id = if (showArchivedHabits) {
+                                        R.string.habit_archived_hide
+                                    } else {
+                                        R.string.habit_archived_show
+                                    },
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.sakuraDeep,
+                            )
+                        }
+                    }
+                }
+                if (showArchivedHabits) {
+                    items(
+                        items = uiState.archivedHabits,
+                        key = { "archived_habit_${it.id}" },
+                    ) { archivedHabit ->
+                        Surface(
+                            shape = MaterialTheme.shapes.large,
+                            color = colors.paperSurface.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, colors.paperLine),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.onOpenHabitDetail(archivedHabit.id) },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = archivedHabit.title,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = colors.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val repeatLabel = repeatDisplayLabel(
+                                        archivedHabit.effectiveRepeatRule,
+                                        archivedHabit.selectedWeekdays,
+                                    )
+                                    if (repeatLabel.isNotEmpty()) {
+                                        Text(
+                                            text = repeatLabel,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.inkMuted,
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { viewModel.onArchiveHabit(archivedHabit.id, archived = false) },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Unarchive,
+                                        contentDescription = stringResource(id = R.string.habit_action_restore),
+                                        tint = colors.sakuraDeep,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { pendingDeleteHabitId = archivedHabit.id },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        contentDescription = stringResource(id = R.string.action_delete),
+                                        tint = colors.inkMuted,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -725,6 +1076,65 @@ fun UpcomingEventsScreen(
         },
         onDismiss = viewModel::onDismissEditor,
     )
+
+    HabitEditorBottomSheet(
+        state = uiState.habitEditorState,
+        onStateChange = { next ->
+            val alarmTurnedOn = !uiState.habitEditorState.alarmEnabled && next.alarmEnabled
+            viewModel.onHabitEditorStateChange(next)
+            if (alarmTurnedOn) {
+                val status = AlarmPermissionHelper.checkStatus(context)
+                permissionStatus = status
+                if (!status.allGranted) showPermissionDialog = true
+            }
+        },
+        onSaveClick = {
+            if (uiState.pageTurnSoundEnabled && uiState.habitEditorState.title.isNotBlank()) {
+                soundPlayer.playCheckComplete()
+            }
+            viewModel.onSaveHabit()
+        },
+        onDeleteClick = uiState.habitEditorState.editingHabitId?.let { id ->
+            { viewModel.onDeleteHabit(id) }
+        },
+        onDismiss = viewModel::onDismissHabitEditor,
+    )
+
+    uiState.detailHabit?.let { habit ->
+        HabitDetailBottomSheet(
+            habit = habit,
+            stats = uiState.detailHabitStats,
+            initialFocusEpochDay = uiState.today.toEpochDay(),
+            onSetStatusForDay = { dayEpoch, status, label ->
+                viewModel.onSetHabitStatus(habit.id, status, label, dayEpoch)
+            },
+            onAdjustCountForDay = { dayEpoch, delta ->
+                viewModel.onAdjustHabitCount(habit.id, delta, dayEpoch)
+            },
+            onSetCountForDay = { dayEpoch, value ->
+                viewModel.onSetHabitCount(habit.id, value, dayEpoch)
+            },
+            onSaveNoteForDay = { dayEpoch, note ->
+                viewModel.onSetHabitNote(habit.id, dayEpoch, note)
+            },
+            onEditClick = { viewModel.onOpenEditHabitEditor(habit) },
+            onDismiss = viewModel::onDismissHabitDetail,
+            weekStartsOnMonday = uiState.weekStartsOnMonday,
+            onToggleArchive = { archived -> viewModel.onArchiveHabit(habit.id, archived) },
+        )
+    }
+
+    pendingDeleteHabitId?.let { habitId ->
+        ConfirmDeleteDialog(
+            title = stringResource(id = R.string.confirm_delete_habit_title),
+            message = stringResource(id = R.string.confirm_delete_habit_message),
+            onConfirm = {
+                viewModel.onDeleteHabit(habitId)
+                pendingDeleteHabitId = null
+            },
+            onDismiss = { pendingDeleteHabitId = null },
+        )
+    }
 
     pendingDeleteTask?.let { (task, occurrenceEpochDay) ->
         if (task.isRepeating) {

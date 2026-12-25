@@ -13,3 +13,5 @@ class MeworiPlannedWidgetProvider : com.mewori.app.feature.widget.MeworiPlannedW
 class MeworiDiaryMoodWidgetProvider : com.mewori.app.feature.widget.MeworiDiaryMoodWidgetProvider()
 
 class MeworiCycleWidgetProvider : com.mewori.app.feature.widget.MeworiCycleWidgetProvider()
+
+class MeworiHabitsWidgetProvider : com.mewori.app.feature.widget.MeworiHabitsWidgetProvider()

@@ -98,7 +98,7 @@ object BackupManager {
     const val FORMAT_VERSION_V2 = 2
     const val CURRENT_FORMAT_VERSION = FORMAT_VERSION_V2
     const val CURRENT_DB_SCHEMA_VERSION = MeworiDatabase.SCHEMA_VERSION
-    internal const val CURRENT_ROOM_IDENTITY_HASH = "c856f5a888820766dbf2a815741ab05b"
+    internal const val CURRENT_ROOM_IDENTITY_HASH = "ccfb721909d699e2c99f8478da9d328f"
 
     internal const val MAX_ARCHIVE_ENTRIES = 5_000
     internal const val MAX_TOTAL_EXTRACTED_BYTES = 1_024L * 1024L * 1024L

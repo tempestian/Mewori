@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayCircleFilled
@@ -264,6 +265,7 @@ private fun SearchResultCard(
         SearchResultType.DIARY -> Icons.Outlined.Book
         SearchResultType.NOTE -> Icons.Outlined.Description
         SearchResultType.TASK -> Icons.Outlined.CheckCircle
+        SearchResultType.HABIT -> Icons.Outlined.Repeat
         SearchResultType.EVENT -> Icons.Rounded.Star
         SearchResultType.MEDIA -> if (item.isVideo) Icons.Outlined.Videocam else Icons.Outlined.PhotoLibrary
         SearchResultType.VOICE -> Icons.Outlined.Mic
@@ -272,6 +274,7 @@ private fun SearchResultCard(
         SearchResultType.DIARY -> colors.sakuraDeep
         SearchResultType.NOTE -> colors.sakuraPink
         SearchResultType.TASK -> colors.inkSecondary
+        SearchResultType.HABIT -> colors.sakuraDeep
         SearchResultType.EVENT -> colors.sparkleGold
         SearchResultType.MEDIA -> colors.sakuraDeep
         SearchResultType.VOICE -> colors.sakuraDeep

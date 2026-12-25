@@ -6,6 +6,7 @@ import com.mewori.app.data.repository.CycleLogRepositoryImpl
 import com.mewori.app.data.repository.DailyPageRepositoryImpl
 import com.mewori.app.data.repository.DiaryRepositoryImpl
 import com.mewori.app.data.repository.ExtraPageRepositoryImpl
+import com.mewori.app.data.repository.HabitRepositoryImpl
 import com.mewori.app.data.repository.MediaAttachmentRepositoryImpl
 import com.mewori.app.data.repository.PageDrawingRepositoryImpl
 import com.mewori.app.data.repository.SpecialDayRepositoryImpl
@@ -18,6 +19,7 @@ import com.mewori.app.domain.repository.CycleLogRepository
 import com.mewori.app.domain.repository.DailyPageRepository
 import com.mewori.app.domain.repository.DiaryRepository
 import com.mewori.app.domain.repository.ExtraPageRepository
+import com.mewori.app.domain.repository.HabitRepository
 import com.mewori.app.domain.repository.MediaAttachmentRepository
 import com.mewori.app.domain.repository.PageDrawingRepository
 import com.mewori.app.domain.repository.SpecialDayRepository
@@ -83,4 +85,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindCycleLogRepository(impl: CycleLogRepositoryImpl): CycleLogRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHabitRepository(impl: HabitRepositoryImpl): HabitRepository
 }

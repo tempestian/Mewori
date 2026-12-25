@@ -121,6 +121,9 @@ import com.mewori.app.feature.dailypage.components.TaskEditorBottomSheet
 import com.mewori.app.feature.dailypage.components.TaskRowItem
 import com.mewori.app.feature.dailypage.components.TodoNotebookHeader
 import com.mewori.app.feature.dailypage.components.VoiceNotesSection
+import com.mewori.app.feature.habit.components.HabitDetailBottomSheet
+import com.mewori.app.feature.habit.components.HabitEditorBottomSheet
+import com.mewori.app.feature.habit.components.HabitRowItem
 import com.mewori.app.domain.model.VoiceNoteItem
 import com.mewori.app.ui.components.CameraCaptureMode
 import com.mewori.app.ui.components.ConfirmDeleteDialog
@@ -381,6 +384,7 @@ fun DailyPageScreen(
     val isDrawMode = uiState.drawingState.inputMode == DailyPageInputMode.DRAW
     var isEditingLocked by rememberSaveable { mutableStateOf(false) }
     var pendingDeleteTask by remember { mutableStateOf<com.mewori.app.domain.model.TaskItem?>(null) }
+    var pendingDeleteHabitId by remember { mutableStateOf<Long?>(null) }
     var pendingDeleteSpecialDayId by remember { mutableStateOf<Long?>(null) }
     var pendingDeleteVoice by remember { mutableStateOf<VoiceNoteItem?>(null) }
     var pendingDeleteMedia by remember { mutableStateOf<MediaAttachment?>(null) }
@@ -723,6 +727,26 @@ fun DailyPageScreen(
                                 onMoveTaskUp = { taskId -> viewModel.onMoveTaskOrder(taskId, moveUp = true) },
                                 onMoveTaskDown = { taskId -> viewModel.onMoveTaskOrder(taskId, moveUp = false) },
                                 onMoveTaskToTomorrow = viewModel::onMoveTaskToTomorrow,
+                                onAddHabit = viewModel::onOpenNewHabitEditor,
+                                onToggleHabitYesNo = { entry ->
+                                    if (uiState.pageTurnSoundEnabled && !entry.isDone) {
+                                        pageTurnSoundPlayer.playCheckComplete()
+                                    }
+                                    viewModel.onToggleHabitYesNo(entry.habit.id, pageEpochDay)
+                                },
+                                onAdjustHabitCount = { entry, delta ->
+                                    viewModel.onAdjustHabitCount(entry.habit.id, delta, pageEpochDay)
+                                },
+                                onSetHabitCount = { entry, value ->
+                                    viewModel.onSetHabitCount(entry.habit.id, value, pageEpochDay)
+                                },
+                                onSetHabitStatus = { entry, status, customLabel ->
+                                    viewModel.onSetHabitStatus(entry.habit.id, status, customLabel, pageEpochDay)
+                                },
+                                onOpenHabitDetail = { entry -> viewModel.onOpenHabitDetail(entry.habit.id) },
+                                onEditHabit = { entry -> viewModel.onOpenEditHabitEditor(entry.habit) },
+                                onArchiveHabit = { entry -> viewModel.onArchiveHabit(entry.habit.id, archived = true) },
+                                onDeleteHabit = { entry -> pendingDeleteHabitId = entry.habit.id },
                                 onToggleRecord = {
                                     if (isRecording) {
                                         VoiceRecordingService.stop(context)
@@ -1180,6 +1204,67 @@ fun DailyPageScreen(
         onDismiss = viewModel::onDismissSpecialDayEditor,
     )
 
+    HabitEditorBottomSheet(
+        state = uiState.habitEditorState,
+        onStateChange = { next ->
+            val alarmTurnedOn = !uiState.habitEditorState.alarmEnabled && next.alarmEnabled
+            viewModel.onHabitEditorStateChange(next)
+            if (alarmTurnedOn) {
+                val status = AlarmPermissionHelper.checkStatus(context)
+                permissionStatus = status
+                if (!status.allGranted) {
+                    showPermissionDialog = true
+                }
+            }
+        },
+        onSaveClick = {
+            if (uiState.pageTurnSoundEnabled && uiState.habitEditorState.title.isNotBlank()) {
+                pageTurnSoundPlayer.playCheckComplete()
+            }
+            viewModel.onSaveHabit()
+        },
+        onDeleteClick = uiState.habitEditorState.editingHabitId?.let { id ->
+            { viewModel.onDeleteHabit(id) }
+        },
+        onDismiss = viewModel::onDismissHabitEditor,
+    )
+
+    uiState.detailHabit?.let { habit ->
+        HabitDetailBottomSheet(
+            habit = habit,
+            stats = uiState.detailHabitStats,
+            initialFocusEpochDay = uiState.epochDay,
+            onSetStatusForDay = { dayEpoch, status, customLabel ->
+                viewModel.onSetHabitStatus(habit.id, status, customLabel, dayEpoch)
+            },
+            onAdjustCountForDay = { dayEpoch, delta ->
+                viewModel.onAdjustHabitCount(habit.id, delta, dayEpoch)
+            },
+            onSetCountForDay = { dayEpoch, value ->
+                viewModel.onSetHabitCount(habit.id, value, dayEpoch)
+            },
+            onSaveNoteForDay = { dayEpoch, note ->
+                viewModel.onSetHabitNote(habit.id, dayEpoch, note)
+            },
+            onEditClick = { viewModel.onOpenEditHabitEditor(habit) },
+            onDismiss = viewModel::onDismissHabitDetail,
+            weekStartsOnMonday = uiState.weekStartsOnMonday,
+            onToggleArchive = { archived -> viewModel.onArchiveHabit(habit.id, archived) },
+        )
+    }
+
+    pendingDeleteHabitId?.let { habitId ->
+        ConfirmDeleteDialog(
+            title = stringResource(id = R.string.confirm_delete_habit_title),
+            message = stringResource(id = R.string.confirm_delete_habit_message),
+            onConfirm = {
+                viewModel.onDeleteHabit(habitId)
+                pendingDeleteHabitId = null
+            },
+            onDismiss = { pendingDeleteHabitId = null },
+        )
+    }
+
     if (showPermissionDialog) {
         AlarmPermissionDialog(
             status = permissionStatus,
@@ -1228,6 +1313,15 @@ private fun MainDailyPageContent(
     onMoveTaskUp: (Long) -> Unit,
     onMoveTaskDown: (Long) -> Unit,
     onMoveTaskToTomorrow: (com.mewori.app.domain.model.TaskItem) -> Unit,
+    onAddHabit: () -> Unit,
+    onToggleHabitYesNo: (com.mewori.app.domain.model.HabitDayEntry) -> Unit,
+    onAdjustHabitCount: (com.mewori.app.domain.model.HabitDayEntry, Double) -> Unit,
+    onSetHabitCount: (com.mewori.app.domain.model.HabitDayEntry, Double) -> Unit,
+    onSetHabitStatus: (com.mewori.app.domain.model.HabitDayEntry, com.mewori.app.domain.model.HabitLogStatus, String?) -> Unit,
+    onOpenHabitDetail: (com.mewori.app.domain.model.HabitDayEntry) -> Unit,
+    onEditHabit: (com.mewori.app.domain.model.HabitDayEntry) -> Unit,
+    onArchiveHabit: (com.mewori.app.domain.model.HabitDayEntry) -> Unit,
+    onDeleteHabit: (com.mewori.app.domain.model.HabitDayEntry) -> Unit,
     onToggleRecord: () -> Unit,
     onAttachAudioFile: () -> Unit,
     onTogglePlay: (com.mewori.app.domain.model.VoiceNoteItem) -> Unit,
@@ -1289,9 +1383,10 @@ private fun MainDailyPageContent(
                     completedCount = uiState.completedTaskCount,
                     totalCount = uiState.checkableTaskCount,
                     startPadding = metrics.contentStartPadding,
+                    onAddHabitClick = if (!isEditingLocked) onAddHabit else null,
                 )
 
-                if (uiState.tasks.isEmpty() && !uiState.isLoading) {
+                if (uiState.tasks.isEmpty() && uiState.habits.isEmpty() && !uiState.isLoading) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1323,6 +1418,20 @@ private fun MainDailyPageContent(
                             onMoveDown = { onMoveTaskDown(task.id) },
                             onMoveToTomorrow = { onMoveTaskToTomorrow(task) },
                             moveToNextDayLabel = moveToNextDayLabel,
+                            startPadding = metrics.contentStartPadding,
+                        )
+                    }
+                    uiState.habits.forEach { entry ->
+                        HabitRowItem(
+                            entry = entry,
+                            onToggleYesNo = { onToggleHabitYesNo(entry) },
+                            onAdjustCount = { delta -> onAdjustHabitCount(entry, delta) },
+                            onSetCountValue = { value -> onSetHabitCount(entry, value) },
+                            onSetStatus = { status, label -> onSetHabitStatus(entry, status, label) },
+                            onOpenDetails = { onOpenHabitDetail(entry) },
+                            onEditClick = { onEditHabit(entry) },
+                            onArchiveClick = { onArchiveHabit(entry) },
+                            onDeleteClick = { onDeleteHabit(entry) },
                             startPadding = metrics.contentStartPadding,
                         )
                     }

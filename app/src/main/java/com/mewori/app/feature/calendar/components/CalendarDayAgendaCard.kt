@@ -27,6 +27,8 @@ import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -66,6 +68,11 @@ import com.mewori.app.core.util.LocalCalendarSystem
 import com.mewori.app.core.util.LocalUse24HourTime
 import com.mewori.app.core.util.MeworiDateFormatter
 import com.mewori.app.domain.model.DiaryEntry
+import com.mewori.app.domain.model.HabitDayEntry
+import com.mewori.app.domain.model.HabitItem
+import com.mewori.app.domain.model.HabitLogStatus
+import com.mewori.app.domain.model.HabitTargetType
+import com.mewori.app.domain.model.HabitType
 import com.mewori.app.domain.model.SpecialDay
 import com.mewori.app.domain.model.TaskItem
 import com.mewori.app.feature.calendar.SelectedDayAgenda
@@ -81,6 +88,8 @@ fun CalendarDayAgendaCard(
     agenda: SelectedDayAgenda,
     todayEpochDay: Long,
     onToggleTask: (Long, TaskItem) -> Unit,
+    onToggleHabitYesNo: (Long, HabitDayEntry) -> Unit = { _, _ -> },
+    onIncrementHabit: (Long, HabitDayEntry) -> Unit = { _, _ -> },
     onQuickAddTask: (Long, String) -> Unit,
     onOpenDailyPage: (Long) -> Unit,
     onOpenDiaryDay: (Long) -> Unit,
@@ -174,8 +183,29 @@ fun CalendarDayAgendaCard(
                     }
                 }
 
-                if (agenda.reminders.isNotEmpty() || agenda.events.isNotEmpty()) {
+                if (agenda.habits.isNotEmpty()) {
                     if (agenda.tasks.isNotEmpty()) {
+                        HorizontalDivider(color = colors.paperLine.copy(alpha = 0.7f))
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(id = R.string.upcoming_filter_habits),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkSecondary,
+                        )
+                        agenda.habits.forEach { entry ->
+                            AgendaHabitRow(
+                                entry = entry,
+                                onToggleYesNo = { if (isAgendaSynced) onToggleHabitYesNo(agenda.epochDay, entry) },
+                                onIncrement = { if (isAgendaSynced) onIncrementHabit(agenda.epochDay, entry) },
+                                onOpenDay = { if (isAgendaSynced) onOpenDailyPage(agenda.epochDay) },
+                            )
+                        }
+                    }
+                }
+
+                if (agenda.reminders.isNotEmpty() || agenda.events.isNotEmpty()) {
+                    if (agenda.tasks.isNotEmpty() || agenda.habits.isNotEmpty()) {
                         HorizontalDivider(color = colors.paperLine.copy(alpha = 0.7f))
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -345,6 +375,120 @@ private fun AgendaTaskRow(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .background(colors.paperElevated)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AgendaHabitRow(
+    entry: HabitDayEntry,
+    onToggleYesNo: () -> Unit,
+    onIncrement: () -> Unit,
+    onOpenDay: () -> Unit,
+) {
+    val colors = MeworiThemeTokens.colors
+    val habit = entry.habit
+    val tintColor = habit.colorArgb?.let { Color(it) } ?: colors.sakuraDeep
+    val isDone = entry.isDone
+    val isSkipped = entry.isSkipped
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onOpenDay)
+            .padding(end = 6.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (habit.habitType == HabitType.YES_NO) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .toggleable(
+                        value = isDone,
+                        role = Role.Checkbox,
+                        onValueChange = { onToggleYesNo() },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isDone) {
+                        Icons.Outlined.CheckBox
+                    } else {
+                        Icons.Outlined.CheckBoxOutlineBlank
+                    },
+                    contentDescription = stringResource(id = R.string.cd_toggle_task_done),
+                    tint = if (isDone || isSkipped) colors.inkMuted else tintColor,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onIncrement),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = stringResource(id = R.string.habit_increment),
+                    tint = tintColor,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+
+        Text(
+            text = habit.title,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
+            ),
+            color = if (isDone || isSkipped) colors.inkMuted else colors.inkPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp),
+        )
+
+        val isOverLimit = entry.isOverLimit
+        val badgeText = when {
+            isSkipped -> stringResource(id = R.string.habit_status_skipped)
+            entry.status == HabitLogStatus.CUSTOM && !entry.customStateLabel.isNullOrBlank() ->
+                entry.customStateLabel!!
+            habit.habitType == HabitType.COUNTABLE -> buildString {
+                if (isOverLimit) append("⚠ ")
+                append(HabitItem.formatValue(entry.currentValue))
+                append(if (habit.targetType == HabitTargetType.AT_MOST) "/≤" else "/")
+                append(HabitItem.formatValue(habit.effectiveTargetValue))
+                if (habit.unit.isNotBlank()) {
+                    append(" ")
+                    append(habit.unit)
+                }
+            }
+            entry.periodTargetCount != null -> "${entry.periodDoneCount}/${entry.periodTargetCount}"
+            entry.currentStreak > 0 -> stringResource(id = R.string.habit_streak_badge, entry.currentStreak)
+            else -> null
+        }
+
+        if (badgeText != null) {
+            Text(
+                text = badgeText,
+                style = MaterialTheme.typography.labelSmall,
+                color = when {
+                    isOverLimit -> colors.alarmCoral
+                    isDone -> tintColor
+                    else -> colors.inkSecondary
+                },
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(
+                        if (isOverLimit) colors.alarmCoral.copy(alpha = 0.14f) else colors.paperElevated,
+                    )
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }

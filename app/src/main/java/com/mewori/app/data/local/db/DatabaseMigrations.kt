@@ -335,6 +335,61 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_18_19 = object : Migration(18, 19) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `habits` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `notes` TEXT NOT NULL,
+                    `habit_type` TEXT NOT NULL,
+                    `target_type` TEXT NOT NULL,
+                    `target_value` REAL NOT NULL,
+                    `unit` TEXT NOT NULL,
+                    `step_value` REAL NOT NULL,
+                    `start_epoch_day` INTEGER NOT NULL,
+                    `repeat_rule` TEXT NOT NULL,
+                    `repeat_days_mask` INTEGER NOT NULL,
+                    `frequency_mode` TEXT NOT NULL,
+                    `frequency_target_count` INTEGER NOT NULL,
+                    `color_argb` INTEGER,
+                    `custom_states_json` TEXT NOT NULL,
+                    `alarm_enabled` INTEGER NOT NULL,
+                    `alarm_hour` INTEGER,
+                    `alarm_minute` INTEGER,
+                    `sort_order` INTEGER NOT NULL,
+                    `is_archived` INTEGER NOT NULL,
+                    `created_at_millis` INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_habits_is_archived_sort_order` ON `habits` (`is_archived`, `sort_order`)",
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `habit_logs` (
+                    `habit_id` INTEGER NOT NULL,
+                    `epoch_day` INTEGER NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `value` REAL NOT NULL,
+                    `custom_state_label` TEXT,
+                    `note` TEXT NOT NULL,
+                    `updated_at_millis` INTEGER NOT NULL,
+                    PRIMARY KEY(`habit_id`, `epoch_day`)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_habit_logs_epoch_day` ON `habit_logs` (`epoch_day`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_habit_logs_habit_id` ON `habit_logs` (`habit_id`)",
+            )
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -353,5 +408,6 @@ object DatabaseMigrations {
         MIGRATION_15_16,
         MIGRATION_16_17,
         MIGRATION_17_18,
+        MIGRATION_18_19,
     )
 }

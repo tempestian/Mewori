@@ -129,11 +129,13 @@ class RepositoryAndCalendarInstrumentedTest {
             db.taskExclusionDao(),
             userPrefs,
         )
+        val habitRepo = HabitRepositoryImpl(db, db.habitDao(), db.habitLogDao(), userPrefs)
         val extraPageRepo = ExtraPageRepositoryImpl(db, db.extraPageDao())
         val stickerRepo = StickerRepositoryImpl(db.stickerPlacementDao())
         val calendarRepo = CalendarRepositoryImpl(
             dailyPageDao = db.dailyPageDao(),
             taskRepository = taskRepo,
+            habitRepository = habitRepo,
             pageDrawingDao = db.pageDrawingDao(),
             voiceNoteDao = db.voiceNoteDao(),
             extraPageDao = db.extraPageDao(),

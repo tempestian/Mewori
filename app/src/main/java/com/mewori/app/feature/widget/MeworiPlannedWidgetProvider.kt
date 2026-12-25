@@ -9,8 +9,12 @@ import android.widget.RemoteViews
 import com.mewori.app.R
 import com.mewori.app.core.util.AppLocaleManager
 import com.mewori.app.core.util.CycleCalculator
+import com.mewori.app.data.repository.HabitRepositoryImpl.Companion.toDomain
 import com.mewori.app.data.repository.TaskRepositoryImpl.Companion.toDomain
 import com.mewori.app.domain.model.CycleLog
+import com.mewori.app.domain.model.HabitItem
+import com.mewori.app.domain.model.HabitLogStatus
+import com.mewori.app.domain.model.HabitType
 import com.mewori.app.domain.model.PlanItemType
 import com.mewori.app.domain.model.SpecialDay
 import com.mewori.app.domain.model.SpecialDayRepeat
@@ -202,7 +206,37 @@ open class MeworiPlannedWidgetProvider : AppWidgetProvider() {
                     emptyList()
                 }
 
-                val allSorted = (taskItems + specialItems + cycleItems).sortedBy { it.sortEpochDay }
+                val todayHabitLogs = db.habitLogDao().getForDay(todayEpoch)
+                    .associate { it.habitId to it.toDomain() }
+                val habitItems = db.habitDao().getAllActive()
+                    .map { it.toDomain() }
+                    .mapNotNull { habit ->
+                        var nextDate = habit.nextOccurrenceOnOrAfter(today) ?: return@mapNotNull null
+                        var nextEpoch = nextDate.toEpochDay()
+                        if (nextEpoch == todayEpoch) {
+                            val todayLog = todayHabitLogs[habit.id]
+                            if (habit.isLogEffectivelyDone(todayLog) || todayLog?.status == HabitLogStatus.SKIPPED) {
+                                nextDate = habit.nextOccurrenceOnOrAfter(today.plusDays(1)) ?: return@mapNotNull null
+                                nextEpoch = nextDate.toEpochDay()
+                            }
+                        }
+                        val progressSuffix = if (nextEpoch == todayEpoch && habit.habitType == HabitType.COUNTABLE) {
+                            val current = HabitItem.formatValue(todayHabitLogs[habit.id]?.value ?: 0.0)
+                            val target = HabitItem.formatValue(habit.effectiveTargetValue)
+                            " ($current/$target)"
+                        } else {
+                            ""
+                        }
+                        val daysLeft = (nextEpoch - todayEpoch).coerceAtLeast(0L)
+                        PlannedWidgetItem(
+                            title = "↻ ${habit.title}$progressSuffix",
+                            badge = formatBadge(localizedContext, daysLeft),
+                            customColorInt = habit.colorArgb?.toInt(),
+                            sortEpochDay = nextEpoch,
+                        )
+                    }
+
+                val allSorted = (taskItems + habitItems + specialItems + cycleItems).sortedBy { it.sortEpochDay }
                 PlannedWidgetState(totalCount = allSorted.size, items = allSorted.take(4))
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t

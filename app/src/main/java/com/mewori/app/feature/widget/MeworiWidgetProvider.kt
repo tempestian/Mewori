@@ -10,8 +10,13 @@ import com.mewori.app.R
 import com.mewori.app.core.util.AppLocaleManager
 import com.mewori.app.core.util.MeworiDateFormatter
 import com.mewori.app.core.util.ThemePrefsCache
+import com.mewori.app.data.repository.HabitRepositoryImpl.Companion.toDomain
 import com.mewori.app.data.repository.TaskRepositoryImpl.Companion.toDomain
 import com.mewori.app.domain.model.DailyMood
+import com.mewori.app.domain.model.HabitItem
+import com.mewori.app.domain.model.HabitLogStatus
+import com.mewori.app.domain.model.HabitTargetType
+import com.mewori.app.domain.model.HabitType
 import com.mewori.app.domain.model.SpecialDay
 import com.mewori.app.domain.model.SpecialDayRepeat
 import com.mewori.app.domain.model.TaskItem
@@ -150,6 +155,15 @@ open class MeworiWidgetProvider : AppWidgetProvider() {
                     ?: db.dailyPageDao().getByEpochDay(epochDay)?.mood
                 val pageMood = rawMood?.let { DailyMood.fromId(it) }
 
+                val todayHabitLogs = db.habitLogDao().getForDay(epochDay)
+                    .associate { it.habitId to it.toDomain() }
+                val todayHabits = db.habitDao().getAllActive()
+                    .map { it.toDomain() }
+                    .filter { it.occursOn(today) }
+                    .map { habit -> habit to todayHabitLogs[habit.id] }
+                val activeTodayHabits = todayHabits.filter { (_, log) -> log?.status != HabitLogStatus.SKIPPED }
+                val pendingHabits = activeTodayHabits.filter { (habit, log) -> !habit.isLogEffectivelyDone(log) }
+
                 val checkableItems = todayItems.filter { it.effectiveCheckable }
                 val nonCheckableReminders = todayItems.filterNot { it.effectiveCheckable }
                 val pendingCheckable = checkableItems.filterNot { it.isCompleted }
@@ -160,14 +174,32 @@ open class MeworiWidgetProvider : AppWidgetProvider() {
                         val timePrefix = rem.formattedAlarmTime(use24HourTime)?.let { "$it " }.orEmpty()
                         add("🔔 $timePrefix${rem.title}")
                     }
+                    pendingHabits.forEach { (habit, log) ->
+                        val isOverLimit = habit.isLogOverLimit(log)
+                        val progressSuffix = if (habit.habitType == HabitType.COUNTABLE) {
+                            val current = HabitItem.formatValue(log?.value ?: 0.0)
+                            val target = HabitItem.formatValue(habit.effectiveTargetValue)
+                            val sep = if (habit.targetType == HabitTargetType.AT_MOST) "/≤" else "/"
+                            val unit = if (habit.unit.isNotBlank()) " ${habit.unit}" else ""
+                            " ($current$sep$target$unit)"
+                        } else {
+                            ""
+                        }
+                        val prefix = if (isOverLimit) "⚠ " else "↻ "
+                        add("$prefix${habit.title}$progressSuffix")
+                    }
                     pendingCheckable.forEach { task ->
                         val timePrefix = task.formattedAlarmTime(use24HourTime)?.let { "$it " }.orEmpty()
                         add("• $timePrefix${task.title}")
                     }
                 }
 
+                val totalTrackable = checkableItems.size + activeTodayHabits.size
+                val doneTrackable = checkableItems.count { it.isCompleted } +
+                    activeTodayHabits.count { (habit, log) -> habit.isLogEffectivelyDone(log) }
+
                 val lines = if (displayLines.isEmpty()) {
-                    if (checkableItems.isEmpty()) {
+                    if (totalTrackable == 0) {
                         localizedContext.getString(R.string.widget_no_tasks)
                     } else {
                         localizedContext.getString(R.string.widget_all_done)
@@ -176,14 +208,14 @@ open class MeworiWidgetProvider : AppWidgetProvider() {
                     displayLines.take(4).joinToString(separator = "\n")
                 }
 
-                val countLabel = if (checkableItems.isEmpty()) {
+                val countLabel = if (totalTrackable == 0) {
                     ""
                 } else {
                     localizedContext.resources.getQuantityString(
                         R.plurals.widget_task_progress,
-                        checkableItems.size,
-                        checkableItems.count { it.isCompleted },
-                        checkableItems.size,
+                        totalTrackable,
+                        doneTrackable,
+                        totalTrackable,
                     )
                 }
                 WidgetSummary(

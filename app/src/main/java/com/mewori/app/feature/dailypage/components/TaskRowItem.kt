@@ -395,7 +395,7 @@ private fun contrastRatio(a: Color, b: Color): Float {
     return (l1 + 0.05f) / (l2 + 0.05f)
 }
 
-private fun ensureLegibleAccent(
+internal fun ensureLegibleAccent(
     accent: Color,
     surface: Color,
     elevated: Color,

@@ -137,15 +137,17 @@ class MeworiDatabaseMigrationTest {
             assertTrue(tableExists(v18Db, "cycle_logs"))
             assertTrue(tableExists(v18Db, "task_exclusions"))
             assertTrue(tableExists(v18Db, "diary_extra_pages"))
+            assertTrue(tableExists(v18Db, "habits"))
+            assertTrue(tableExists(v18Db, "habit_logs"))
         } finally {
             v18Db.close()
         }
     }
 
     @Test
-    fun migrateAllExportedSchemasTo18_validateCleanly() {
-        for (startVersion in listOf(5, 14, 15, 16, 17)) {
-            val dbName = "mewori_migration_${startVersion}_to_18.db"
+    fun migrateAllExportedSchemasTo19_validateCleanly() {
+        for (startVersion in listOf(5, 14, 15, 16, 17, 18)) {
+            val dbName = "mewori_migration_${startVersion}_to_19.db"
             helper.createDatabase(dbName, startVersion).close()
             helper.runMigrationsAndValidate(
                 dbName,

@@ -113,9 +113,17 @@ fun SpecialDayRepeatSelector(
     onRepeatChange: (SpecialDayRepeat) -> Unit,
     onToggleRepeatDay: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    allowNone: Boolean = true,
 ) {
     val colors = MeworiThemeTokens.colors
     val locale = androidx.compose.ui.text.intl.Locale.current.platformLocale
+    val options = remember(allowNone) {
+        if (allowNone) {
+            SpecialDayRepeat.entries
+        } else {
+            SpecialDayRepeat.entries.filter { it != SpecialDayRepeat.NONE }
+        }
+    }
 
     Column(
         modifier = modifier,
@@ -130,7 +138,7 @@ fun SpecialDayRepeatSelector(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            SpecialDayRepeat.entries.forEach { repeat ->
+            options.forEach { repeat ->
                 FilterChip(
                     selected = repeatRule == repeat,
                     onClick = { onRepeatChange(repeat) },

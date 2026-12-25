@@ -14,6 +14,8 @@ import com.mewori.app.data.local.db.dao.DiaryEntryDao
 import com.mewori.app.data.local.db.dao.DiaryExtraPageDao
 import com.mewori.app.data.local.db.dao.DiaryReferenceDao
 import com.mewori.app.data.local.db.dao.ExtraPageDao
+import com.mewori.app.data.local.db.dao.HabitDao
+import com.mewori.app.data.local.db.dao.HabitLogDao
 import com.mewori.app.data.local.db.dao.MediaAttachmentDao
 import com.mewori.app.data.local.db.dao.PageDrawingDao
 import com.mewori.app.data.local.db.dao.SpecialDayDao
@@ -101,6 +103,12 @@ object LocalStorageModule {
 
     @Provides
     fun provideCycleLogDao(database: MeworiDatabase): CycleLogDao = database.cycleLogDao()
+
+    @Provides
+    fun provideHabitDao(database: MeworiDatabase): HabitDao = database.habitDao()
+
+    @Provides
+    fun provideHabitLogDao(database: MeworiDatabase): HabitLogDao = database.habitLogDao()
 
     @Provides
     @Singleton

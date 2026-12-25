@@ -2,6 +2,8 @@ package com.mewori.app.feature.calendar
 
 import com.mewori.app.domain.model.DailyMood
 import com.mewori.app.domain.model.DiaryEntry
+import com.mewori.app.domain.model.HabitDayEntry
+import com.mewori.app.domain.model.HabitItem
 import com.mewori.app.domain.model.PlanItemType
 import com.mewori.app.domain.model.SpecialDay
 import com.mewori.app.domain.model.TaskItem
@@ -133,5 +135,23 @@ class CalendarDayAgendaTest {
         )
         assertFalse(noteAndDrawingAgenda.isEmpty)
         assertFalse(noteAndDrawingAgenda.hasOtherPageContent)
+    }
+
+    @Test
+    fun `buildSelectedDayAgenda includes due habits and marks agenda non-empty`() {
+        val epochDay = LocalDate.of(2026, 12, 20).toEpochDay()
+        val habitEntry = HabitDayEntry(
+            habit = HabitItem(id = 7L, title = "Read 20 pages", startEpochDay = epochDay),
+            epochDay = epochDay,
+            currentStreak = 4,
+        )
+        val agenda = CalendarViewModel.buildSelectedDayAgenda(
+            epochDay = epochDay,
+            dayTasks = emptyList(),
+            dayEvents = emptyList(),
+            dayHabits = listOf(habitEntry),
+        )
+        assertEquals(listOf(habitEntry), agenda.habits)
+        assertFalse(agenda.isEmpty)
     }
 }

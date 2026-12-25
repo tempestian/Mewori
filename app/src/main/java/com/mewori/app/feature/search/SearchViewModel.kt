@@ -15,6 +15,7 @@ import com.mewori.app.data.local.db.dao.DiaryEntryDao
 import com.mewori.app.data.local.db.dao.DiaryExtraPageDao
 import com.mewori.app.data.local.db.dao.ExtraPageDao
 import com.mewori.app.data.local.db.dao.ExtraPageSearchRow
+import com.mewori.app.data.local.db.dao.HabitDao
 import com.mewori.app.data.local.db.dao.MediaAttachmentDao
 import com.mewori.app.data.local.db.dao.SpecialDayDao
 import com.mewori.app.data.local.db.dao.TaskDao
@@ -42,6 +43,7 @@ enum class SearchResultType {
     DIARY,
     NOTE,
     TASK,
+    HABIT,
     EVENT,
     MEDIA,
     VOICE,
@@ -97,6 +99,7 @@ private data class SearchDataIndex(
     val diaryExtraPages: List<com.mewori.app.data.local.db.entity.DiaryExtraPageEntity>,
     val extraPages: List<ExtraPageSearchRow>,
     val tasks: List<com.mewori.app.data.local.db.entity.TaskEntity>,
+    val habits: List<com.mewori.app.data.local.db.entity.HabitEntity>,
     val specialDays: List<com.mewori.app.data.local.db.entity.SpecialDayEntity>,
     val mediaItems: List<com.mewori.app.data.local.db.entity.MediaAttachmentEntity>,
     val voiceNotes: List<com.mewori.app.data.local.db.entity.VoiceNoteEntity>,
@@ -114,6 +117,7 @@ class SearchViewModel @Inject constructor(
     diaryExtraPageDao: DiaryExtraPageDao,
     extraPageDao: ExtraPageDao,
     taskDao: TaskDao,
+    habitDao: HabitDao,
     specialDayDao: SpecialDayDao,
     mediaAttachmentDao: MediaAttachmentDao,
     voiceNoteDao: VoiceNoteDao,
@@ -134,9 +138,9 @@ class SearchViewModel @Inject constructor(
         ) { pages, diaryEntries, diaryExtraPages, extraPages ->
             SearchPagesBundle(pages, diaryEntries, diaryExtraPages, extraPages)
         },
-        combine(taskDao.observeAll(), specialDayDao.observeAll(), ::Pair),
+        combine(taskDao.observeAll(), habitDao.observeActive(), specialDayDao.observeAll(), ::Triple),
         combine(mediaAttachmentDao.observeAll(), voiceNoteDao.observeAll(), ::Pair),
-    ) { pagesBundle, (tasks, specialDays), (mediaItems, voiceNotes) ->
+    ) { pagesBundle, (tasks, habits, specialDays), (mediaItems, voiceNotes) ->
         val pages = pagesBundle.pages
         val diaryEntries = pagesBundle.diaryEntries
         val diaryExtraPages = pagesBundle.diaryExtraPages
@@ -156,6 +160,7 @@ class SearchViewModel @Inject constructor(
         diaryExtraPages.forEach { distinctEpochDays.add(it.epochDay) }
         extraPages.forEach { distinctEpochDays.add(it.epochDay) }
         tasks.forEach { distinctEpochDays.add(it.epochDay) }
+        habits.forEach { distinctEpochDays.add(it.startEpochDay) }
         specialDays.forEach { distinctEpochDays.add(it.epochDay) }
         mediaItems.forEach { distinctEpochDays.add(it.epochDay) }
         voiceNotes.forEach { distinctEpochDays.add(it.epochDay) }
@@ -190,6 +195,10 @@ class SearchViewModel @Inject constructor(
             collectTags(t.title)
             collectTags(t.notes)
         }
+        habits.forEach { h ->
+            collectTags(h.title)
+            collectTags(h.notes)
+        }
         specialDays.forEach { s ->
             collectTags(s.title)
             collectTags(SpecialDayRepositoryImpl.mapLegacyCategory(localizedContext, s.category))
@@ -205,6 +214,7 @@ class SearchViewModel @Inject constructor(
             diaryExtraPages = diaryExtraPages,
             extraPages = extraPages,
             tasks = tasks,
+            habits = habits,
             specialDays = specialDays,
             mediaItems = mediaItems,
             voiceNotes = voiceNotes,
@@ -223,6 +233,7 @@ class SearchViewModel @Inject constructor(
         val diaryExtraPages = index.diaryExtraPages
         val extraPages = index.extraPages
         val tasks = index.tasks
+        val habits = index.habits
         val specialDays = index.specialDays
         val mediaItems = index.mediaItems
         val voiceNotes = index.voiceNotes
@@ -315,6 +326,19 @@ class SearchViewModel @Inject constructor(
                             type = SearchResultType.TASK,
                             title = t.title,
                             snippet = t.notes.ifBlank { t.title },
+                        )
+                    }
+                }
+                val todayEpoch = LocalDate.now().toEpochDay()
+                habits.forEach { h ->
+                    val combined = "${h.title} ${h.notes} ${h.unit}"
+                    if (matches(combined, h.startEpochDay)) {
+                        results += SearchResultItem(
+                            key = "habit_${h.id}",
+                            epochDay = todayEpoch,
+                            type = SearchResultType.HABIT,
+                            title = h.title,
+                            snippet = h.notes.ifBlank { h.unit.ifBlank { h.title } },
                         )
                     }
                 }

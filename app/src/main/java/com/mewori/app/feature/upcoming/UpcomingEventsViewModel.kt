@@ -1,6 +1,7 @@
 package com.mewori.app.feature.upcoming
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mewori.app.R
@@ -8,15 +9,25 @@ import com.mewori.app.core.alarm.AlarmScheduler
 import com.mewori.app.core.util.CycleCalculator
 import com.mewori.app.core.util.CyclePeriodWindow
 import com.mewori.app.core.util.CycleStatus
+import com.mewori.app.core.util.HabitCoordinator
+import com.mewori.app.core.util.HabitSaveValidation
+import com.mewori.app.core.util.LoopHabitImportOutcome
 import com.mewori.app.data.local.datastore.UserPreferencesDataStore
 import com.mewori.app.domain.model.CycleLog
+import com.mewori.app.domain.model.HabitDayEntry
+import com.mewori.app.domain.model.HabitItem
+import com.mewori.app.domain.model.HabitLogStatus
+import com.mewori.app.domain.model.HabitStats
+import com.mewori.app.domain.model.HabitType
 import com.mewori.app.domain.model.PlanItemType
 import com.mewori.app.domain.model.SpecialDay
 import com.mewori.app.domain.model.SpecialDayRepeat
 import com.mewori.app.domain.model.TaskItem
 import com.mewori.app.domain.repository.CycleLogRepository
+import com.mewori.app.domain.repository.HabitRepository
 import com.mewori.app.domain.repository.SpecialDayRepository
 import com.mewori.app.domain.repository.TaskRepository
+import com.mewori.app.feature.habit.components.HabitEditorState
 import com.mewori.app.feature.widget.MeworiWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -40,6 +51,7 @@ import javax.inject.Inject
 enum class UpcomingFilter {
     ALL,
     TASKS,
+    HABITS,
     REMINDERS,
     SPECIAL_DAYS,
     CYCLE,
@@ -80,6 +92,11 @@ sealed interface UpcomingTimelineItem {
         override val sortEpochDay: Long,
     ) : UpcomingTimelineItem
 
+    data class PlannedHabit(
+        val entry: HabitDayEntry,
+        override val sortEpochDay: Long,
+    ) : UpcomingTimelineItem
+
     data class PlannedEvent(
         val specialDay: SpecialDay,
         override val sortEpochDay: Long,
@@ -105,6 +122,12 @@ data class UpcomingEventsUiState(
     val averageCycleLengthDays: Int? = null,
     val editorEpochDay: Long = LocalDate.now().toEpochDay(),
     val editorState: UnifiedPlannedEditorState = UnifiedPlannedEditorState(),
+    val habitEditorState: HabitEditorState = HabitEditorState(),
+    val detailHabit: HabitItem? = null,
+    val detailHabitStats: HabitStats = HabitStats(),
+    val archivedHabits: List<HabitItem> = emptyList(),
+    val weekStartsOnMonday: Boolean = true,
+    val loopImportOutcome: LoopHabitImportOutcome? = null,
     val pageTurnSoundEnabled: Boolean = true,
 )
 
@@ -112,6 +135,10 @@ private data class EditorBundle(
     val activeFilter: UpcomingFilter,
     val editorEpochDay: Long,
     val editorState: UnifiedPlannedEditorState,
+    val habitEditorState: HabitEditorState,
+    val detailHabit: HabitItem?,
+    val detailHabitStats: HabitStats,
+    val loopImportOutcome: LoopHabitImportOutcome?,
 )
 
 private data class UpcomingPrefsSlice(
@@ -120,10 +147,12 @@ private data class UpcomingPrefsSlice(
     val cycleLengthDays: Int,
     val periodDurationDays: Int,
     val pageTurnSoundEnabled: Boolean,
+    val weekStartsOnMonday: Boolean,
 )
 
 private data class ComputedUpcomingTimeline(
     val allItems: List<UpcomingTimelineItem>,
+    val archivedHabits: List<HabitItem>,
     val cycleTrackingEnabled: Boolean,
     val lastPeriodStartEpochDay: Long?,
     val cycleLengthDays: Int,
@@ -133,6 +162,7 @@ private data class ComputedUpcomingTimeline(
     val cycleIntervalsByLogId: Map<Long, Int>,
     val averageCycleLengthDays: Int?,
     val pageTurnSoundEnabled: Boolean,
+    val weekStartsOnMonday: Boolean,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -141,6 +171,8 @@ class UpcomingEventsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val specialDayRepository: SpecialDayRepository,
     private val taskRepository: TaskRepository,
+    private val habitRepository: HabitRepository,
+    private val habitCoordinator: HabitCoordinator,
     private val cycleLogRepository: CycleLogRepository,
     private val userPreferencesDataStore: UserPreferencesDataStore,
     private val alarmScheduler: AlarmScheduler,
@@ -150,6 +182,9 @@ class UpcomingEventsViewModel @Inject constructor(
     private val activeFilterFlow = MutableStateFlow(UpcomingFilter.ALL)
     private val editorEpochDayFlow = MutableStateFlow(LocalDate.now().toEpochDay())
     private val editorStateFlow = MutableStateFlow(UnifiedPlannedEditorState())
+    private val habitEditorFlow = MutableStateFlow(HabitEditorState())
+    private val detailHabitIdFlow = MutableStateFlow<Long?>(null)
+    private val loopImportOutcomeFlow = MutableStateFlow<LoopHabitImportOutcome?>(null)
     private var isSavingEvent = false
     private val pendingImportedSoundPaths = mutableSetOf<String>()
 
@@ -161,25 +196,53 @@ class UpcomingEventsViewModel @Inject constructor(
                 cycleLengthDays = prefs.cycleLengthDays,
                 periodDurationDays = prefs.periodDurationDays,
                 pageTurnSoundEnabled = prefs.pageTurnSoundEnabled,
+                weekStartsOnMonday = prefs.weekStartsOnMonday,
             )
         }
         .distinctUntilChanged()
 
     val uiState: StateFlow<UpcomingEventsUiState> = todayFlow.flatMapLatest { today ->
+        val habitDetailFlow = detailHabitIdFlow.flatMapLatest { habitId ->
+            if (habitId == null) {
+                kotlinx.coroutines.flow.flowOf(null to HabitStats())
+            } else {
+                combine(
+                    habitRepository.observeAllHabits(includeArchived = true),
+                    habitRepository.observeHabitStats(habitId, today.toEpochDay()),
+                ) { habits, stats ->
+                    habits.firstOrNull { it.id == habitId } to stats
+                }
+            }
+        }
+
         val editorBundleFlow = combine(
-            activeFilterFlow,
-            editorEpochDayFlow,
-            editorStateFlow,
-        ) { filter, epochDay, editorState ->
-            EditorBundle(filter, epochDay, editorState)
+            combine(activeFilterFlow, editorEpochDayFlow, editorStateFlow, ::Triple),
+            habitEditorFlow,
+            habitDetailFlow,
+            loopImportOutcomeFlow,
+        ) { (filter, epochDay, editorState), habitEditor, (detailHabit, detailStats), importOutcome ->
+            EditorBundle(
+                activeFilter = filter,
+                editorEpochDay = epochDay,
+                editorState = editorState,
+                habitEditorState = habitEditor,
+                detailHabit = detailHabit,
+                detailHabitStats = detailStats,
+                loopImportOutcome = importOutcome,
+            )
         }
 
         val computedTimelineFlow = combine(
             specialDayRepository.observeUpcoming(fromEpochDay = today.toEpochDay(), limit = 200),
             taskRepository.observeUpcoming(fromEpochDay = today.toEpochDay(), limit = 200),
+            combine(
+                habitRepository.observeAllActiveHabitsWithTodayStatus(today.toEpochDay()),
+                habitRepository.observeAllHabits(includeArchived = true).map { list -> list.filter { it.isArchived } },
+                ::Pair,
+            ),
             upcomingPrefsFlow,
             cycleLogRepository.observeAllLogs(),
-        ) { upcomingEvents, upcomingTasks, prefs, cycleLogs ->
+        ) { upcomingEvents, upcomingTasks, (activeHabits, archivedHabits), prefs, cycleLogs ->
             val eventItems = upcomingEvents.map { event ->
                 val nextDate = event.nextOccurrenceOnOrAfter(today) ?: LocalDate.ofEpochDay(event.epochDay)
                 UpcomingTimelineItem.PlannedEvent(
@@ -192,6 +255,13 @@ class UpcomingEventsViewModel @Inject constructor(
                 UpcomingTimelineItem.PlannedTask(
                     task = task,
                     sortEpochDay = nextEpochDay,
+                )
+            }
+
+            val habitItems = activeHabits.map { entry ->
+                UpcomingTimelineItem.PlannedHabit(
+                    entry = entry,
+                    sortEpochDay = entry.epochDay,
                 )
             }
 
@@ -234,15 +304,31 @@ class UpcomingEventsViewModel @Inject constructor(
                 null
             }
 
-            val allItems = (taskItems + eventItems + cycleItems).sortedWith(
+            val allItems = (taskItems + habitItems + eventItems + cycleItems).sortedWith(
                 compareBy<UpcomingTimelineItem>(
                     { it.sortEpochDay },
                     {
                         when (it) {
                             is UpcomingTimelineItem.PlannedTask ->
                                 if (it.task.effectiveCheckable && it.task.isCompleted) 2 else 0
+                            is UpcomingTimelineItem.PlannedHabit ->
+                                if (it.entry.isDone || it.entry.isSkipped) 2 else 0
                             is UpcomingTimelineItem.PlannedEvent -> 1
                             is UpcomingTimelineItem.PredictedCycle -> 1
+                        }
+                    },
+                    {
+                        when (it) {
+                            is UpcomingTimelineItem.PlannedTask -> it.task.sortOrder
+                            is UpcomingTimelineItem.PlannedHabit -> it.entry.habit.sortOrder
+                            else -> 0
+                        }
+                    },
+                    {
+                        when (it) {
+                            is UpcomingTimelineItem.PlannedTask -> it.task.createdAtMillis
+                            is UpcomingTimelineItem.PlannedHabit -> it.entry.habit.createdAtMillis
+                            else -> 0L
                         }
                     },
                 ),
@@ -250,6 +336,7 @@ class UpcomingEventsViewModel @Inject constructor(
 
             ComputedUpcomingTimeline(
                 allItems = allItems,
+                archivedHabits = archivedHabits,
                 cycleTrackingEnabled = prefs.cycleTrackingEnabled,
                 lastPeriodStartEpochDay = effectiveLastStart,
                 cycleLengthDays = prefs.cycleLengthDays,
@@ -259,6 +346,7 @@ class UpcomingEventsViewModel @Inject constructor(
                 cycleIntervalsByLogId = intervalsByLogId,
                 averageCycleLengthDays = averageCycleLengthDays,
                 pageTurnSoundEnabled = prefs.pageTurnSoundEnabled,
+                weekStartsOnMonday = prefs.weekStartsOnMonday,
             )
         }.flowOn(Dispatchers.Default)
 
@@ -274,6 +362,7 @@ class UpcomingEventsViewModel @Inject constructor(
                 UpcomingFilter.TASKS -> timeline.allItems.filter {
                     it is UpcomingTimelineItem.PlannedTask && it.task.itemType == PlanItemType.TASK
                 }
+                UpcomingFilter.HABITS -> timeline.allItems.filterIsInstance<UpcomingTimelineItem.PlannedHabit>()
                 UpcomingFilter.REMINDERS -> timeline.allItems.filter {
                     it is UpcomingTimelineItem.PlannedTask && it.task.itemType == PlanItemType.REMINDER
                 }
@@ -295,6 +384,12 @@ class UpcomingEventsViewModel @Inject constructor(
                 averageCycleLengthDays = timeline.averageCycleLengthDays,
                 editorEpochDay = editorBundle.editorEpochDay,
                 editorState = editorBundle.editorState,
+                habitEditorState = editorBundle.habitEditorState,
+                detailHabit = editorBundle.detailHabit,
+                detailHabitStats = editorBundle.detailHabitStats,
+                archivedHabits = timeline.archivedHabits,
+                weekStartsOnMonday = timeline.weekStartsOnMonday,
+                loopImportOutcome = editorBundle.loopImportOutcome,
                 pageTurnSoundEnabled = timeline.pageTurnSoundEnabled,
             )
         }
@@ -773,6 +868,153 @@ class UpcomingEventsViewModel @Inject constructor(
         viewModelScope.launch {
             cycleLogRepository.updateLatestOrDefaultDuration(days)
             MeworiWidgetProvider.requestUpdate(appContext)
+        }
+    }
+
+    fun onOpenNewHabitEditor() {
+        habitEditorFlow.value = HabitEditorState(
+            isVisible = true,
+            startEpochDay = todayFlow.value.toEpochDay(),
+        )
+    }
+
+    fun onOpenEditHabitEditor(habit: HabitItem) {
+        detailHabitIdFlow.value = null
+        habitEditorFlow.value = HabitEditorState.fromHabit(habit)
+    }
+
+    fun onHabitEditorStateChange(next: HabitEditorState) {
+        habitEditorFlow.value = next
+    }
+
+    fun onDismissHabitEditor() {
+        habitEditorFlow.value = HabitEditorState()
+    }
+
+    fun onSaveHabit() {
+        val current = habitEditorFlow.value
+        viewModelScope.launch {
+            when (val result = habitCoordinator.saveFromEditor(current)) {
+                is HabitSaveValidation.Invalid -> {
+                    habitEditorFlow.update {
+                        it.copy(titleError = result.titleError, targetError = result.targetError)
+                    }
+                }
+                is HabitSaveValidation.Valid -> {
+                    habitEditorFlow.value = HabitEditorState()
+                }
+            }
+        }
+    }
+
+    fun onArchiveHabit(habitId: Long, archived: Boolean) {
+        viewModelScope.launch {
+            habitCoordinator.setArchived(habitId, archived)
+            if (archived && detailHabitIdFlow.value == habitId) {
+                detailHabitIdFlow.value = null
+            }
+        }
+    }
+
+    fun onDeleteHabit(habitId: Long) {
+        viewModelScope.launch {
+            habitCoordinator.deleteHabit(habitId)
+            if (detailHabitIdFlow.value == habitId) {
+                detailHabitIdFlow.value = null
+            }
+            if (habitEditorFlow.value.editingHabitId == habitId) {
+                habitEditorFlow.value = HabitEditorState()
+            }
+        }
+    }
+
+    fun onOpenHabitDetail(habitId: Long) {
+        detailHabitIdFlow.value = habitId
+    }
+
+    fun onDismissHabitDetail() {
+        detailHabitIdFlow.value = null
+    }
+
+    fun onToggleHabitYesNo(habitId: Long, epochDay: Long = todayFlow.value.toEpochDay()) {
+        viewModelScope.launch {
+            habitCoordinator.toggleYesNo(habitId, epochDay)
+        }
+    }
+
+    fun onAdjustHabitCount(habitId: Long, delta: Double, epochDay: Long = todayFlow.value.toEpochDay()) {
+        viewModelScope.launch {
+            habitCoordinator.adjustCount(habitId, epochDay, delta)
+        }
+    }
+
+    fun onSetHabitCount(habitId: Long, value: Double, epochDay: Long = todayFlow.value.toEpochDay()) {
+        viewModelScope.launch {
+            habitCoordinator.setCount(habitId, epochDay, value)
+        }
+    }
+
+    fun onSetHabitStatus(
+        habitId: Long,
+        status: HabitLogStatus,
+        customStateLabel: String?,
+        epochDay: Long = todayFlow.value.toEpochDay(),
+    ) {
+        viewModelScope.launch {
+            habitCoordinator.setStatus(habitId, epochDay, status, customStateLabel)
+        }
+    }
+
+    fun onSetHabitNote(habitId: Long, epochDay: Long, note: String) {
+        viewModelScope.launch {
+            habitCoordinator.setNote(habitId, epochDay, note)
+        }
+    }
+
+    fun onMoveHabitOrder(habitId: Long, moveUp: Boolean) {
+        val plannedHabits = uiState.value.timelineItems
+            .filterIsInstance<UpcomingTimelineItem.PlannedHabit>()
+        val reorderedIds = reorderHabitInBucket(plannedHabits, habitId, moveUp) ?: return
+        viewModelScope.launch {
+            habitCoordinator.reorderHabits(reorderedIds)
+        }
+    }
+
+    fun onImportLoopHabits(uri: Uri) {
+        viewModelScope.launch {
+            loopImportOutcomeFlow.value = habitCoordinator.importLoopHabits(uri)
+        }
+    }
+
+    fun onClearLoopImportOutcome() {
+        loopImportOutcomeFlow.value = null
+    }
+
+    companion object {
+        internal fun reorderHabitInBucket(
+            items: List<UpcomingTimelineItem.PlannedHabit>,
+            habitId: Long,
+            moveUp: Boolean,
+        ): List<Long>? {
+            val targetItem = items.firstOrNull { it.entry.habit.id == habitId } ?: return null
+            val targetBucketDone = targetItem.entry.isDone || targetItem.entry.isSkipped
+            val bucketIndices = items.indices.filter { idx ->
+                val candidate = items[idx]
+                candidate.sortEpochDay == targetItem.sortEpochDay &&
+                    (candidate.entry.isDone || candidate.entry.isSkipped) == targetBucketDone
+            }
+            val posInBucket = bucketIndices.indexOfFirst { items[it].entry.habit.id == habitId }
+            if (posInBucket < 0) return null
+            val swapPosInBucket = if (moveUp) posInBucket - 1 else posInBucket + 1
+            if (swapPosInBucket !in bucketIndices.indices) return null
+
+            val mutable = items.toMutableList()
+            val fromIndex = bucketIndices[posInBucket]
+            val toIndex = bucketIndices[swapPosInBucket]
+            val temp = mutable[fromIndex]
+            mutable[fromIndex] = mutable[toIndex]
+            mutable[toIndex] = temp
+            return mutable.map { it.entry.habit.id }.distinct()
         }
     }
 }

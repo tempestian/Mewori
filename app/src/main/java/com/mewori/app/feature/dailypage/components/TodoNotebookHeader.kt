@@ -2,6 +2,7 @@ package com.mewori.app.feature.dailypage.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ fun TodoNotebookHeader(
     totalCount: Int,
     modifier: Modifier = Modifier,
     startPadding: Dp = 48.dp,
+    onAddHabitClick: (() -> Unit)? = null,
 ) {
     val colors = MeworiThemeTokens.colors
 
@@ -82,16 +84,33 @@ fun TodoNotebookHeader(
             }
         }
 
-        if (totalCount > 0) {
-            Text(
-                text = "$completedCount / $totalCount",
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.sakuraDeep,
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .background(colors.sakuraSoft)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (onAddHabitClick != null) {
+                Text(
+                    text = "+ ${stringResource(id = R.string.habit_badge_label)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.sakuraDeep,
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .background(colors.sakuraSoft)
+                        .clickable(onClick = onAddHabitClick)
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                )
+            }
+            if (totalCount > 0) {
+                Text(
+                    text = "$completedCount / $totalCount",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.sakuraDeep,
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .background(colors.sakuraSoft)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }

@@ -10,6 +10,8 @@ import com.mewori.app.R
 import com.mewori.app.core.alarm.AlarmScheduler
 import com.mewori.app.core.alarm.AlarmSoundPickerHelper
 import com.mewori.app.core.navigation.DailyPageRoute
+import com.mewori.app.core.util.HabitCoordinator
+import com.mewori.app.core.util.HabitSaveValidation
 import com.mewori.app.core.util.LocalPhotoStorage
 import com.mewori.app.core.util.ThemePrefsCache
 import com.mewori.app.data.local.datastore.PageTurnStyle
@@ -20,6 +22,11 @@ import com.mewori.app.domain.model.DailyPage
 import com.mewori.app.domain.model.DailyPageInputMode
 import com.mewori.app.domain.model.DrawingStroke
 import com.mewori.app.domain.model.ExtraPage
+import com.mewori.app.domain.model.HabitDayEntry
+import com.mewori.app.domain.model.HabitItem
+import com.mewori.app.domain.model.HabitLogStatus
+import com.mewori.app.domain.model.HabitStats
+import com.mewori.app.domain.model.HabitType
 import com.mewori.app.domain.model.MediaAttachment
 import com.mewori.app.domain.model.MediaType
 import com.mewori.app.domain.model.MeworiPenPalette
@@ -34,12 +41,14 @@ import com.mewori.app.domain.model.TaskItem
 import com.mewori.app.domain.model.VoiceNoteItem
 import com.mewori.app.domain.repository.DailyPageRepository
 import com.mewori.app.domain.repository.ExtraPageRepository
+import com.mewori.app.domain.repository.HabitRepository
 import com.mewori.app.domain.repository.MediaAttachmentRepository
 import com.mewori.app.domain.repository.PageDrawingRepository
 import com.mewori.app.domain.repository.SpecialDayRepository
 import com.mewori.app.domain.repository.StickerRepository
 import com.mewori.app.domain.repository.TaskRepository
 import com.mewori.app.domain.repository.VoiceNoteRepository
+import com.mewori.app.feature.habit.components.HabitEditorState
 import com.mewori.app.feature.widget.MeworiWidgetProvider
 import com.mewori.app.ui.components.runCameraImportWithCleanup
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -131,10 +140,12 @@ data class DailyPageUiState(
     val pendingPageScrollSlot: Int? = null,
     val pageTurnStyle: PageTurnStyle = PageTurnStyle.HORIZONTAL_FLIP,
     val pageTurnSoundEnabled: Boolean = true,
+    val weekStartsOnMonday: Boolean = true,
     val showCornerCat: Boolean = false,
     val cornerCatStickerId: String = UserPreferences.DEFAULT_CORNER_CAT_STICKER_ID,
     val linkPreviewsEnabled: Boolean = true,
     val tasks: List<TaskItem> = emptyList(),
+    val habits: List<HabitDayEntry> = emptyList(),
     val specialDays: List<SpecialDay> = emptyList(),
     val stickers: List<PlacedSticker> = emptyList(),
     val recentStickerIds: List<String> = emptyList(),
@@ -142,14 +153,19 @@ data class DailyPageUiState(
     val mediaAttachments: List<MediaAttachment> = emptyList(),
     val editorState: TaskEditorState = TaskEditorState(),
     val specialDayEditorState: SpecialDayEditorState = SpecialDayEditorState(),
+    val habitEditorState: HabitEditorState = HabitEditorState(),
+    val detailHabit: HabitItem? = null,
+    val detailHabitStats: HabitStats = HabitStats(),
     val drawingState: DrawingUiState = DrawingUiState(),
     val isLoading: Boolean = true,
 ) {
     val completedTaskCount: Int
-        get() = tasks.count { it.effectiveCheckable && it.isCompleted }
+        get() = tasks.count { it.effectiveCheckable && it.isCompleted } +
+            habits.count { it.isDone }
 
     val checkableTaskCount: Int
-        get() = tasks.count { it.effectiveCheckable }
+        get() = tasks.count { it.effectiveCheckable } +
+            habits.count { !it.isSkipped }
 
     val pageTemplate: PageTemplate
         get() = PageTemplate.fromId(page.templateId)
@@ -161,6 +177,21 @@ data class DailyPageUiState(
         return if (slot <= 0) 0 else extraPages.getOrNull(slot - 1)?.pageIndex ?: 0
     }
 }
+
+private data class CoreDayBundle(
+    val page: DailyPage,
+    val tasks: List<TaskItem>,
+    val habits: List<HabitDayEntry>,
+    val specialDays: List<SpecialDay>,
+)
+
+private data class EditorsBundle(
+    val taskEditor: TaskEditorState,
+    val specialDayEditor: SpecialDayEditorState,
+    val habitEditor: HabitEditorState,
+    val detailHabit: HabitItem?,
+    val detailHabitStats: HabitStats,
+)
 
 private data class CreativeBundle(
     val mainStrokes: List<DrawingStroke>,
@@ -175,6 +206,7 @@ private data class PageSettingsBundle(
     val pendingScroll: Int?,
     val pageTurnStyle: PageTurnStyle,
     val pageTurnSoundEnabled: Boolean,
+    val weekStartsOnMonday: Boolean,
     val showCornerCat: Boolean,
     val cornerCatStickerId: String,
     val linkPreviewsEnabled: Boolean,
@@ -189,6 +221,8 @@ class DailyPageViewModel @Inject constructor(
     private val dailyPageRepository: DailyPageRepository,
     private val extraPageRepository: ExtraPageRepository,
     private val taskRepository: TaskRepository,
+    private val habitRepository: HabitRepository,
+    private val habitCoordinator: HabitCoordinator,
     private val specialDayRepository: SpecialDayRepository,
     private val pageDrawingRepository: PageDrawingRepository,
     private val stickerRepository: StickerRepository,
@@ -207,6 +241,8 @@ class DailyPageViewModel @Inject constructor(
     private val pendingPageScrollSlotFlow = MutableStateFlow<Int?>(null)
     private val editorStateFlow = MutableStateFlow(TaskEditorState())
     private val specialDayEditorFlow = MutableStateFlow(SpecialDayEditorState())
+    private val habitEditorFlow = MutableStateFlow(HabitEditorState())
+    private val detailHabitIdFlow = MutableStateFlow<Long?>(null)
     private val drawingControlsFlow = MutableStateFlow(DrawingUiState())
     private val pendingStrokesFlow = MutableStateFlow<Map<Pair<Long, Int>, Pair<Long, List<DrawingStroke>>>>(emptyMap())
     private val pendingStickerPreviewFlow = MutableStateFlow<Map<Long, Pair<Long, PlacedSticker>>>(emptyMap())
@@ -220,9 +256,33 @@ class DailyPageViewModel @Inject constructor(
             val coreFlow = combine(
                 dailyPageRepository.observePage(epochDay),
                 taskRepository.observeTasksForDay(epochDay),
+                habitRepository.observeHabitsForDay(epochDay),
                 specialDayRepository.observeForDay(epochDay),
-            ) { page, tasks, specialDays ->
-                Triple(page, tasks, specialDays)
+            ) { page, tasks, habits, specialDays ->
+                CoreDayBundle(page, tasks, habits, specialDays)
+            }
+
+            val habitDetailFlow = combine(detailHabitIdFlow, todayFlow) { id, today -> id to today }
+                .flatMapLatest { (habitId, today) ->
+                    if (habitId == null) {
+                        kotlinx.coroutines.flow.flowOf(null to HabitStats())
+                    } else {
+                        combine(
+                            habitRepository.observeAllHabits(includeArchived = true),
+                            habitRepository.observeHabitStats(habitId, today.toEpochDay()),
+                        ) { habits, stats ->
+                            habits.firstOrNull { it.id == habitId } to stats
+                        }
+                    }
+                }
+
+            val editorsFlow = combine(
+                editorStateFlow,
+                specialDayEditorFlow,
+                habitEditorFlow,
+                habitDetailFlow,
+            ) { editor, specialEditor, habitEditor, (detailHabit, detailStats) ->
+                EditorsBundle(editor, specialEditor, habitEditor, detailHabit, detailStats)
             }
 
             val creativeFlow = combine(
@@ -247,6 +307,7 @@ class DailyPageViewModel @Inject constructor(
                     pendingScroll = pendingScroll,
                     pageTurnStyle = prefs.pageTurnStyle,
                     pageTurnSoundEnabled = prefs.pageTurnSoundEnabled,
+                    weekStartsOnMonday = prefs.weekStartsOnMonday,
                     showCornerCat = prefs.showCornerCat,
                     cornerCatStickerId = prefs.cornerCatStickerId,
                     linkPreviewsEnabled = prefs.linkPreviewsEnabled,
@@ -258,9 +319,13 @@ class DailyPageViewModel @Inject constructor(
                 coreFlow,
                 creativeFlow,
                 pageSettingsFlow,
-                combine(editorStateFlow, specialDayEditorFlow, ::Pair),
+                editorsFlow,
                 combine(drawingControlsFlow, pendingStrokesFlow, todayFlow, ::Triple),
-            ) { (page, tasks, specialDays), creative, pageSettings, (editor, specialEditor), (controls, pendingStrokes, today) ->
+            ) { core, creative, pageSettings, editors, (controls, pendingStrokes, today) ->
+                val page = core.page
+                val tasks = core.tasks
+                val habits = core.habits
+                val specialDays = core.specialDays
                 val clampedSlot = pageSettings.activeSlot.coerceIn(0, creative.extraPages.size)
                 val resolvedMainStrokes = pendingStrokes[epochDay to 0]?.second ?: creative.mainStrokes
                 val resolvedExtraPages = creative.extraPages.map { ep ->
@@ -282,17 +347,22 @@ class DailyPageViewModel @Inject constructor(
                     pendingPageScrollSlot = pageSettings.pendingScroll,
                     pageTurnStyle = pageSettings.pageTurnStyle,
                     pageTurnSoundEnabled = pageSettings.pageTurnSoundEnabled,
+                    weekStartsOnMonday = pageSettings.weekStartsOnMonday,
                     showCornerCat = pageSettings.showCornerCat,
                     cornerCatStickerId = pageSettings.cornerCatStickerId,
                     linkPreviewsEnabled = pageSettings.linkPreviewsEnabled,
                     tasks = tasks,
+                    habits = habits,
                     specialDays = specialDays,
                     stickers = creative.stickers,
                     recentStickerIds = pageSettings.recentStickerIds,
                     voiceNotes = creative.voiceNotes.filter { it.pageIndex >= 0 },
                     mediaAttachments = creative.mediaAttachments,
-                    editorState = editor,
-                    specialDayEditorState = specialEditor,
+                    editorState = editors.taskEditor,
+                    specialDayEditorState = editors.specialDayEditor,
+                    habitEditorState = editors.habitEditor,
+                    detailHabit = editors.detailHabit,
+                    detailHabitStats = editors.detailHabitStats,
                     drawingState = controls.copy(strokes = activeStrokes),
                     isLoading = false,
                 )
@@ -1487,6 +1557,106 @@ class DailyPageViewModel @Inject constructor(
         viewModelScope.launch {
             taskRepository.updateTaskSortOrders(reordered + completedIds)
             MeworiWidgetProvider.requestUpdate(appContext)
+        }
+    }
+
+    fun onOpenNewHabitEditor() {
+        habitEditorFlow.value = HabitEditorState(
+            isVisible = true,
+            startEpochDay = selectedEpochDayFlow.value,
+        )
+    }
+
+    fun onOpenEditHabitEditor(habit: HabitItem) {
+        detailHabitIdFlow.value = null
+        habitEditorFlow.value = HabitEditorState.fromHabit(habit)
+    }
+
+    fun onHabitEditorStateChange(next: HabitEditorState) {
+        habitEditorFlow.value = next
+    }
+
+    fun onDismissHabitEditor() {
+        habitEditorFlow.value = HabitEditorState()
+    }
+
+    fun onSaveHabit() {
+        val current = habitEditorFlow.value
+        viewModelScope.launch {
+            when (val result = habitCoordinator.saveFromEditor(current)) {
+                is HabitSaveValidation.Invalid -> {
+                    habitEditorFlow.update {
+                        it.copy(titleError = result.titleError, targetError = result.targetError)
+                    }
+                }
+                is HabitSaveValidation.Valid -> {
+                    habitEditorFlow.value = HabitEditorState()
+                }
+            }
+        }
+    }
+
+    fun onArchiveHabit(habitId: Long, archived: Boolean = true) {
+        viewModelScope.launch {
+            habitCoordinator.setArchived(habitId, archived)
+            if (archived && detailHabitIdFlow.value == habitId) {
+                detailHabitIdFlow.value = null
+            }
+        }
+    }
+
+    fun onDeleteHabit(habitId: Long) {
+        viewModelScope.launch {
+            habitCoordinator.deleteHabit(habitId)
+            if (detailHabitIdFlow.value == habitId) {
+                detailHabitIdFlow.value = null
+            }
+            if (habitEditorFlow.value.editingHabitId == habitId) {
+                habitEditorFlow.value = HabitEditorState()
+            }
+        }
+    }
+
+    fun onOpenHabitDetail(habitId: Long) {
+        detailHabitIdFlow.value = habitId
+    }
+
+    fun onDismissHabitDetail() {
+        detailHabitIdFlow.value = null
+    }
+
+    fun onToggleHabitYesNo(habitId: Long, epochDay: Long = selectedEpochDayFlow.value) {
+        viewModelScope.launch {
+            habitCoordinator.toggleYesNo(habitId, epochDay)
+        }
+    }
+
+    fun onAdjustHabitCount(habitId: Long, delta: Double, epochDay: Long = selectedEpochDayFlow.value) {
+        viewModelScope.launch {
+            habitCoordinator.adjustCount(habitId, epochDay, delta)
+        }
+    }
+
+    fun onSetHabitCount(habitId: Long, value: Double, epochDay: Long = selectedEpochDayFlow.value) {
+        viewModelScope.launch {
+            habitCoordinator.setCount(habitId, epochDay, value)
+        }
+    }
+
+    fun onSetHabitStatus(
+        habitId: Long,
+        status: HabitLogStatus,
+        customStateLabel: String?,
+        epochDay: Long = selectedEpochDayFlow.value,
+    ) {
+        viewModelScope.launch {
+            habitCoordinator.setStatus(habitId, epochDay, status, customStateLabel)
+        }
+    }
+
+    fun onSetHabitNote(habitId: Long, epochDay: Long, note: String) {
+        viewModelScope.launch {
+            habitCoordinator.setNote(habitId, epochDay, note)
         }
     }
 }

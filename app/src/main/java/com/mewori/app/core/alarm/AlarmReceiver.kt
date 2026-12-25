@@ -15,6 +15,7 @@ import com.mewori.app.data.local.datastore.UserPreferences
 import com.mewori.app.domain.model.AlarmHistoryStatus
 import com.mewori.app.domain.model.SpecialDayRepeat
 import com.mewori.app.domain.repository.AlarmHistoryRepository
+import com.mewori.app.domain.repository.HabitRepository
 import com.mewori.app.domain.repository.SpecialDayRepository
 import com.mewori.app.domain.repository.TaskRepository
 import dagger.hilt.android.AndroidEntryPoint
@@ -39,6 +40,9 @@ class AlarmReceiver : BroadcastReceiver() {
 
     @Inject
     lateinit var taskRepository: TaskRepository
+
+    @Inject
+    lateinit var habitRepository: HabitRepository
 
     override fun onReceive(context: Context, intent: Intent) {
         val taskId = intent.getLongExtra(AlarmExtras.EXTRA_TASK_ID, -1L)
@@ -66,13 +70,14 @@ class AlarmReceiver : BroadcastReceiver() {
                 val isSnooze = intent.getBooleanExtra(AlarmExtras.EXTRA_IS_SNOOZE, false)
                 val reminderOffset = intent.getIntExtra(AlarmExtras.EXTRA_REMINDER_OFFSET, 0)
                 val isSpecialDay = taskId < 0L && intent.hasExtra(AlarmExtras.EXTRA_TASK_ID)
-                val isTask = taskId > 0L
+                val isHabit = AlarmScheduler.isHabitAlarmTaskId(taskId)
+                val isTask = taskId > 0L && !isHabit
                 val isOccurrenceOrPassed = AlarmScheduler.shouldAdvanceSpecialDayCycle(
                     reminderOffset = reminderOffset,
                     targetEpochDay = epochDay,
                     todayEpochDay = LocalDate.now().toEpochDay(),
                 )
-                val needsReschedule = !isSnooze && (isSpecialDay || isTask)
+                val needsReschedule = !isSnooze && (isSpecialDay || isTask || isHabit)
 
                 if (!serviceStarted || needsReschedule) {
                     val pendingResult = goAsync()
@@ -116,6 +121,15 @@ class AlarmReceiver : BroadcastReceiver() {
                                             cancelExistingSnooze = false,
                                         )
                                     }
+                                }
+                            } else if (!isSnooze && isHabit) {
+                                val habit = habitRepository.getHabitById(AlarmScheduler.extractHabitId(taskId))
+                                if (habit != null && habit.alarmEnabled && !habit.isArchived) {
+                                    val resolvedEpoch = if (epochDay > 0L) epochDay else LocalDate.now().toEpochDay()
+                                    alarmScheduler.scheduleNextHabitAlarm(
+                                        habit = habit,
+                                        triggeredEpochDay = resolvedEpoch,
+                                    )
                                 }
                             } else if (!isSnooze && isTask) {
                                 val task = taskRepository.getTaskById(taskId)

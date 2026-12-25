@@ -23,6 +23,8 @@ data class WidgetResolvedColors(
     val inkPrimary: Int,
     val inkSecondary: Int,
     val inkMuted: Int,
+    val error: Int,
+    val errorBg: Int,
 )
 
 object WidgetThemeHelper {
@@ -53,6 +55,8 @@ object WidgetThemeHelper {
                 inkPrimary = 0xFFF7F0F2.toInt(),
                 inkSecondary = 0xFFCBBCC2.toInt(),
                 inkMuted = 0xFF96878D.toInt(),
+                error = 0xFFFF8A80.toInt(),
+                errorBg = blend(0xFF141114.toInt(), 0xFFFF8A80.toInt(), 0.24f),
             )
             isDark -> WidgetResolvedColors(
                 bg = blend(0xFF1A1618.toInt(), accent, 0.08f),
@@ -64,6 +68,8 @@ object WidgetThemeHelper {
                 inkPrimary = 0xFFF5ECEF.toInt(),
                 inkSecondary = 0xFFCBBAC0.toInt(),
                 inkMuted = 0xFF9C8A90.toInt(),
+                error = 0xFFFF8A80.toInt(),
+                errorBg = blend(0xFF292126.toInt(), 0xFFFF8A80.toInt(), 0.24f),
             )
             else -> WidgetResolvedColors(
                 bg = blend(0xFFFFFBF6.toInt(), accent, 0.065f),
@@ -75,6 +81,8 @@ object WidgetThemeHelper {
                 inkPrimary = 0xFF342928.toInt(),
                 inkSecondary = 0xFF6B5754.toInt(),
                 inkMuted = 0xFF9C8784.toInt(),
+                error = 0xFFC94A4A.toInt(),
+                errorBg = blend(0xFFFFFFFF.toInt(), 0xFFC94A4A.toInt(), 0.16f),
             )
         }
     }

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.mewori.app.domain.repository.AlarmHistoryRepository
+import com.mewori.app.domain.repository.HabitRepository
 import com.mewori.app.domain.repository.SpecialDayRepository
 import com.mewori.app.domain.repository.TaskRepository
 import com.mewori.app.feature.widget.MeworiWidgetRouter
@@ -32,6 +33,9 @@ class BootCompletedReceiver : BroadcastReceiver() {
 
     @Inject
     lateinit var alarmHistoryRepository: AlarmHistoryRepository
+
+    @Inject
+    lateinit var habitRepository: HabitRepository
 
     override fun onReceive(context: Context, intent: Intent) {
         if (!isSupportedAction(intent.action, Build.VERSION.SDK_INT)) return
@@ -72,6 +76,15 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 specialDayRepository.getAllActiveReminders().forEach { specialDay ->
                     alarmScheduler.scheduleSpecialDayReminders(
                         specialDay = specialDay,
+                        cancelExistingSnooze = false,
+                    )
+                }
+                val todayEpoch = LocalDate.now().toEpochDay()
+                habitRepository.getAllActiveAlarmHabits().forEach { habit ->
+                    val doneOrSkipped = habitRepository.getCompletedOrSkippedEpochDaysFrom(habit.id, todayEpoch)
+                    alarmScheduler.scheduleHabitAlarm(
+                        habit = habit,
+                        completedOrSkippedEpochDays = doneOrSkipped,
                         cancelExistingSnooze = false,
                     )
                 }

@@ -152,6 +152,7 @@ fun SettingsScreen(
     val cacheClearStatus by viewModel.cacheClearStatus.collectAsStateWithLifecycle()
     val pendingEncryptedImportUri by viewModel.pendingEncryptedImportUri.collectAsStateWithLifecycle()
     val importPasswordError by viewModel.importPasswordError.collectAsStateWithLifecycle()
+    val loopHabitImportOutcome by viewModel.loopHabitImportOutcome.collectAsStateWithLifecycle()
     val colors = MeworiThemeTokens.colors
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -191,6 +192,14 @@ fun SettingsScreen(
     ) { uri ->
         if (uri != null) {
             viewModel.onSelectBackupForImport(uri)
+        }
+    }
+
+    val importLoopHabitsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.onImportLoopHabits(uri)
         }
     }
 
@@ -1368,6 +1377,50 @@ fun SettingsScreen(
                                 color = colors.sakuraDeep,
                             )
                         }
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    importLoopHabitsLauncher.launch(arrayOf("*/*"))
+                                }
+                            },
+                            enabled = !isBackupLocked,
+                            shape = MaterialTheme.shapes.small,
+                            border = BorderStroke(1.dp, colors.sakuraPink),
+                        ) {
+                            Text(
+                                text = stringResource(id = R.string.settings_import_loop_habits),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.sakuraDeep,
+                            )
+                        }
+                    }
+
+                    loopHabitImportOutcome?.let { outcome ->
+                        val loopStatusText = when (outcome) {
+                            is com.mewori.app.core.util.LoopHabitImportOutcome.Success ->
+                                androidx.compose.ui.res.pluralStringResource(
+                                    id = R.plurals.habit_import_loop_success,
+                                    count = outcome.importedHabits,
+                                    outcome.importedHabits,
+                                    outcome.importedLogs,
+                                )
+                            com.mewori.app.core.util.LoopHabitImportOutcome.Empty ->
+                                stringResource(id = R.string.habit_import_loop_empty)
+                            com.mewori.app.core.util.LoopHabitImportOutcome.TooLarge ->
+                                stringResource(id = R.string.settings_backup_too_large)
+                            com.mewori.app.core.util.LoopHabitImportOutcome.InvalidFormat ->
+                                stringResource(id = R.string.habit_import_loop_failed)
+                        }
+                        Text(
+                            text = loopStatusText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (outcome is com.mewori.app.core.util.LoopHabitImportOutcome.Success) {
+                                colors.sakuraDeep
+                            } else {
+                                colors.alarmCoral
+                            },
+                            modifier = Modifier.clickable { viewModel.onClearLoopHabitImportOutcome() },
+                        )
                     }
 
                     val statusText = when (backupStatus) {

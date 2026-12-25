@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.mewori.app.MainActivity
+import com.mewori.app.core.util.HabitCoordinator
 import com.mewori.app.core.util.ThemePrefsCache
 import com.mewori.app.data.local.datastore.UserPreferencesDataStore
 import com.mewori.app.data.local.db.MeworiDatabase
@@ -34,6 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 interface WidgetEntryPoint {
     fun database(): MeworiDatabase
     fun userPreferencesDataStore(): UserPreferencesDataStore
+    fun habitCoordinator(): HabitCoordinator
 }
 
 object MeworiWidgetRouter {
@@ -51,6 +53,7 @@ object MeworiWidgetRouter {
         PLANNED(com.tempestian.mewori.widget.MeworiPlannedWidgetProvider::class.java),
         DIARY_MOOD(com.tempestian.mewori.widget.MeworiDiaryMoodWidgetProvider::class.java),
         CYCLE(com.tempestian.mewori.widget.MeworiCycleWidgetProvider::class.java),
+        HABITS(com.tempestian.mewori.widget.MeworiHabitsWidgetProvider::class.java),
     }
 
     private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -299,6 +302,7 @@ object MeworiWidgetRouter {
             WidgetKind.PLANNED -> MeworiPlannedWidgetProvider.updateWidgets(context, manager, widgetIds)
             WidgetKind.DIARY_MOOD -> MeworiDiaryMoodWidgetProvider.updateWidgets(context, manager, widgetIds)
             WidgetKind.CYCLE -> MeworiCycleWidgetProvider.updateWidgets(context, manager, widgetIds)
+            WidgetKind.HABITS -> MeworiHabitsWidgetProvider.updateWidgets(context, manager, widgetIds)
         }
     }
 }
