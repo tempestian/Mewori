@@ -609,15 +609,16 @@ private fun AgendaSpecialDayRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (specialDay.categoryLabel.isNotBlank()) {
-                Text(
-                    text = specialDay.categoryLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.inkSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            val displayCategory = specialDay.categoryLabel.ifBlank {
+                stringResource(id = R.string.special_day_default_category)
             }
+            Text(
+                text = displayCategory,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.inkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

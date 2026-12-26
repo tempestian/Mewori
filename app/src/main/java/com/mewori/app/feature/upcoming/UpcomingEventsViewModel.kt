@@ -743,9 +743,7 @@ class UpcomingEventsViewModel @Inject constructor(
                     }
 
                     PlannedEditorKind.SPECIAL_DAY -> {
-                        val localizedContext = AppLocaleManager.wrapForWidgets(appContext)
                         val cleanCategory = current.categoryLabel.trim()
-                            .ifEmpty { localizedContext.getString(R.string.special_day_default_category) }
                         val existing = current.editingId?.let { specialDayRepository.getById(it) }
                         val toSave = if (existing != null) {
                             existing.copy(

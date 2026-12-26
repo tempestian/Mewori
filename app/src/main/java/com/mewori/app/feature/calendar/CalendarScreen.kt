@@ -552,7 +552,9 @@ fun CalendarScreen(
                             when (item) {
                                 is CalendarUpcomingItem.PlannedEvent -> {
                                     titleText = item.specialDay.title
-                                    subtitleText = item.specialDay.categoryLabel.takeIf { it.isNotBlank() }
+                                    subtitleText = item.specialDay.categoryLabel.ifBlank {
+                                        stringResource(id = R.string.special_day_default_category)
+                                    }
                                     iconVector = Icons.Rounded.Star
                                     iconTint = item.specialDay.colorArgb?.let { Color(it) } ?: colors.sparkleGold
                                 }

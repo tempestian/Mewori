@@ -215,11 +215,14 @@ class AlarmScheduler @Inject constructor(
         val localizedContext = AppLocaleManager.wrapForWidgets(context)
         val offset = next.reminderOffset
 
+        val displayCategory = specialDay.categoryLabel.ifBlank {
+            localizedContext.getString(R.string.special_day_default_category)
+        }
         val countdownNote = when (offset) {
             0 -> localizedContext.getString(
                 R.string.alarm_special_day_today,
                 specialDay.title,
-                specialDay.categoryLabel,
+                displayCategory,
             )
             1 -> localizedContext.getString(
                 R.string.alarm_special_day_tomorrow,

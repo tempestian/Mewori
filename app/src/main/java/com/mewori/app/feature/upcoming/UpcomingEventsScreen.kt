@@ -806,8 +806,11 @@ fun UpcomingEventsScreen(
                                             style = MaterialTheme.typography.titleSmall,
                                             color = colors.inkPrimary,
                                         )
+                                        val displayCategory = event.categoryLabel.ifBlank {
+                                            stringResource(id = R.string.special_day_default_category)
+                                        }
                                         Text(
-                                            text = "$nextDateLabel • ${event.categoryLabel}$repeatText",
+                                            text = "$nextDateLabel • $displayCategory$repeatText",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.inkSecondary,
                                         )
@@ -1048,14 +1051,7 @@ fun UpcomingEventsScreen(
         formatDate = formatFullDateWithDay,
         onEpochDayChange = viewModel::onEditorEpochDayChange,
         onEndEpochDayChange = viewModel::onEditorEndEpochDayChange,
-        onKindChange = { kind ->
-            viewModel.onEditorKindChange(kind)
-            if (kind != PlannedEditorKind.TASK) {
-                val status = AlarmPermissionHelper.checkStatus(context)
-                permissionStatus = status
-                if (!status.allGranted) showPermissionDialog = true
-            }
-        },
+        onKindChange = viewModel::onEditorKindChange,
         onTitleChange = viewModel::onEditorTitleChange,
         onNotesChange = viewModel::onEditorNotesChange,
         onCategoryChange = viewModel::onEditorCategoryChange,
@@ -1092,10 +1088,16 @@ fun UpcomingEventsScreen(
         onResetSound = { viewModel.onEditorSoundSelected(null, null) },
         onColorChange = viewModel::onEditorColorChange,
         onSave = {
+            val savingWithAlarm = uiState.editorState.title.isNotBlank() && uiState.editorState.remindMe
             if (uiState.pageTurnSoundEnabled && uiState.editorState.title.isNotBlank()) {
                 soundPlayer.playCheckComplete()
             }
             viewModel.onSaveEvent()
+            if (savingWithAlarm) {
+                val status = AlarmPermissionHelper.checkStatus(context)
+                permissionStatus = status
+                if (!status.allGranted) showPermissionDialog = true
+            }
         },
         onDismiss = viewModel::onDismissEditor,
     )
@@ -1758,10 +1760,14 @@ private fun PlannedEventEditorDialog(
             )
         },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            Column {
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                 if (state.editingId == null) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2153,6 +2159,8 @@ private fun PlannedEventEditorDialog(
                         }
                     }
                 }
+                }
+                HorizontalDivider(color = colors.paperLine.copy(alpha = 0.7f))
             }
         },
         confirmButton = {

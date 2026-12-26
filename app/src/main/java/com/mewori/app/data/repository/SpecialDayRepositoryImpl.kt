@@ -114,13 +114,12 @@ class SpecialDayRepositoryImpl @Inject constructor(
     )
 
     private fun SpecialDay.toEntity(): SpecialDayEntity {
-        val localizedContext = AppLocaleManager.wrapForWidgets(appContext)
         return SpecialDayEntity(
             id = id,
             epochDay = epochDay,
             endEpochDay = endEpochDay?.takeIf { it > epochDay },
             title = title,
-            category = categoryLabel.trim().ifEmpty { localizedContext.getString(R.string.special_day_default_category) },
+            category = normalizeCategoryForStorage(categoryLabel),
             repeatRule = repeatRule.name,
             repeatDaysMask = repeatDaysMask,
             remindMe = remindMe,
@@ -137,6 +136,20 @@ class SpecialDayRepositoryImpl @Inject constructor(
     }
 
     companion object {
+        private val BUILTIN_DEFAULT_CATEGORY_ALIASES = setOf(
+            "special day",
+            "özel gün",
+            "besonderer tag",
+        )
+
+        fun normalizeCategoryForStorage(raw: String): String {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty() || trimmed.lowercase(java.util.Locale.ROOT) in BUILTIN_DEFAULT_CATEGORY_ALIASES) {
+                return ""
+            }
+            return trimmed
+        }
+
         fun mapLegacyCategory(context: Context, raw: String): String {
             return when (raw) {
                 SpecialDayEntity.CATEGORY_BIRTHDAY -> context.getString(R.string.special_day_cat_birthday)
@@ -144,8 +157,8 @@ class SpecialDayRepositoryImpl @Inject constructor(
                 SpecialDayEntity.CATEGORY_ANNIVERSARY -> context.getString(R.string.special_day_cat_anniversary)
                 SpecialDayEntity.CATEGORY_MEETING -> context.getString(R.string.special_day_cat_meeting)
                 SpecialDayEntity.CATEGORY_EXAM -> context.getString(R.string.special_day_cat_exam)
-                SpecialDayEntity.CATEGORY_OTHER -> context.getString(R.string.special_day_default_category)
-                else -> raw.ifBlank { context.getString(R.string.special_day_default_category) }
+                SpecialDayEntity.CATEGORY_OTHER -> ""
+                else -> normalizeCategoryForStorage(raw)
             }
         }
     }

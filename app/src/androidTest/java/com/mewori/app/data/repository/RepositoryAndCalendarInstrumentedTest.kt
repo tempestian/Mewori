@@ -172,4 +172,24 @@ class RepositoryAndCalendarInstrumentedTest {
             prefsFile.delete()
         }
     }
+
+    @Test
+    fun specialDayRepository_storesDefaultCategoryAsBlankForDynamicLocalization() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, MeworiDatabase::class.java).build()
+        val repo = SpecialDayRepositoryImpl(context, db.specialDayDao())
+
+        try {
+            val defaultId = repo.save(SpecialDay(epochDay = 20500L, title = "Gala", categoryLabel = ""))
+            val aliasId = repo.save(SpecialDay(epochDay = 20501L, title = "Legacy", categoryLabel = "Special Day"))
+            val customId = repo.save(SpecialDay(epochDay = 20502L, title = "Exam", categoryLabel = "University"))
+
+            assertEquals("", db.specialDayDao().getById(defaultId)?.category)
+            assertEquals("", repo.getById(defaultId)?.categoryLabel)
+            assertEquals("", db.specialDayDao().getById(aliasId)?.category)
+            assertEquals("University", repo.getById(customId)?.categoryLabel)
+        } finally {
+            db.close()
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package com.mewori.app.domain.model
 
+import com.mewori.app.data.repository.SpecialDayRepositoryImpl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -101,5 +102,16 @@ class SpecialDayRecurrenceTest {
             0,
             SpecialDay.effectiveRepeatDaysMask(SpecialDayRepeat.NONE, friBit, wednesdayEpochDay),
         )
+    }
+
+    @Test
+    fun normalizeCategoryForStorage_clearsBuiltinDefaultAliasesAndPreservesCustomLabels() {
+        assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage(""))
+        assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage("   "))
+        assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Special Day"))
+        assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Özel Gün"))
+        assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Besonderer Tag"))
+        assertEquals("Concert", SpecialDayRepositoryImpl.normalizeCategoryForStorage("  Concert  "))
+        assertEquals("Doğum Günü", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Doğum Günü"))
     }
 }

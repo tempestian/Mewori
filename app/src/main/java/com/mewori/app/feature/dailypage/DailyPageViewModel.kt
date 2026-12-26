@@ -1485,7 +1485,7 @@ class DailyPageViewModel @Inject constructor(
             specialDayEditorFlow.update { it.copy(titleError = true) }
             return
         }
-        val cleanCategory = current.categoryLabel.trim().ifEmpty { appContext.getString(R.string.special_day_default_category) }
+        val cleanCategory = current.categoryLabel.trim()
 
         val epochDay = selectedEpochDayFlow.value
         isSavingSpecialDay = true

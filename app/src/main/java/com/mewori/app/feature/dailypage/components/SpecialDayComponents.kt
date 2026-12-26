@@ -341,8 +341,11 @@ fun SpecialDayCountdownCard(
                     } else {
                         ""
                     }
+                    val displayCategory = specialDay.categoryLabel.ifBlank {
+                        stringResource(id = R.string.special_day_default_category)
+                    }
                     Text(
-                        text = "${specialDay.categoryLabel}$repeatSuffix$reminderInfo",
+                        text = "$displayCategory$repeatSuffix$reminderInfo",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkSecondary,
                     )
