@@ -119,6 +119,8 @@ class AlarmReceiver : BroadcastReceiver() {
                                             specialDay = specialDay,
                                             fromDate = LocalDate.now(),
                                             cancelExistingSnooze = false,
+                                            skipTargetEpochDay = epochDay.takeIf { it > 0L },
+                                            skipAtOrAboveOffset = reminderOffset,
                                         )
                                     }
                                 }
@@ -126,9 +128,15 @@ class AlarmReceiver : BroadcastReceiver() {
                                 val habit = habitRepository.getHabitById(AlarmScheduler.extractHabitId(taskId))
                                 if (habit != null && habit.alarmEnabled && !habit.isArchived) {
                                     val resolvedEpoch = if (epochDay > 0L) epochDay else LocalDate.now().toEpochDay()
+                                    val nextFromEpoch = LocalDate.ofEpochDay(resolvedEpoch).plusDays(1).toEpochDay()
+                                    val completedOrSkipped = habitRepository.getCompletedOrSkippedEpochDaysFrom(
+                                        habitId = habit.id,
+                                        fromEpochDay = nextFromEpoch,
+                                    )
                                     alarmScheduler.scheduleNextHabitAlarm(
                                         habit = habit,
                                         triggeredEpochDay = resolvedEpoch,
+                                        completedOrSkippedEpochDays = completedOrSkipped,
                                     )
                                 }
                             } else if (!isSnooze && isTask) {
@@ -232,7 +240,7 @@ class AlarmReceiver : BroadcastReceiver() {
         soundUri: String?,
     ) {
         AlarmNotificationChannels.createAll(context)
-        val idOffset = (kotlin.math.abs(taskId) % 500L).toInt()
+        val idOffset = AlarmScheduler.notificationBucketOffset(taskId)
         val notificationId = FALLBACK_NOTIFICATION_BASE_ID + idOffset
 
         val contentIntent = PendingIntent.getActivity(
@@ -290,7 +298,7 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 
     private fun cancelFallbackAlarmNotification(context: Context, taskId: Long) {
-        val idOffset = (kotlin.math.abs(taskId) % 500L).toInt()
+        val idOffset = AlarmScheduler.notificationBucketOffset(taskId)
         val notificationId = FALLBACK_NOTIFICATION_BASE_ID + idOffset
         runCatching {
             context.getSystemService(NotificationManager::class.java)?.cancel(notificationId)
@@ -326,8 +334,8 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        private const val FALLBACK_NOTIFICATION_BASE_ID = 4100
-        private const val FALLBACK_DISMISS_BASE_CODE = 4200
-        private const val FALLBACK_SNOOZE_BASE_CODE = 4700
+        private const val FALLBACK_NOTIFICATION_BASE_ID = 20_000
+        private const val FALLBACK_DISMISS_BASE_CODE = 30_000
+        private const val FALLBACK_SNOOZE_BASE_CODE = 40_000
     }
 }

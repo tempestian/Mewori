@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
@@ -52,6 +54,7 @@ class AlarmPlaybackService : Service() {
     private val activeGeneration = AtomicLong(0L)
     private var activeRecordJob: Job? = null
     private var mediaPlayer: MediaPlayer? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     @Volatile
@@ -147,7 +150,36 @@ class AlarmPlaybackService : Service() {
         } else {
             0
         }
-        ServiceCompat.startForeground(this, FOREGROUND_NOTIFICATION_ID, initialNotification, serviceType)
+        val foregroundStarted = runCatching {
+            ServiceCompat.startForeground(this, FOREGROUND_NOTIFICATION_ID, initialNotification, serviceType)
+            true
+        }.getOrDefault(false)
+        if (!foregroundStarted) {
+            isRunning = false
+            releaseWakeLock()
+            val appContext = applicationContext
+            AlarmNotificationChannels.postMissedAlarmNotification(
+                context = appContext,
+                taskId = taskId,
+                title = title,
+                notes = notes,
+            )
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                runCatching {
+                    val historyId = alarmHistoryRepository.recordTriggeredAlarm(
+                        taskId = taskId,
+                        epochDay = epochDay,
+                        title = title,
+                        notes = notes,
+                    )
+                    if (historyId > 0L) {
+                        alarmHistoryRepository.updateStatus(historyId, AlarmHistoryStatus.MISSED)
+                    }
+                }
+            }
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         broadcastAlarmUpdated(
             taskId = taskId,
             historyId = -1L,
@@ -445,16 +477,17 @@ class AlarmPlaybackService : Service() {
                 }
             }
             player.setOnErrorListener { failed, _, _ ->
-                if (mediaPlayer === failed) {
-                    stopAlarmSound()
-                } else {
+                if (mediaPlayer !== failed) {
                     runCatching { failed.release() }
+                    return@setOnErrorListener true
                 }
+                stopAlarmSound()
                 if (!isDestroyed && fallbackUri != null) {
                     prepareAsyncPlayer(fallbackUri, audioAttributes, null)
                 }
                 true
             }
+            requestAlarmAudioFocus(audioAttributes)
             mediaPlayer = player
             player.prepareAsync()
             true
@@ -487,16 +520,17 @@ class AlarmPlaybackService : Service() {
                 }
             }
             player.setOnErrorListener { failed, _, _ ->
-                if (mediaPlayer === failed) {
-                    stopAlarmSound()
-                } else {
+                if (mediaPlayer !== failed) {
                     runCatching { failed.release() }
+                    return@setOnErrorListener true
                 }
+                stopAlarmSound()
                 if (!isDestroyed && fallbackUri != null && fallbackUri != uri) {
                     prepareAsyncPlayer(fallbackUri, audioAttributes, null)
                 }
                 true
             }
+            requestAlarmAudioFocus(audioAttributes)
             mediaPlayer = player
             player.prepareAsync()
             true
@@ -509,6 +543,29 @@ class AlarmPlaybackService : Service() {
         }
     }
 
+    private fun requestAlarmAudioFocus(audioAttributes: AudioAttributes) {
+        if (audioFocusRequest != null) return
+        val audioManager = getSystemService(AudioManager::class.java) ?: return
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(audioAttributes)
+            .setWillPauseWhenDucked(false)
+            .build()
+        val granted = runCatching {
+            audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }.getOrDefault(false)
+        if (granted) {
+            audioFocusRequest = request
+        }
+    }
+
+    private fun abandonAlarmAudioFocus() {
+        val request = audioFocusRequest ?: return
+        audioFocusRequest = null
+        runCatching {
+            getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(request)
+        }
+    }
+
     private fun stopAlarmSound() {
         val current = mediaPlayer
         mediaPlayer = null
@@ -516,6 +573,7 @@ class AlarmPlaybackService : Service() {
             runCatching { if (player.isPlaying) player.stop() }
             runCatching { player.release() }
         }
+        abandonAlarmAudioFocus()
     }
 
     private fun startVibration() {

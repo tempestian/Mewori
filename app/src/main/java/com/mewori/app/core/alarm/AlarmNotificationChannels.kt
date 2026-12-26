@@ -16,7 +16,7 @@ object AlarmNotificationChannels {
     private const val LEGACY_ALARM_CHANNEL_ID = "mewori_alarm_channel"
     const val ALARM_CHANNEL_ID = "mewori_alarm_channel_v2"
     const val MISSED_ALARM_CHANNEL_ID = "mewori_missed_alarm_channel"
-    private const val MISSED_NOTIFICATION_BASE_ID = 4600
+    private const val MISSED_NOTIFICATION_BASE_ID = 10_000
 
     fun createAll(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -61,7 +61,7 @@ object AlarmNotificationChannels {
         createAll(context)
         val localizedContext = AppLocaleManager.wrapForWidgets(context)
         val safeTitle = title.ifBlank { localizedContext.getString(R.string.app_name) }
-        val notificationId = MISSED_NOTIFICATION_BASE_ID + (kotlin.math.abs(taskId) % 500L).toInt()
+        val notificationId = MISSED_NOTIFICATION_BASE_ID + AlarmScheduler.notificationBucketOffset(taskId)
 
         val contentIntent = PendingIntent.getActivity(
             context,

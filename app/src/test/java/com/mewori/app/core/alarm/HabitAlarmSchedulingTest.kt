@@ -63,4 +63,28 @@ class HabitAlarmSchedulingTest {
             ),
         )
     }
+
+    @Test
+    fun snoozeRequestCodesAndNotificationBuckets_neverCollideAcrossTasksHabitsAndSpecialDays() {
+        val ids = listOf(1L, 42L, 500L, 999L, 250_001L)
+        ids.forEach { id ->
+            val taskId = id
+            val specialDayId = -id
+            val habitTaskId = AlarmScheduler.habitAlarmTaskId(id)
+
+            val snoozeCodes = setOf(
+                AlarmScheduler.requestCodeForSnooze(taskId),
+                AlarmScheduler.requestCodeForSnooze(specialDayId),
+                AlarmScheduler.requestCodeForSnooze(habitTaskId),
+            )
+            assertEquals("Snooze codes collided for id=$id", 3, snoozeCodes.size)
+
+            val buckets = setOf(
+                AlarmScheduler.notificationBucketOffset(taskId),
+                AlarmScheduler.notificationBucketOffset(specialDayId),
+                AlarmScheduler.notificationBucketOffset(habitTaskId),
+            )
+            assertEquals("Notification buckets collided for id=$id", 3, buckets.size)
+        }
+    }
 }

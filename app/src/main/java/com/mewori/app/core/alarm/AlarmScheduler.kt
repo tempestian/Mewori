@@ -198,6 +198,8 @@ class AlarmScheduler @Inject constructor(
         specialDay: SpecialDay,
         fromDate: LocalDate = LocalDate.now(),
         cancelExistingSnooze: Boolean = true,
+        skipTargetEpochDay: Long? = null,
+        skipAtOrAboveOffset: Int? = null,
     ) {
         cancelSpecialDayReminders(specialDay.id, cancelSnooze = cancelExistingSnooze)
         if (!specialDay.remindMe) return
@@ -207,6 +209,8 @@ class AlarmScheduler @Inject constructor(
             specialDay = specialDay,
             fromDate = fromDate,
             nowMillis = nowMillis,
+            skipTargetEpochDay = skipTargetEpochDay,
+            skipAtOrAboveOffset = skipAtOrAboveOffset,
         ) ?: return
         val localizedContext = AppLocaleManager.wrapForWidgets(context)
         val offset = next.reminderOffset
@@ -481,10 +485,18 @@ class AlarmScheduler @Inject constructor(
         }
 
         internal fun requestCodeForSnooze(taskId: Long): Int {
-            return if (taskId >= 0L) {
-                2_000_000 + (taskId % 250_000L).toInt()
-            } else {
-                2_250_000 + (kotlin.math.abs(taskId) % 250_000L).toInt()
+            return when {
+                isHabitAlarmTaskId(taskId) -> 2_500_000 + (extractHabitId(taskId) % 250_000L).toInt()
+                taskId >= 0L -> 2_000_000 + (taskId % 250_000L).toInt()
+                else -> 2_250_000 + (kotlin.math.abs(taskId) % 250_000L).toInt()
+            }
+        }
+
+        internal fun notificationBucketOffset(taskId: Long): Int {
+            return when {
+                isHabitAlarmTaskId(taskId) -> 1_000 + (extractHabitId(taskId) % 500L).toInt()
+                taskId < 0L -> 500 + (kotlin.math.abs(taskId) % 500L).toInt()
+                else -> (taskId % 500L).toInt()
             }
         }
 
@@ -509,11 +521,19 @@ class AlarmScheduler @Inject constructor(
             fromDate: LocalDate,
             nowMillis: Long,
             zoneId: ZoneId = ZoneId.systemDefault(),
+            skipTargetEpochDay: Long? = null,
+            skipAtOrAboveOffset: Int? = null,
         ): NextSpecialDayReminder? {
             if (!specialDay.remindMe) return null
             val targetDate = resolveNextSpecialDayTargetDate(specialDay, fromDate, nowMillis, zoneId) ?: return null
             val daysBefore = specialDay.remindDaysBefore.coerceIn(0, MAX_SPECIAL_DAY_OFFSETS)
+            val skipOffsetThreshold = if (skipTargetEpochDay != null && targetDate.toEpochDay() == skipTargetEpochDay) {
+                skipAtOrAboveOffset
+            } else {
+                null
+            }
             for (offset in daysBefore downTo 0) {
+                if (skipOffsetThreshold != null && offset >= skipOffsetThreshold) continue
                 val reminderDate = targetDate.minusDays(offset.toLong())
                 val triggerMillis = reminderDate
                     .atTime(specialDay.remindHour, specialDay.remindMinute)
@@ -527,6 +547,14 @@ class AlarmScheduler @Inject constructor(
                         triggerAtMillis = triggerMillis,
                     )
                 }
+            }
+            if (skipOffsetThreshold != null && specialDay.repeatRule != SpecialDayRepeat.NONE) {
+                return resolveNextSpecialDayReminder(
+                    specialDay = specialDay,
+                    fromDate = targetDate.plusDays(1),
+                    nowMillis = nowMillis,
+                    zoneId = zoneId,
+                )
             }
             return null
         }

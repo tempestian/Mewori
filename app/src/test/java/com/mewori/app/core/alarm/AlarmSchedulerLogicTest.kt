@@ -354,4 +354,45 @@ class AlarmSchedulerLogicTest {
         assertTrue(AlarmScheduler.shouldUseAlarmClock(isSnooze = false, isTaskAlarm = true, reminderOffset = 0))
         assertTrue(AlarmScheduler.shouldUseAlarmClock(isSnooze = true, isTaskAlarm = false, reminderOffset = 2))
     }
+
+    @Test
+    fun resolveNextSpecialDayReminder_skipsJustFiredPreReminderOnEarlyDelivery() {
+        val eventDay = LocalDate.of(2026, 12, 20)
+        val specialDay = SpecialDay(
+            id = 78L,
+            epochDay = eventDay.toEpochDay(),
+            title = "Anniversary",
+            repeatRule = SpecialDayRepeat.YEARLY,
+            remindMe = true,
+            remindDaysBefore = 3,
+            remindHour = 9,
+            remindMinute = 0,
+        )
+
+        // Delivered 5 seconds early for offset 3 (Dec 17 08:59:55)
+        val slightlyBeforeDec17 = ZonedDateTime.of(2026, 12, 17, 8, 59, 55, 0, zone).toInstant().toEpochMilli()
+        val next = AlarmScheduler.resolveNextSpecialDayReminder(
+            specialDay = specialDay,
+            fromDate = LocalDate.of(2026, 12, 17),
+            nowMillis = slightlyBeforeDec17,
+            zoneId = zone,
+            skipTargetEpochDay = eventDay.toEpochDay(),
+            skipAtOrAboveOffset = 3,
+        )!!
+        assertEquals(eventDay, next.targetDate)
+        assertEquals(2, next.reminderOffset)
+
+        // Delivered 5 seconds early for offset 0 (Dec 20 08:59:55) -> advances to next year
+        val slightlyBeforeDec20 = ZonedDateTime.of(2026, 12, 20, 8, 59, 55, 0, zone).toInstant().toEpochMilli()
+        val nextYear = AlarmScheduler.resolveNextSpecialDayReminder(
+            specialDay = specialDay,
+            fromDate = LocalDate.of(2026, 12, 20),
+            nowMillis = slightlyBeforeDec20,
+            zoneId = zone,
+            skipTargetEpochDay = eventDay.toEpochDay(),
+            skipAtOrAboveOffset = 0,
+        )!!
+        assertEquals(LocalDate.of(2027, 12, 20), nextYear.targetDate)
+        assertEquals(3, nextYear.reminderOffset)
+    }
 }
