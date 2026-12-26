@@ -16,6 +16,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -265,15 +266,7 @@ class MainActivity : ComponentActivity() {
             ThemeMode.AMOLED,
             -> true
         }
-        val initialBarStyle = if (initialDark) {
-            SystemBarStyle.dark(Color.TRANSPARENT)
-        } else {
-            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        }
-        enableEdgeToEdge(
-            statusBarStyle = initialBarStyle,
-            navigationBarStyle = initialBarStyle,
-        )
+        applyMeworiSystemBars(initialDark)
         setContent {
             val prefs by userPreferencesDataStore.preferencesFlow
                 .collectAsStateWithLifecycle(initialValue = initialPrefs)
@@ -288,15 +281,7 @@ class MainActivity : ComponentActivity() {
             val amoledBlack = prefs.themeMode == ThemeMode.AMOLED
 
             LaunchedEffect(darkTheme) {
-                val barStyle = if (darkTheme) {
-                    SystemBarStyle.dark(Color.TRANSPARENT)
-                } else {
-                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                }
-                enableEdgeToEdge(
-                    statusBarStyle = barStyle,
-                    navigationBarStyle = barStyle,
-                )
+                applyMeworiSystemBars(darkTheme)
             }
 
             LaunchedEffect(prefs.appLockEnabled) {
@@ -553,6 +538,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
             }
+        }
+    }
+
+    private fun applyMeworiSystemBars(darkTheme: Boolean) {
+        val barStyle = if (darkTheme) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(
+            statusBarStyle = barStyle,
+            navigationBarStyle = barStyle,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
         }
     }
 

@@ -1,6 +1,8 @@
 package com.mewori.app.core.util
 
+import android.app.UiModeManager
 import android.content.Context
+import android.os.Build
 import com.mewori.app.data.local.datastore.AppColorTheme
 import com.mewori.app.data.local.datastore.AppIconVariant
 import com.mewori.app.data.local.datastore.CalendarSystem
@@ -34,6 +36,7 @@ object ThemePrefsCache {
     private const val KEY_APP_ICON_SHOW_CAT = "app_icon_show_cat"
     private const val KEY_CALENDAR_SYSTEM = "calendar_system"
     private const val KEY_USE_24_HOUR_TIME = "use_24_hour_time"
+    private const val KEY_SYNCED_PLATFORM_NIGHT_MODE = "synced_platform_night_mode"
 
     fun read(context: Context): CachedThemePrefs {
         val sp = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -65,6 +68,29 @@ object ThemePrefsCache {
             .edit()
             .putString(KEY_THEME_MODE, mode.name)
             .apply()
+        syncPlatformNightMode(context, mode)
+    }
+
+    fun syncPlatformNightMode(context: Context, mode: ThemeMode) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val target = when (mode) {
+            ThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+            ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+            ThemeMode.DARK,
+            ThemeMode.AMOLED,
+            -> UiModeManager.MODE_NIGHT_YES
+        }
+        val sp = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (sp.getInt(KEY_SYNCED_PLATFORM_NIGHT_MODE, Int.MIN_VALUE) == target) return
+        val applied = runCatching {
+            val uiModeManager = context.applicationContext.getSystemService(UiModeManager::class.java)
+                ?: return@runCatching false
+            uiModeManager.setApplicationNightMode(target)
+            true
+        }.getOrDefault(false)
+        if (applied) {
+            sp.edit().putInt(KEY_SYNCED_PLATFORM_NIGHT_MODE, target).apply()
+        }
     }
 
     fun saveColorTheme(context: Context, colorTheme: AppColorTheme) {
@@ -213,6 +239,7 @@ object ThemePrefsCache {
             .putBoolean(KEY_APP_ICON_SHOW_CAT, appIconShowCat)
             .putString(KEY_CORNER_CAT_STICKER_ID, cornerCatStickerId)
             .apply()
+        syncPlatformNightMode(context, mode)
     }
 
     fun saveSync(
@@ -247,6 +274,7 @@ object ThemePrefsCache {
             .putString(KEY_CALENDAR_SYSTEM, calendarSystem.name)
             .putBoolean(KEY_USE_24_HOUR_TIME, use24HourTime)
             .commit()
+        syncPlatformNightMode(context, mode)
     }
 
     fun clear(context: Context) {
@@ -255,6 +283,7 @@ object ThemePrefsCache {
             .edit()
             .clear()
             .apply()
+        syncPlatformNightMode(context, ThemeMode.SYSTEM)
     }
 
     fun clearSync(context: Context) {
@@ -263,5 +292,6 @@ object ThemePrefsCache {
             .edit()
             .clear()
             .commit()
+        syncPlatformNightMode(context, ThemeMode.SYSTEM)
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -551,8 +552,18 @@ fun SettingsScreen(
 
                 if (prefs.showCornerCat) {
                     val catStickers = remember {
-                        StickerCatalog.allStickers.filter { it.packId == StickerPackId.MEWORI_CATS }
+                        val allCats = StickerCatalog.allStickers.filter { it.packId == StickerPackId.MEWORI_CATS }
+                        val defaultCat = allCats.firstOrNull { it.id == UserPreferences.DEFAULT_CORNER_CAT_STICKER_ID }
+                        if (defaultCat != null) {
+                            listOf(defaultCat) + allCats.filterNot { it.id == defaultCat.id }
+                        } else {
+                            allCats
+                        }
                     }
+                    val selectedCatIndex = remember(catStickers, prefs.cornerCatStickerId) {
+                        catStickers.indexOfFirst { it.id == prefs.cornerCatStickerId }.coerceAtLeast(0)
+                    }
+                    val catRowState = rememberLazyListState(initialFirstVisibleItemIndex = selectedCatIndex)
                     val isDarkTheme = MeworiThemeTokens.isDarkTheme
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -566,6 +577,7 @@ fun SettingsScreen(
                             color = colors.inkSecondary,
                         )
                         LazyRow(
+                            state = catRowState,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(vertical = 2.dp),
                         ) {

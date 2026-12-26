@@ -20,6 +20,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -103,6 +104,25 @@ class AlarmAlertActivity : ComponentActivity() {
         super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
     }
 
+    private fun applyAlarmSystemBars(darkTheme: Boolean) {
+        val barStyle = if (darkTheme) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(
+            statusBarStyle = barStyle,
+            navigationBarStyle = barStyle,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -151,15 +171,7 @@ class AlarmAlertActivity : ComponentActivity() {
             ThemeMode.AMOLED,
             -> true
         }
-        val initialBarStyle = if (initialDark) {
-            SystemBarStyle.dark(Color.TRANSPARENT)
-        } else {
-            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        }
-        enableEdgeToEdge(
-            statusBarStyle = initialBarStyle,
-            navigationBarStyle = initialBarStyle,
-        )
+        applyAlarmSystemBars(initialDark)
 
         applyAlarmIntent(intent)
         ContextCompat.registerReceiver(
@@ -190,15 +202,7 @@ class AlarmAlertActivity : ComponentActivity() {
             val amoledBlack = prefs.themeMode == ThemeMode.AMOLED
 
             LaunchedEffect(darkTheme) {
-                val barStyle = if (darkTheme) {
-                    SystemBarStyle.dark(Color.TRANSPARENT)
-                } else {
-                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                }
-                enableEdgeToEdge(
-                    statusBarStyle = barStyle,
-                    navigationBarStyle = barStyle,
-                )
+                applyAlarmSystemBars(darkTheme)
             }
 
             val resolvedIconVariant = prefs.resolvedAppIconVariant

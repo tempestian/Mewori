@@ -82,6 +82,7 @@ class SettingsViewModel @Inject constructor(
                     paperToneMode = cached.paperToneMode,
                     appLockEnabled = cached.appLockEnabled,
                     showCornerCat = cached.showCornerCat,
+                    cornerCatStickerId = cached.cornerCatStickerId,
                     appIconShowCat = cached.appIconShowCat,
                     alarmSnoozeMinutes = ThemePrefsCache.readSnoozeMinutes(appContext),
                     calendarSystem = ThemePrefsCache.readCalendarSystem(appContext),

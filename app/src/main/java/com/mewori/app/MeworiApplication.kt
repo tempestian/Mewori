@@ -6,6 +6,7 @@ import com.mewori.app.core.alarm.AlarmNotificationChannels
 import com.mewori.app.core.alarm.AlarmScheduler
 import com.mewori.app.core.util.BackupManager
 import com.mewori.app.core.util.LocalBitmapCache
+import com.mewori.app.core.util.ThemePrefsCache
 import com.mewori.app.domain.repository.HabitRepository
 import com.mewori.app.domain.repository.SpecialDayRepository
 import com.mewori.app.domain.repository.TaskRepository
@@ -37,6 +38,7 @@ class MeworiApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ThemePrefsCache.syncPlatformNightMode(this, ThemePrefsCache.read(this).themeMode)
         AlarmNotificationChannels.createAll(this)
         if (BackupManager.detectInstalledDatabaseDowngradeVersion(this) != null) {
             return
