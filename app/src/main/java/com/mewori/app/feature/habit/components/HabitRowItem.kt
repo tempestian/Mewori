@@ -56,6 +56,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -250,6 +251,7 @@ fun HabitRowItem(
                         border = BorderStroke(1.dp, colors.paperLine),
                         modifier = Modifier
                             .size(34.dp)
+                            .alpha(if (readOnly) 0.45f else 1f)
                             .clickable(enabled = !readOnly && entry.currentValue > 0.0) {
                                 onAdjustCount(-habit.effectiveStepValue)
                             },
@@ -258,7 +260,7 @@ fun HabitRowItem(
                             Icon(
                                 imageVector = Icons.Rounded.Remove,
                                 contentDescription = stringResource(id = R.string.habit_decrement),
-                                tint = if (entry.currentValue > 0.0) colors.inkPrimary else colors.inkMuted,
+                                tint = if (!readOnly && entry.currentValue > 0.0) colors.inkPrimary else colors.inkMuted,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -309,6 +311,7 @@ fun HabitRowItem(
                         border = BorderStroke(1.dp, effectiveAccent.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .size(34.dp)
+                            .alpha(if (readOnly) 0.45f else 1f)
                             .clickable(enabled = !readOnly) { onAdjustCount(habit.effectiveStepValue) },
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -653,6 +656,7 @@ fun HabitRowItem(
             habitTitle = habit.title,
             currentValue = entry.currentValue,
             targetValue = habit.effectiveTargetValue,
+            targetType = habit.targetType,
             unit = habit.unit,
             onDismiss = { showValueDialog = false },
             onConfirm = { newValue ->
@@ -757,6 +761,7 @@ fun HabitValueInputDialog(
     unit: String,
     onDismiss: () -> Unit,
     onConfirm: (Double) -> Unit,
+    targetType: HabitTargetType = HabitTargetType.AT_LEAST,
 ) {
     val colors = MeworiThemeTokens.colors
     var text by rememberSaveable(currentValue) {
@@ -781,6 +786,9 @@ fun HabitValueInputDialog(
                 val targetLabel = buildString {
                     append(stringResource(id = R.string.habit_target_label))
                     append(": ")
+                    if (targetType == HabitTargetType.AT_MOST) {
+                        append("≤ ")
+                    }
                     append(HabitItem.formatValue(targetValue))
                     if (unit.isNotBlank()) {
                         append(" ")

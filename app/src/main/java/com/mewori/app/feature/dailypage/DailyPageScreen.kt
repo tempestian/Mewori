@@ -1009,6 +1009,7 @@ fun DailyPageScreen(
             attachment = latestMedia,
             onUpdateCaption = { caption -> viewModel.onUpdateMediaCaption(latestMedia.id, caption) },
             onDismiss = { viewingMedia = null },
+            readOnly = isEditingLocked,
         )
     }
 
@@ -1261,6 +1262,7 @@ fun DailyPageScreen(
             onDismiss = viewModel::onDismissHabitDetail,
             weekStartsOnMonday = uiState.weekStartsOnMonday,
             onToggleArchive = { archived -> viewModel.onArchiveHabit(habit.id, archived) },
+            readOnly = isEditingLocked,
         )
     }
 

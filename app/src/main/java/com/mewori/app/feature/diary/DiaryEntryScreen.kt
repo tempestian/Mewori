@@ -1090,41 +1090,45 @@ fun DiaryEntryScreen(
                             }
                         }
 
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(end = if (uiState.showCornerCat) 72.dp else 0.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            val displayedWordCount = if (activeExtraPage != null) {
-                                extraContentValue.text.trim().split(DIARY_WHITESPACE_REGEX).count { it.isNotBlank() }
-                            } else {
-                                wordCount
-                            }
-                            Text(
-                                text = pluralStringResource(R.plurals.diary_word_count, displayedWordCount, displayedWordCount),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.inkMuted,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                val displayedWordCount = if (activeExtraPage != null) {
+                                    extraContentValue.text.trim().split(DIARY_WHITESPACE_REGEX).count { it.isNotBlank() }
+                                } else {
+                                    wordCount
+                                }
+                                Text(
+                                    text = pluralStringResource(R.plurals.diary_word_count, displayedWordCount, displayedWordCount),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.inkMuted,
+                                )
 
-                            if (!isEditingLocked && uiState.extraPages.isEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable {
-                                            if (uiState.pageTurnSoundEnabled) soundPlayer.playSoftPop()
-                                            viewModel.onAddExtraPage()
-                                        }
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(id = R.string.diary_add_page),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Medium,
-                                        ),
-                                        color = colors.sakuraDeep,
-                                    )
+                                if (!isEditingLocked && uiState.extraPages.isEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                if (uiState.pageTurnSoundEnabled) soundPlayer.playSoftPop()
+                                                viewModel.onAddExtraPage()
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(id = R.string.diary_add_page),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Medium,
+                                            ),
+                                            color = colors.sakuraDeep,
+                                        )
+                                    }
                                 }
                             }
 
@@ -1133,7 +1137,7 @@ fun DiaryEntryScreen(
                                     text = stringResource(id = R.string.editing_locked_banner),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.sakuraDeep,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -1182,128 +1186,132 @@ fun DiaryEntryScreen(
                 startPadding = 16.dp,
             )
 
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = colors.paperSurface,
-                border = BorderStroke(1.dp, colors.paperLine),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+            if (!isEditingLocked || uiState.mediaAttachments.isNotEmpty() || uiState.voiceNotes.isNotEmpty()) {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = colors.paperSurface,
+                    border = BorderStroke(1.dp, colors.paperLine),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
                 ) {
-                    Text(
-                        text = stringResource(id = R.string.diary_memories_section),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colors.inkPrimary,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+                    Column(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.diary_memories_section),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.inkPrimary,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
 
-                    MediaAttachmentsSection(
-                        attachments = uiState.mediaAttachments,
-                        onPickPhoto = {
-                            pendingPickerEpochDay = uiState.epochDay
-                            runCatching {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                                )
-                            }
-                        },
-                        onPickVideo = {
-                            pendingPickerEpochDay = uiState.epochDay
-                            runCatching {
-                                videoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
-                                )
-                            }
-                        },
-                        onCapturePhoto = {
-                            cameraController.launch(
-                                targetTag = CameraCaptureMode.PHOTO.name,
-                                mode = CameraCaptureMode.PHOTO,
-                                epochDay = uiState.epochDay,
-                            )
-                        },
-                        onCaptureVideo = {
-                            cameraController.launch(
-                                targetTag = CameraCaptureMode.VIDEO.name,
-                                mode = CameraCaptureMode.VIDEO,
-                                epochDay = uiState.epochDay,
-                            )
-                        },
-                        onOpenAttachment = { viewingMedia = it },
-                        onUpdateCaption = viewModel::onUpdateMediaCaption,
-                        onDeleteAttachment = { item -> pendingDeleteMedia = item },
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                        onPeekStart = { peekingItem = PeekPreviewItem.Media(it) },
-                        onPeekEnd = { peekingItem = null },
-                        readOnly = isEditingLocked,
-                    )
-
-                    VoiceNotesSection(
-                        voiceNotes = uiState.voiceNotes,
-                        isRecording = isRecording,
-                        playingVoiceNoteId = playingVoiceNoteId,
-                        voicePlayer = voicePlayer,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                        onPeekStart = { item ->
-                            if (!isRecording) {
-                                if (playingVoiceNoteId != null) {
-                                    VoicePlaybackService.stop(context)
+                        MediaAttachmentsSection(
+                            attachments = uiState.mediaAttachments,
+                            onPickPhoto = {
+                                pendingPickerEpochDay = uiState.epochDay
+                                runCatching {
+                                    photoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
                                 }
-                                peekingItem = PeekPreviewItem.Voice(item)
-                            }
-                        },
-                        onPeekEnd = { peekingItem = null },
-                        onToggleRecord = {
-                            if (isRecording) {
-                                VoiceRecordingService.stop(context)
-                            } else {
-                                val hasMic = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.RECORD_AUDIO,
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (hasMic) {
-                                    VoiceRecordingService.start(context, uiState.epochDay, DiaryEntryViewModel.DIARY_MEDIA_PAGE_INDEX)
+                            },
+                            onPickVideo = {
+                                pendingPickerEpochDay = uiState.epochDay
+                                runCatching {
+                                    videoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
+                                    )
+                                }
+                            },
+                            onCapturePhoto = {
+                                cameraController.launch(
+                                    targetTag = CameraCaptureMode.PHOTO.name,
+                                    mode = CameraCaptureMode.PHOTO,
+                                    epochDay = uiState.epochDay,
+                                )
+                            },
+                            onCaptureVideo = {
+                                cameraController.launch(
+                                    targetTag = CameraCaptureMode.VIDEO.name,
+                                    mode = CameraCaptureMode.VIDEO,
+                                    epochDay = uiState.epochDay,
+                                )
+                            },
+                            onOpenAttachment = { viewingMedia = it },
+                            onUpdateCaption = viewModel::onUpdateMediaCaption,
+                            onDeleteAttachment = { item -> pendingDeleteMedia = item },
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                            onPeekStart = { peekingItem = PeekPreviewItem.Media(it) },
+                            onPeekEnd = { peekingItem = null },
+                            readOnly = isEditingLocked,
+                        )
+
+                        VoiceNotesSection(
+                            voiceNotes = uiState.voiceNotes,
+                            isRecording = isRecording,
+                            playingVoiceNoteId = playingVoiceNoteId,
+                            voicePlayer = voicePlayer,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                            onPeekStart = { item ->
+                                if (!isRecording) {
+                                    if (playingVoiceNoteId != null) {
+                                        VoicePlaybackService.stop(context)
+                                    }
+                                    peekingItem = PeekPreviewItem.Voice(item)
+                                }
+                            },
+                            onPeekEnd = { peekingItem = null },
+                            onToggleRecord = {
+                                if (isRecording) {
+                                    VoiceRecordingService.stop(context)
                                 } else {
-                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    val hasMic = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.RECORD_AUDIO,
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (hasMic) {
+                                        VoiceRecordingService.start(context, uiState.epochDay, DiaryEntryViewModel.DIARY_MEDIA_PAGE_INDEX)
+                                    } else {
+                                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
                                 }
-                            }
-                        },
-                        onAttachAudioFile = {
-                            pendingPickerEpochDay = uiState.epochDay
-                            runCatching {
-                                voiceAudioPickerLauncher.launch(
-                                    AlarmSoundPickerHelper.buildSafAudioPickerIntent(allowMultiple = true),
-                                )
-                            }
-                        },
-                        onTogglePlay = { item ->
-                            if (playingVoiceNoteId == item.id) {
-                                VoicePlaybackService.stop(context)
-                            } else {
-                                VoicePlaybackService.play(context, item.id, item.filePath)
-                            }
-                        },
-                        onDeleteVoiceNote = { item -> pendingDeleteVoice = item },
-                        readOnly = isEditingLocked,
-                    )
+                            },
+                            onAttachAudioFile = {
+                                pendingPickerEpochDay = uiState.epochDay
+                                runCatching {
+                                    voiceAudioPickerLauncher.launch(
+                                        AlarmSoundPickerHelper.buildSafAudioPickerIntent(allowMultiple = true),
+                                    )
+                                }
+                            },
+                            onTogglePlay = { item ->
+                                if (playingVoiceNoteId == item.id) {
+                                    VoicePlaybackService.stop(context)
+                                } else {
+                                    VoicePlaybackService.play(context, item.id, item.filePath)
+                                }
+                            },
+                            onDeleteVoiceNote = { item -> pendingDeleteVoice = item },
+                            readOnly = isEditingLocked,
+                        )
+                    }
                 }
             }
 
-            DiaryReferencesSection(
-                outgoingReferences = uiState.outgoingReferences,
-                incomingReferences = uiState.incomingReferences,
-                onAddReferenceClick = { showReferencePicker = true },
-                onOpenLinkedDay = { targetEpochDay ->
-                    if (uiState.pageTurnSoundEnabled) soundPlayer.playSoftPop()
-                    viewModel.onNavigateToDay(targetEpochDay)
-                },
-                onDeleteReference = { id -> pendingDeleteReferenceId = id },
-                readOnly = isEditingLocked,
-            )
+            if (!isEditingLocked || uiState.outgoingReferences.isNotEmpty() || uiState.incomingReferences.isNotEmpty()) {
+                DiaryReferencesSection(
+                    outgoingReferences = uiState.outgoingReferences,
+                    incomingReferences = uiState.incomingReferences,
+                    onAddReferenceClick = { showReferencePicker = true },
+                    onOpenLinkedDay = { targetEpochDay ->
+                        if (uiState.pageTurnSoundEnabled) soundPlayer.playSoftPop()
+                        viewModel.onNavigateToDay(targetEpochDay)
+                    },
+                    onDeleteReference = { id -> pendingDeleteReferenceId = id },
+                    readOnly = isEditingLocked,
+                )
+            }
 
             Row(
                 modifier = Modifier
@@ -1342,6 +1350,7 @@ fun DiaryEntryScreen(
             attachment = latest,
             onUpdateCaption = { caption -> viewModel.onUpdateMediaCaption(latest.id, caption) },
             onDismiss = { viewingMedia = null },
+            readOnly = isEditingLocked,
         )
     }
 

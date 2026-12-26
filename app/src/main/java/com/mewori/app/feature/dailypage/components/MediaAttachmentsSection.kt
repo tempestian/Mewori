@@ -512,6 +512,7 @@ fun MediaViewerDialog(
     onDismiss: () -> Unit,
     onOpenDay: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    readOnly: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
     var showCaptionEditor by remember(attachment.id) { mutableStateOf(false) }
@@ -677,7 +678,7 @@ fun MediaViewerDialog(
                         )
                     }
                 }
-                if (onDelete != null) {
+                if (!readOnly && onDelete != null) {
                     IconButton(
                         onClick = { showDeleteConfirm = true },
                         modifier = Modifier
@@ -691,17 +692,19 @@ fun MediaViewerDialog(
                         )
                     }
                 }
-                IconButton(
-                    onClick = { showCaptionEditor = true },
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.55f)),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = stringResource(id = R.string.media_caption_dialog_title),
-                        tint = Color.White,
-                    )
+                if (!readOnly) {
+                    IconButton(
+                        onClick = { showCaptionEditor = true },
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(id = R.string.media_caption_dialog_title),
+                            tint = Color.White,
+                        )
+                    }
                 }
                 IconButton(
                     onClick = onDismiss,
@@ -724,7 +727,7 @@ fun MediaViewerDialog(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 24.dp, vertical = 28.dp)
-                        .clickable { showCaptionEditor = true },
+                        .clickable(enabled = !readOnly) { showCaptionEditor = true },
                 ) {
                     Text(
                         text = attachment.caption,
@@ -738,7 +741,7 @@ fun MediaViewerDialog(
         }
     }
 
-    if (showCaptionEditor) {
+    if (!readOnly && showCaptionEditor) {
         MediaCaptionDialog(
             initialCaption = attachment.caption,
             onSave = { newCaption ->
@@ -749,7 +752,7 @@ fun MediaViewerDialog(
         )
     }
 
-    if (showDeleteConfirm && onDelete != null) {
+    if (!readOnly && showDeleteConfirm && onDelete != null) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             containerColor = colors.paperSurface,

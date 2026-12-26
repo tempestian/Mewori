@@ -51,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -96,6 +97,7 @@ fun HabitDetailBottomSheet(
     onDismiss: () -> Unit,
     weekStartsOnMonday: Boolean = true,
     onToggleArchive: ((Boolean) -> Unit)? = null,
+    readOnly: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
     val isDarkTheme = MeworiThemeTokens.isDarkTheme
@@ -223,32 +225,34 @@ fun HabitDetailBottomSheet(
                         )
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (onToggleArchive != null) {
-                        IconButton(onClick = { onToggleArchive(!habit.isArchived) }) {
-                            Icon(
-                                imageVector = if (habit.isArchived) {
-                                    Icons.Outlined.Unarchive
-                                } else {
-                                    Icons.Outlined.Archive
-                                },
-                                contentDescription = stringResource(
-                                    id = if (habit.isArchived) {
-                                        R.string.habit_action_restore
+                if (!readOnly) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onToggleArchive != null) {
+                            IconButton(onClick = { onToggleArchive(!habit.isArchived) }) {
+                                Icon(
+                                    imageVector = if (habit.isArchived) {
+                                        Icons.Outlined.Unarchive
                                     } else {
-                                        R.string.habit_action_archive
+                                        Icons.Outlined.Archive
                                     },
-                                ),
-                                tint = colors.inkSecondary,
+                                    contentDescription = stringResource(
+                                        id = if (habit.isArchived) {
+                                            R.string.habit_action_restore
+                                        } else {
+                                            R.string.habit_action_archive
+                                        },
+                                    ),
+                                    tint = colors.inkSecondary,
+                                )
+                            }
+                        }
+                        IconButton(onClick = onEditClick) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = stringResource(id = R.string.habit_action_edit),
+                                tint = effectiveAccent,
                             )
                         }
-                    }
-                    IconButton(onClick = onEditClick) {
-                        Icon(
-                            imageVector = Icons.Outlined.Edit,
-                            contentDescription = stringResource(id = R.string.habit_action_edit),
-                            tint = effectiveAccent,
-                        )
                     }
                 }
             }
@@ -326,11 +330,13 @@ fun HabitDetailBottomSheet(
                             style = MaterialTheme.typography.titleSmall,
                             color = colors.inkPrimary,
                         )
-                        Text(
-                            text = stringResource(id = R.string.habit_history_tap_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.inkMuted,
-                        )
+                        if (!readOnly) {
+                            Text(
+                                text = stringResource(id = R.string.habit_history_tap_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.inkMuted,
+                            )
+                        }
                     }
 
                     Row(
@@ -364,8 +370,13 @@ fun HabitDetailBottomSheet(
                                     } else {
                                         val isSelected = cell.epochDay == selectedDayEpoch
                                         val dayNum = LocalDate.ofEpochDay(cell.epochDay).dayOfMonth.toString()
+                                        val overLimitColor = if (isDarkTheme) {
+                                            Color(0xFFFF7043)
+                                        } else {
+                                            Color(0xFFD84315)
+                                        }
                                         val cellBg = when {
-                                            cell.isOverLimit -> colors.alarmCoral
+                                            cell.isOverLimit -> overLimitColor
                                             cell.isDone -> effectiveAccent
                                             cell.status == HabitLogStatus.SKIPPED -> colors.paperLine
                                             cell.status == HabitLogStatus.CUSTOM -> effectiveSoft
@@ -437,7 +448,7 @@ fun HabitDetailBottomSheet(
                         if (habit.habitType == HabitType.COUNTABLE) {
                             if (habit.targetType == HabitTargetType.AT_MOST) {
                                 HeatmapLegendDot(
-                                    color = colors.alarmCoral,
+                                    color = if (isDarkTheme) Color(0xFFFF7043) else Color(0xFFD84315),
                                     label = stringResource(id = R.string.habit_status_over_limit),
                                 )
                             } else {
@@ -485,7 +496,8 @@ fun HabitDetailBottomSheet(
                         border = BorderStroke(1.dp, colors.paperLine),
                         modifier = Modifier
                             .size(40.dp)
-                            .clickable(enabled = selectedValue > 0.0) {
+                            .alpha(if (readOnly) 0.45f else 1f)
+                            .clickable(enabled = !readOnly && selectedValue > 0.0) {
                                 onAdjustCountForDay(selectedDayEpoch, -habit.effectiveStepValue)
                             },
                     ) {
@@ -493,7 +505,7 @@ fun HabitDetailBottomSheet(
                             Icon(
                                 imageVector = Icons.Rounded.Remove,
                                 contentDescription = stringResource(id = R.string.habit_decrement),
-                                tint = if (selectedValue > 0.0) colors.inkPrimary else colors.inkMuted,
+                                tint = if (!readOnly && selectedValue > 0.0) colors.inkPrimary else colors.inkMuted,
                             )
                         }
                     }
@@ -502,7 +514,7 @@ fun HabitDetailBottomSheet(
                         shape = RoundedCornerShape(10.dp),
                         color = if (isOver) colors.alarmCoral.copy(alpha = 0.16f) else effectiveSoft,
                         border = BorderStroke(1.dp, if (isOver) colors.alarmCoral else effectiveAccent),
-                        modifier = Modifier.clickable { showValueDialog = true },
+                        modifier = Modifier.clickable(enabled = !readOnly) { showValueDialog = true },
                     ) {
                         val valueText = buildString {
                             append(HabitItem.formatValue(selectedValue))
@@ -527,7 +539,8 @@ fun HabitDetailBottomSheet(
                         border = BorderStroke(1.dp, effectiveAccent.copy(alpha = 0.5f)),
                         modifier = Modifier
                             .size(40.dp)
-                            .clickable {
+                            .alpha(if (readOnly) 0.45f else 1f)
+                            .clickable(enabled = !readOnly) {
                                 onAdjustCountForDay(selectedDayEpoch, habit.effectiveStepValue)
                             },
                     ) {
@@ -557,76 +570,120 @@ fun HabitDetailBottomSheet(
                 } else {
                     selectedStatus == HabitLogStatus.NOT_DONE
                 }
+                val neutralSelectedBg = colors.paperLine.copy(alpha = if (isDarkTheme) 0.55f else 0.7f)
+                val neutralSelectedBorder = colors.inkSecondary.copy(alpha = 0.65f)
                 FilterChip(
                     selected = isEffectivelyDoneChipSelected,
-                    onClick = { onSetStatusForDay(selectedDayEpoch, HabitLogStatus.DONE, null) },
+                    enabled = !readOnly,
+                    onClick = { if (!readOnly) onSetStatusForDay(selectedDayEpoch, HabitLogStatus.DONE, null) },
                     label = { Text(text = stringResource(id = R.string.habit_status_done)) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = effectiveSoft,
                         selectedLabelColor = effectiveAccent,
+                        disabledSelectedContainerColor = effectiveSoft.copy(alpha = 0.6f),
+                        disabledLabelColor = colors.inkMuted,
                     ),
                 )
                 FilterChip(
                     selected = isEffectivelyNotDoneChipSelected,
-                    onClick = { onSetStatusForDay(selectedDayEpoch, HabitLogStatus.NOT_DONE, null) },
+                    enabled = !readOnly,
+                    onClick = { if (!readOnly) onSetStatusForDay(selectedDayEpoch, HabitLogStatus.NOT_DONE, null) },
                     label = { Text(text = stringResource(id = R.string.habit_status_not_done)) },
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = !readOnly,
+                        selected = isEffectivelyNotDoneChipSelected,
+                        borderColor = colors.paperLine,
+                        selectedBorderColor = neutralSelectedBorder,
+                        selectedBorderWidth = 1.dp,
+                    ),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = colors.paperElevated,
+                        selectedContainerColor = neutralSelectedBg,
                         selectedLabelColor = colors.inkPrimary,
+                        disabledSelectedContainerColor = neutralSelectedBg.copy(alpha = 0.6f),
+                        disabledLabelColor = colors.inkMuted,
                     ),
                 )
                 FilterChip(
                     selected = selectedStatus == HabitLogStatus.SKIPPED,
-                    onClick = { onSetStatusForDay(selectedDayEpoch, HabitLogStatus.SKIPPED, null) },
+                    enabled = !readOnly,
+                    onClick = { if (!readOnly) onSetStatusForDay(selectedDayEpoch, HabitLogStatus.SKIPPED, null) },
                     label = { Text(text = stringResource(id = R.string.habit_status_skipped)) },
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = !readOnly,
+                        selected = selectedStatus == HabitLogStatus.SKIPPED,
+                        borderColor = colors.paperLine,
+                        selectedBorderColor = neutralSelectedBorder,
+                        selectedBorderWidth = 1.dp,
+                    ),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = colors.paperElevated,
+                        selectedContainerColor = neutralSelectedBg,
                         selectedLabelColor = colors.inkPrimary,
+                        disabledSelectedContainerColor = neutralSelectedBg.copy(alpha = 0.6f),
+                        disabledLabelColor = colors.inkMuted,
                     ),
                 )
                 habit.customStates.forEach { cs ->
                     FilterChip(
                         selected = selectedStatus == HabitLogStatus.CUSTOM &&
                             selectedCustomLabel.equals(cs.label, ignoreCase = true),
-                        onClick = { onSetStatusForDay(selectedDayEpoch, HabitLogStatus.CUSTOM, cs.label) },
+                        enabled = !readOnly,
+                        onClick = { if (!readOnly) onSetStatusForDay(selectedDayEpoch, HabitLogStatus.CUSTOM, cs.label) },
                         label = { Text(text = cs.label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = effectiveSoft,
                             selectedLabelColor = effectiveAccent,
+                            disabledSelectedContainerColor = effectiveSoft.copy(alpha = 0.6f),
+                            disabledLabelColor = colors.inkMuted,
                         ),
                     )
                 }
             }
 
             // Per-day log note
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                OutlinedTextField(
-                    value = noteDraft,
-                    onValueChange = { noteDraft = it.take(160) },
-                    label = { Text(text = stringResource(id = R.string.habit_day_note_label)) },
-                    placeholder = { Text(text = stringResource(id = R.string.habit_day_note_hint)) },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.weight(1f),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = effectiveAccent,
-                        unfocusedBorderColor = colors.paperLine,
-                        focusedContainerColor = colors.paperElevated,
-                        unfocusedContainerColor = colors.paperElevated,
-                    ),
-                )
-                IconButton(
-                    onClick = { onSaveNoteForDay(selectedDayEpoch, noteDraft) },
-                    enabled = noteDraft.trim() != persistedNote.trim(),
+            if (!readOnly) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Check,
-                        contentDescription = stringResource(id = R.string.action_save),
-                        tint = if (noteDraft.trim() != persistedNote.trim()) effectiveAccent else colors.inkMuted,
+                    OutlinedTextField(
+                        value = noteDraft,
+                        onValueChange = { noteDraft = it.take(160) },
+                        label = { Text(text = stringResource(id = R.string.habit_day_note_label)) },
+                        placeholder = { Text(text = stringResource(id = R.string.habit_day_note_hint)) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = effectiveAccent,
+                            unfocusedBorderColor = colors.paperLine,
+                            focusedContainerColor = colors.paperElevated,
+                            unfocusedContainerColor = colors.paperElevated,
+                        ),
+                    )
+                    IconButton(
+                        onClick = { onSaveNoteForDay(selectedDayEpoch, noteDraft) },
+                        enabled = noteDraft.trim() != persistedNote.trim(),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = stringResource(id = R.string.action_save),
+                            tint = if (noteDraft.trim() != persistedNote.trim()) effectiveAccent else colors.inkMuted,
+                        )
+                    }
+                }
+            } else if (persistedNote.isNotBlank()) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = colors.paperElevated,
+                    border = BorderStroke(1.dp, colors.paperLine),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = persistedNote,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.inkPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     )
                 }
             }
@@ -655,11 +712,12 @@ fun HabitDetailBottomSheet(
         }
     }
 
-    if (showValueDialog) {
+    if (!readOnly && showValueDialog) {
         HabitValueInputDialog(
             habitTitle = habit.title,
             currentValue = selectedValue,
             targetValue = habit.effectiveTargetValue,
+            targetType = habit.targetType,
             unit = habit.unit,
             onDismiss = { showValueDialog = false },
             onConfirm = { value ->
