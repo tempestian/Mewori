@@ -69,7 +69,7 @@ android {
         includeInBundle = false
     }
 
-    // Keep all localized string resources (EN/TR/DE) in Google Play AAB installs for in-app language switching
+    // Keep all localized string resources in Google Play AAB installs for in-app language switching
     bundle {
         language {
             enableSplit = false

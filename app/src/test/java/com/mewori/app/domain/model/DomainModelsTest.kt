@@ -281,8 +281,12 @@ class DomainModelsTest {
             com.mewori.app.data.local.datastore.AppLanguage.fromTag("  "),
         )
         assertEquals(
-            com.mewori.app.data.local.datastore.AppLanguage.SYSTEM,
+            com.mewori.app.data.local.datastore.AppLanguage.FRENCH,
             com.mewori.app.data.local.datastore.AppLanguage.fromTag("fr-FR"),
+        )
+        assertEquals(
+            com.mewori.app.data.local.datastore.AppLanguage.SYSTEM,
+            com.mewori.app.data.local.datastore.AppLanguage.fromTag("xx-ZZ"),
         )
     }
 }

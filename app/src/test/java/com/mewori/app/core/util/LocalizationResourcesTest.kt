@@ -367,6 +367,16 @@ class LocalizationResourcesTest {
         assertEquals("values", AppLanguage.ENGLISH.androidResDirName)
         assertEquals("values-tr", AppLanguage.TURKISH.androidResDirName)
         assertEquals("values-de", AppLanguage.GERMAN.androidResDirName)
+        assertEquals("values-es", AppLanguage.SPANISH.androidResDirName)
+        assertEquals("values-fr", AppLanguage.FRENCH.androidResDirName)
+        assertEquals("values-it", AppLanguage.ITALIAN.androidResDirName)
+        assertEquals("values-pt-rBR", AppLanguage.PORTUGUESE_BR.androidResDirName)
+        assertEquals(AppLanguage.SPANISH, AppLanguage.fromTag("es-419"))
+        assertEquals(AppLanguage.FRENCH, AppLanguage.fromTag("fr-CA"))
+        assertEquals(AppLanguage.ITALIAN, AppLanguage.fromTag("it-CH"))
+        assertEquals(AppLanguage.PORTUGUESE_BR, AppLanguage.fromTag("pt-BR"))
+        assertEquals(AppLanguage.PORTUGUESE_BR, AppLanguage.fromTag("pt_br"))
+        assertEquals(AppLanguage.PORTUGUESE_BR, AppLanguage.fromTag("pt-PT"))
     }
 
     @Test

@@ -140,6 +140,10 @@ class SpecialDayRepositoryImpl @Inject constructor(
             "special day",
             "özel gün",
             "besonderer tag",
+            "día especial",
+            "jour spécial",
+            "dia especial",
+            "giorno speciale",
         )
 
         fun normalizeCategoryForStorage(raw: String): String {

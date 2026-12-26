@@ -111,6 +111,10 @@ class SpecialDayRecurrenceTest {
         assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Special Day"))
         assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Özel Gün"))
         assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Besonderer Tag"))
+        assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Día especial"))
+        assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Jour spécial"))
+        assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Dia especial"))
+        assertEquals("", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Giorno speciale"))
         assertEquals("Concert", SpecialDayRepositoryImpl.normalizeCategoryForStorage("  Concert  "))
         assertEquals("Doğum Günü", SpecialDayRepositoryImpl.normalizeCategoryForStorage("Doğum Günü"))
     }

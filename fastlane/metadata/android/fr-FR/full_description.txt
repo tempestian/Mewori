@@ -1,0 +1,23 @@
+Mewori est un agenda quotidien chaleureux, un gestionnaire de rappels et un journal intime personnel, 100 % local et conçu avec Material 3. Sans compte, sans publicité, sans cloud forcé et sans pistage : vos projets, vos alarmes et vos souvenirs restent strictement sur votre appareil.
+
+Organisation, rappels & habitudes
+- Synchronisation fluide entre le Calendrier, la Page du jour, l'espace Planifiés & À venir et les widgets d'écran d'accueil
+- Tâches avec alarmes exactes, durée de report configurable, aperçu sonore, alertes plein écran et répétitions flexibles (tous les jours, en semaine, week-end, jours personnalisés, chaque mois, chaque année) avec suivi indépendant par journée
+- Rappels pour factures, loyer, rendez-vous et routines — avec case à cocher facultative ou simple alerte
+- Jours spéciaux (anniversaires, fêtes, moments clés) avec compte à rebours et rappels anticipés, suivi des habitudes (avec import depuis Loop Habit Tracker) et suivi optionnel du cycle avec historique et moyenne automatique
+
+Deux carnets bien distincts
+- Agenda du jour : carnet multipage avec papiers ligné, pointillé, quadrillé pastel, lavande et Sakura, écriture alignée sur les lignes, espace de dessin (stylo, crayon, surligneur, gomme par trait entier, annuler/rétablir), réorganisation des tâches, report au lendemain, notes vocales, photos Polaroid et feuilletage 3D ou défilement vertical
+- Journal intime : fil chronologique apaisant avec souvenirs annuels « Ce jour-là », 6 humeurs, filtrage par humeur, papier ligné, pointillé ou uni, pièces jointes multimédias et liens bidirectionnels entre journées liées
+
+7 packs de stickers (140 stickers vectoriels)
+- Décorez votre agenda comme votre journal avec 140 stickers vectoriels (et historique des récents) pensés pour les modes Clair, Sombre et AMOLED : Chats Mewori, Souvenirs & Humeurs, Agenda & Washi, Saisons & Sakura, Café & Tasses, Amis Cookies et Gâteaux Rigolos — avec déplacement, redimensionnement, rotation, miroir et mode verrouillé
+
+Thèmes, widgets & confidentialité
+- Papier carnet classique (par défaut) ou assorti au thème parmi 7 palettes soignées et les couleurs dynamiques du fond d'écran Android 12+, en modes Clair, Sombre et AMOLED noir pur
+- Widgets d'écran d'accueil assortis au thème avec aperçus localisés : Aujourd'hui, À venir, Journal & Humeur, Habitudes et Suivi du cycle
+- Recherche locale instantanée dans vos tâches, rappels, entrées de journal, légendes, notes vocales et #tags
+- Verrouillage biométrique ou par code PIN en option, gestion du stockage et du cache, et sauvegarde/restauration vérifiée au format .mewori (compatible ZIP) avec contrôle d'intégrité SHA-256 et chiffrement optionnel AES-256-GCM
+- Interface multilingue complète directement sélectionnable dans l'application
+
+Note sur les autorisations : l'accès à Internet sert uniquement aux cartes d'aperçu facultatives lorsque vous collez un lien dans vos notes (désactivable dans les Paramètres).

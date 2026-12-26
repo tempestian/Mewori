@@ -1,0 +1,23 @@
+Mewori è un'accogliente agenda giornaliera offline, gestore di promemoria e diario personale realizzato in Material 3. Nessun account, nessuna pubblicità, nessun cloud e nessun tracciamento: i tuoi piani, le sveglie e i ricordi restano esclusivamente sul tuo dispositivo.
+
+Pianificazione e promemoria
+- Sincronizzazione locale unificata tra Calendario, Agenda giornaliera, sezione In programma e widget sulla schermata Home
+- Attività con sveglie esatte (setAlarmClock), posticipo configurabile, anteprima della suoneria, avvisi a schermo intero e regole di ripetizione flessibili (ogni giorno, giorni feriali, weekend, giorni specifici della settimana, ogni mese, ogni anno) con completamento indipendente per ogni giorno
+- Promemoria per bollette, affitto, appuntamenti e routine: spuntabili una volta completati oppure come semplici avvisi
+- Giorni speciali (compleanni, anniversari, traguardi) con conto alla rovescia e promemoria anticipati, oltre al monitoraggio facoltativo del ciclo con cronologia multipla e calcolo della durata media
+
+Due quaderni distinti
+- Agenda giornaliera: quaderno multipagina con carta a righe, puntinata, a quadretti, lavanda e Sakura, scrittura allineata alle righe, area di disegno (penna, matita, evidenziatore, gomma per intero tratto, annulla/ripeti), riordino attività, sposta a domani, note vocali, foto stile Polaroid e cambio pagina 3D o scorrimento verticale
+- Diario personale: flusso cronologico tranquillo con ricordi annuali "In questo giorno", 6 stati d'animo, filtro per umore, carta a righe/puntinata/bianca, allegati multimediali e collegamenti bidirezionali tra giornate correlate
+
+7 pacchetti di adesivi (140 adesivi vettoriali)
+- Decora sia l'Agenda sia il Diario con 140 adesivi vettoriali fustellati (con cronologia Recenti) pensati per modalità Chiara, Scura e AMOLED: Gatti Mewori, Ricordi e umore, Agenda e Washi, Stagioni e Sakura, Caffè e tazze, Biscottini e Dolcetti — con trascinamento, ridimensionamento, rotazione, capovolgimento e blocco modifica
+
+Temi, widget e privacy
+- Carta da quaderno classica (predefinita) o abbinata al tema con 7 palette curate a mano e colore dinamico dello sfondo su Android 12+, in modalità Chiara, Scura e AMOLED nero puro
+- Widget adattivi al tema con anteprime localizzate per Oggi, In programma, Diario e umore settimanale, Monitoraggio ciclo e Abitudini
+- Ricerca locale istantanea tra attività, promemoria, voci del diario, didascalie, note vocali e #tag
+- Blocco app facoltativo con biometria/PIN, gestione spazio e cache locale, backup e ripristino verificati in formato .mewori (e retrocompatibilità ZIP) con controllo d'integrità SHA-256 e cifratura facoltativa AES-256-GCM
+- Ampio supporto multilingua integrato direttamente nell'app
+
+Nota sui permessi: il permesso Internet viene usato esclusivamente per le schede di anteprima facoltative quando incolli un URL nelle note (disattivabile dalle Impostazioni).

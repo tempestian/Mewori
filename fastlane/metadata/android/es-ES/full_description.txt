@@ -1,0 +1,23 @@
+Mewori es una acogedora agenda diaria local, gestor de recordatorios y diario personal de recuerdos diseñado con Material 3. Sin cuentas, sin anuncios, sin nube obligatoria y sin rastreo: tus planes, alarmas y recuerdos se quedan estrictamente en tu dispositivo.
+
+Planificación y recordatorios
+- Sincronización unificada entre Calendario, Agenda diaria, sección Planeado y 4 widgets de pantalla de inicio
+- Tareas con alarmas exactas (setAlarmClock), posposición configurable, prueba de sonido de alarma, alertas a pantalla completa y reglas de repetición flexibles (diaria, entre semana, fines de semana, días concretos, mensual y anual) con cumplimiento independiente por día
+- Recordatorios para facturas, alquiler, citas y rutinas: opcionalmente marcables al completarse o solo como alerta
+- Días especiales (cumpleaños, aniversarios, hitos) con cuentas regresivas y avisos anticipados, además de seguimiento opcional del periodo y ciclo con historial completo y cálculo de duración promedio
+
+Dos cuadernos distintos
+- Agenda diaria: cuaderno multipágina con plantillas de papel rayado, punteado, cuadrícula, lavanda y Sakura, escritura alineada a renglón, lienzo de dibujo (pluma, lápiz, resaltador, borrador de trazo completo, deshacer/rehacer), reordenamiento de tareas, Mover a mañana, notas de voz, fotos estilo Polaroid y paso de página en 3D o desplazamiento vertical
+- Diario personal: espacio tranquilo y cronológico con recuerdos anuales de "Tal día como hoy", 6 estados de ánimo, filtro por ánimo, papel rayado/punteado/liso, archivos adjuntos y enlaces bidireccionales entre días relacionados
+
+7 paquetes de stickers (140 stickers vectoriales)
+- Decora tanto tu Agenda diaria como tu Diario con 140 stickers vectoriales troquelados (con historial de stickers recientes) pensados para papel Claro, Oscuro y AMOLED: Gatos Mewori, Recuerdos y ánimo, Agenda y Washi, Estaciones y Sakura, Café y tazas, Amigos galleta y Caritas de pastel; con arrastre, cambio de tamaño, rotación, volteo y modo bloqueo
+
+Temas, widgets y privacidad
+- Papel de cuaderno clásico (predeterminado) o adaptado al tema en 7 paletas artesanales + color dinámico del fondo de pantalla en Android 12+ en modos Claro, Oscuro y AMOLED negro puro
+- 4 widgets adaptados al tema con vistas previas localizadas: Hoy, Planeado, Diario y ánimo semanal, y Seguimiento del ciclo
+- Búsqueda local instantánea en tareas, recordatorios, entradas del diario, notas de fotos, notas de voz y #etiquetas
+- Bloqueo opcional con biometría o PIN, gestión de almacenamiento y caché local, y copia de seguridad y restauración verificada en formato .mewori con comprobación de integridad SHA-256 y cifrado opcional AES-256-GCM (compatible también con copias ZIP anteriores)
+- Amplio soporte multilingüe integrado directamente dentro de la app
+
+Nota sobre permisos: el permiso de internet se usa únicamente para las tarjetas opcionales de vista previa de enlaces cuando pegas URL en tus notas (puede desactivarse en Ajustes).

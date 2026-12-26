@@ -1,0 +1,24 @@
+Mewori é uma agenda diária acolhedora, gerenciador de lembretes e diário pessoal de memórias feito em Material 3 e pensado para funcionar 100% no seu aparelho. Sem contas, sem anúncios, sem nuvem obrigatória e sem rastreamento — seus planos, alarmes e memórias ficam exclusivamente no seu dispositivo.
+
+Planejamento e lembretes
+- Sincronização unificada entre Calendário, Página do Dia, Planejados e widgets da tela inicial
+- Tarefas com alarmes exatos (setAlarmClock), soneca configurável, prévia do som de alarme, alertas em tela cheia e regras flexíveis de repetição (diário, dias úteis, fins de semana, dias específicos da semana, mensal e anual) com conclusão independente por dia
+- Lembretes para contas, aluguel, compromissos e rotinas — com caixa de seleção opcional quando concluídos ou apenas como alerta
+- Dias especiais (aniversários, datas comemorativas e marcos) com contagem regressiva e lembretes antecipados, além de acompanhamento opcional do ciclo menstrual com histórico completo e cálculo da duração média
+- Acompanhamento de hábitos diários e contáveis com sequências, metas semanais ou mensais e importação do Loop Habit Tracker
+
+Dois cadernos distintos
+- Agenda Diária: caderno multipáginas com modelos de papel pautado, pontilhado, quadriculado, lavanda e Sakura, escrita alinhada à pauta, tela de desenho (caneta, lápis, marca-texto, borracha de traço inteiro, desfazer/refazer), reordenação de tarefas, Mover para amanhã, notas de voz, mídia estilo Polaroid e virada de página em 3D ou rolagem vertical
+- Diário Pessoal: linha do tempo calma e cronológica com memórias anuais em "Neste dia", 6 humores, filtro por humor, papel pautado, pontilhado ou liso, anexos de mídia e vínculos bidirecionais entre dias relacionados
+
+7 pacotes de adesivos (140 adesivos vetoriais exclusivos)
+- Decore tanto a Agenda Diária quanto o Diário com 140 adesivos vetoriais recortados (com histórico de Recentes) feitos para papel Claro, Escuro e AMOLED: Gatinhos Mewori, Memórias e Humor, Agenda e Washi, Estações e Sakura, Café e Xícaras, Biscoitinhos e Bolinhos — com suporte a arrastar, redimensionar, girar, espelhar e modo de bloqueio
+
+Temas, widgets e privacidade
+- Papel Clássico de Caderno (padrão) ou Papel na Cor do Tema em 7 paletas artesanais + cores dinâmicas do papel de parede no Android 12+, nos modos Claro, Escuro e AMOLED preto puro
+- Widgets na tela inicial adaptáveis ao tema com prévias localizadas: Hoje, Planejados, Diário e Humor Semanal, Ciclo e Hábitos
+- Busca local instantânea em tarefas, lembretes, entradas do diário, legendas, notas de voz e #tags
+- Bloqueio opcional do app por biometria ou PIN, gerenciamento local de armazenamento e cache, e backup e restauração verificados em .mewori (e compatibilidade com ZIP antigo) com verificação de integridade SHA-256 e criptografia opcional AES-256-GCM
+- Suporte completo a vários idiomas direto no app, incluindo português do Brasil
+
+Observação sobre permissões: a permissão de internet é usada exclusivamente para exibir cartões opcionais de prévia de links ao colar URLs nas notas (pode ser desativada nas Configurações).

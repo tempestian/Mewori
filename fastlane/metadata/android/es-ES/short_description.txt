@@ -1,0 +1,1 @@
+Agenda diaria sin conexión, gestor de recordatorios y diario personal.
