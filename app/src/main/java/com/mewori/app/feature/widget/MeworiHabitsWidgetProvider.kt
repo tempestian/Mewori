@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 
 open class MeworiHabitsWidgetProvider : AppWidgetProvider() {
@@ -37,13 +38,18 @@ open class MeworiHabitsWidgetProvider : AppWidgetProvider() {
                         if (MeworiWidgetRouter.isAppLockedForWidgets(appContext)) return@launch
                         val entryPoint = MeworiWidgetRouter.entryPoint(appContext)
                         val habit = entryPoint.database().habitDao().getById(habitId)?.toDomain()
-                            ?: return@launch
-                        val todayEpoch = LocalDate.now().toEpochDay()
-                        val coordinator = entryPoint.habitCoordinator()
-                        if (habit.habitType == HabitType.YES_NO) {
-                            coordinator.toggleYesNo(habit.id, todayEpoch)
-                        } else {
-                            coordinator.adjustCount(habit.id, todayEpoch, habit.effectiveStepValue)
+                        val today = LocalDate.now()
+                        val todayEpoch = today.toEpochDay()
+                        if (habit != null && !habit.isArchived && habit.occursOn(today)) {
+                            val coordinator = entryPoint.habitCoordinator()
+                            if (habit.habitType == HabitType.YES_NO) {
+                                coordinator.toggleYesNo(habit.id, todayEpoch)
+                            } else {
+                                coordinator.adjustCount(habit.id, todayEpoch, habit.effectiveStepValue)
+                            }
+                        }
+                        withTimeoutOrNull(8_000L) {
+                            MeworiWidgetRouter.updateAllNow(appContext)
                         }
                     } catch (t: Throwable) {
                         if (t is CancellationException) throw t

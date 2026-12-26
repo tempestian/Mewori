@@ -14,6 +14,7 @@ import com.mewori.app.data.repository.TaskRepositoryImpl.Companion.toDomain
 import com.mewori.app.domain.model.CycleLog
 import com.mewori.app.domain.model.HabitItem
 import com.mewori.app.domain.model.HabitLogStatus
+import com.mewori.app.domain.model.HabitTargetType
 import com.mewori.app.domain.model.HabitType
 import com.mewori.app.domain.model.PlanItemType
 import com.mewori.app.domain.model.SpecialDay
@@ -220,16 +221,21 @@ open class MeworiPlannedWidgetProvider : AppWidgetProvider() {
                                 nextEpoch = nextDate.toEpochDay()
                             }
                         }
+                        val todayLog = if (nextEpoch == todayEpoch) todayHabitLogs[habit.id] else null
+                        val isOverLimit = habit.isLogOverLimit(todayLog)
                         val progressSuffix = if (nextEpoch == todayEpoch && habit.habitType == HabitType.COUNTABLE) {
-                            val current = HabitItem.formatValue(todayHabitLogs[habit.id]?.value ?: 0.0)
+                            val current = HabitItem.formatValue(todayLog?.value ?: 0.0)
                             val target = HabitItem.formatValue(habit.effectiveTargetValue)
-                            " ($current/$target)"
+                            val sep = if (habit.targetType == HabitTargetType.AT_MOST) "/≤" else "/"
+                            val unit = if (habit.unit.isNotBlank()) " ${habit.unit}" else ""
+                            " ($current$sep$target$unit)"
                         } else {
                             ""
                         }
+                        val prefix = if (isOverLimit) "⚠ " else "↻ "
                         val daysLeft = (nextEpoch - todayEpoch).coerceAtLeast(0L)
                         PlannedWidgetItem(
-                            title = "↻ ${habit.title}$progressSuffix",
+                            title = "$prefix${habit.title}$progressSuffix",
                             badge = formatBadge(localizedContext, daysLeft),
                             customColorInt = habit.colorArgb?.toInt(),
                             sortEpochDay = nextEpoch,

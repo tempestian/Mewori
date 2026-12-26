@@ -1032,6 +1032,7 @@ fun UpcomingEventsScreen(
         MeworiDatePickerDialog(
             initialEpochDay = initialEpoch,
             maxEpochDay = todayEpoch,
+            weekStartsOnMonday = uiState.weekStartsOnMonday,
             onConfirm = { picked ->
                 viewModel.onSetLastPeriodStart(picked.coerceAtMost(todayEpoch))
                 showPeriodDatePicker = false
@@ -1043,6 +1044,7 @@ fun UpcomingEventsScreen(
     PlannedEventEditorDialog(
         state = uiState.editorState,
         epochDay = uiState.editorEpochDay,
+        weekStartsOnMonday = uiState.weekStartsOnMonday,
         formatDate = formatFullDateWithDay,
         onEpochDayChange = viewModel::onEditorEpochDayChange,
         onEndEpochDayChange = viewModel::onEditorEndEpochDayChange,
@@ -1071,17 +1073,21 @@ fun UpcomingEventsScreen(
         onDaysBeforeChange = viewModel::onEditorDaysBeforeChange,
         onRemindTimeChange = viewModel::onEditorRemindTimeChange,
         onPickSystemRingtone = {
-            ringtonePickerLauncher.launch(
-                AlarmSoundPickerHelper.buildRingtonePickerIntent(
-                    context = context,
-                    currentUriString = uiState.editorState.soundUri,
-                ),
-            )
+            runCatching {
+                ringtonePickerLauncher.launch(
+                    AlarmSoundPickerHelper.buildRingtonePickerIntent(
+                        context = context,
+                        currentUriString = uiState.editorState.soundUri,
+                    ),
+                )
+            }
         },
         onPickDeviceAudio = {
-            deviceAudioPickerLauncher.launch(
-                AlarmSoundPickerHelper.buildSafAudioPickerIntent(),
-            )
+            runCatching {
+                deviceAudioPickerLauncher.launch(
+                    AlarmSoundPickerHelper.buildSafAudioPickerIntent(),
+                )
+            }
         },
         onResetSound = { viewModel.onEditorSoundSelected(null, null) },
         onColorChange = viewModel::onEditorColorChange,
@@ -1661,6 +1667,7 @@ private fun CycleTrackerCard(
 private fun PlannedEventEditorDialog(
     state: UnifiedPlannedEditorState,
     epochDay: Long,
+    weekStartsOnMonday: Boolean,
     formatDate: (Long) -> String,
     onEpochDayChange: (Long) -> Unit,
     onEndEpochDayChange: (Long?) -> Unit,
@@ -2179,6 +2186,7 @@ private fun PlannedEventEditorDialog(
     if (showDatePicker) {
         MeworiDatePickerDialog(
             initialEpochDay = epochDay,
+            weekStartsOnMonday = weekStartsOnMonday,
             onConfirm = { picked ->
                 onEpochDayChange(picked)
                 showDatePicker = false
@@ -2192,6 +2200,7 @@ private fun PlannedEventEditorDialog(
         MeworiDatePickerDialog(
             initialEpochDay = initialEpoch,
             minEpochDay = epochDay,
+            weekStartsOnMonday = weekStartsOnMonday,
             onConfirm = { picked ->
                 onEndEpochDayChange(if (picked > epochDay) picked else null)
                 showEndDatePicker = false

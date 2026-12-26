@@ -230,6 +230,7 @@ class SettingsViewModel @Inject constructor(
                     LocalPhotoStorage.deleteLocalFiles(appContext, previousUri)
                 }
             }
+            refreshStorageSummary()
         }
     }
 
@@ -255,9 +256,10 @@ class SettingsViewModel @Inject constructor(
 
     fun onLastPeriodStartChange(epochDay: Long) {
         viewModelScope.launch {
+            val currentDuration = userPreferencesDataStore.preferencesFlow.first().periodDurationDays
             cycleLogRepository.setLatestPeriodStart(
                 startEpochDay = epochDay,
-                durationDays = preferences.value.periodDurationDays,
+                durationDays = currentDuration,
             )
             MeworiWidgetProvider.requestUpdate(appContext)
         }
@@ -293,6 +295,7 @@ class SettingsViewModel @Inject constructor(
     fun onWeekStartsOnMondayChange(startsOnMonday: Boolean) {
         viewModelScope.launch {
             userPreferencesDataStore.setWeekStartsOnMonday(startsOnMonday)
+            MeworiWidgetProvider.requestUpdate(appContext)
         }
     }
 
@@ -505,12 +508,12 @@ class SettingsViewModel @Inject constructor(
             _backupStatus.value = BackupUiStatus.PERMISSION_DENIED
             return
         }
-        val previousUri = preferences.value.autoBackupFolderUri
         val newUriString = treeUri.toString()
-        if (!previousUri.isNullOrBlank() && previousUri != newUriString) {
-            AutoBackupSyncManager.releasePersistableFolderPermission(appContext, previousUri)
-        }
         viewModelScope.launch {
+            val previousUri = userPreferencesDataStore.preferencesFlow.first().autoBackupFolderUri
+            if (!previousUri.isNullOrBlank() && previousUri != newUriString) {
+                AutoBackupSyncManager.releasePersistableFolderPermission(appContext, previousUri)
+            }
             userPreferencesDataStore.setAutoBackupFolderUri(newUriString)
             userPreferencesDataStore.setAutoBackupEnabled(true)
         }
@@ -523,20 +526,24 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onClearAutoBackupFolder() {
-        val previousUri = preferences.value.autoBackupFolderUri
-        if (!previousUri.isNullOrBlank()) {
-            AutoBackupSyncManager.releasePersistableFolderPermission(appContext, previousUri)
-        }
         viewModelScope.launch {
+            val previousUri = userPreferencesDataStore.preferencesFlow.first().autoBackupFolderUri
+            if (!previousUri.isNullOrBlank()) {
+                AutoBackupSyncManager.releasePersistableFolderPermission(appContext, previousUri)
+            }
             userPreferencesDataStore.setAutoBackupFolderUri(null)
         }
     }
 
     fun onAutoBackupExportNow() {
-        if (_backupStatus.value == BackupUiStatus.BUSY || BackupManager.isOperationInFlight) return
-        val folderUri = preferences.value.autoBackupFolderUri ?: return
+        if (_backupStatus.value == BackupUiStatus.BUSY || BackupManager.isRestartPending) return
         _backupStatus.value = BackupUiStatus.BUSY
         viewModelScope.launch {
+            val folderUri = userPreferencesDataStore.preferencesFlow.first().autoBackupFolderUri
+            if (folderUri.isNullOrBlank()) {
+                _backupStatus.value = BackupUiStatus.IDLE
+                return@launch
+            }
             val result = AutoBackupSyncManager.exportToSyncFolder(appContext, database, folderUri)
             if (result.success) {
                 userPreferencesDataStore.recordAutoBackupSync(result.exportedAtMillis, result.signature)
@@ -560,10 +567,14 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onAutoBackupImportFromFolder() {
-        if (_backupStatus.value == BackupUiStatus.BUSY || BackupManager.isOperationInFlight) return
-        val folderUri = preferences.value.autoBackupFolderUri ?: return
+        if (_backupStatus.value == BackupUiStatus.BUSY || BackupManager.isRestartPending) return
         _backupStatus.value = BackupUiStatus.BUSY
         viewModelScope.launch {
+            val folderUri = userPreferencesDataStore.preferencesFlow.first().autoBackupFolderUri
+            if (folderUri.isNullOrBlank()) {
+                _backupStatus.value = BackupUiStatus.IDLE
+                return@launch
+            }
             val remote = AutoBackupSyncManager.findSyncBackupInFolder(appContext, folderUri)
             if (remote == null) {
                 _backupStatus.value = BackupUiStatus.FAILED

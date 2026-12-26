@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mewori.app.R
 import com.mewori.app.core.alarm.AlarmScheduler
+import com.mewori.app.core.util.AppLocaleManager
 import com.mewori.app.core.util.CycleCalculator
 import com.mewori.app.core.util.CyclePeriodWindow
 import com.mewori.app.core.util.CycleStatus
@@ -742,8 +743,9 @@ class UpcomingEventsViewModel @Inject constructor(
                     }
 
                     PlannedEditorKind.SPECIAL_DAY -> {
+                        val localizedContext = AppLocaleManager.wrapForWidgets(appContext)
                         val cleanCategory = current.categoryLabel.trim()
-                            .ifEmpty { appContext.getString(R.string.special_day_default_category) }
+                            .ifEmpty { localizedContext.getString(R.string.special_day_default_category) }
                         val existing = current.editingId?.let { specialDayRepository.getById(it) }
                         val toSave = if (existing != null) {
                             existing.copy(

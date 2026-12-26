@@ -63,6 +63,27 @@ object MeworiWidgetRouter {
     private val dirtyFlags = EnumMap<WidgetKind, AtomicBoolean>(WidgetKind::class.java).apply {
         WidgetKind.entries.forEach { put(it, AtomicBoolean(false)) }
     }
+    private val pendingExplicitIds = EnumMap<WidgetKind, MutableSet<Int>>(WidgetKind::class.java).apply {
+        WidgetKind.entries.forEach { put(it, LinkedHashSet()) }
+    }
+
+    internal fun enqueuePendingExplicitIds(kind: WidgetKind, explicitIds: IntArray?) {
+        if (explicitIds == null || explicitIds.isEmpty()) return
+        val bucket = pendingExplicitIds.getValue(kind)
+        synchronized(bucket) {
+            explicitIds.forEach { bucket.add(it) }
+        }
+    }
+
+    internal fun drainPendingExplicitIds(kind: WidgetKind): IntArray? {
+        val bucket = pendingExplicitIds.getValue(kind)
+        synchronized(bucket) {
+            if (bucket.isEmpty()) return null
+            val drained = bucket.toIntArray()
+            bucket.clear()
+            return drained
+        }
+    }
 
     fun entryPoint(context: Context): WidgetEntryPoint {
         return EntryPointAccessors.fromApplication(
@@ -138,12 +159,14 @@ object MeworiWidgetRouter {
 
         val dirty = dirtyFlags.getValue(kind)
         val mutex = mutexes.getValue(kind)
+        enqueuePendingExplicitIds(kind, explicitIds)
         dirty.set(true)
         mutex.withLock {
             while (dirty.getAndSet(false)) {
+                val queuedIds = drainPendingExplicitIds(kind)
                 val resolvedIds = mergeWidgetIds(
                     manager.getAppWidgetIds(ComponentName(appContext, kind.providerClass)),
-                    explicitIds,
+                    queuedIds,
                 )
                 if (resolvedIds.isNotEmpty()) {
                     dispatchUpdate(appContext, manager, kind, resolvedIds)

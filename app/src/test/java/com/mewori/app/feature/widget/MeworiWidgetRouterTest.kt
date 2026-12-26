@@ -72,4 +72,17 @@ class MeworiWidgetRouterTest {
         assertTrue(MeworiWidgetRouter.shouldUseExactMidnightRefresh(sdkInt = 34, canScheduleExactAlarms = true))
         assertFalse(MeworiWidgetRouter.shouldUseExactMidnightRefresh(sdkInt = 34, canScheduleExactAlarms = false))
     }
+
+    @Test
+    fun pendingExplicitIds_accumulatesAcrossCoalescedCallsAndDrainsOnce() {
+        val kind = MeworiWidgetRouter.WidgetKind.HABITS
+        MeworiWidgetRouter.drainPendingExplicitIds(kind)
+
+        MeworiWidgetRouter.enqueuePendingExplicitIds(kind, intArrayOf(11, 22))
+        MeworiWidgetRouter.enqueuePendingExplicitIds(kind, intArrayOf(22, 33))
+
+        val drained = MeworiWidgetRouter.drainPendingExplicitIds(kind)
+        assertEquals(listOf(11, 22, 33), drained?.toList())
+        assertEquals(null, MeworiWidgetRouter.drainPendingExplicitIds(kind))
+    }
 }

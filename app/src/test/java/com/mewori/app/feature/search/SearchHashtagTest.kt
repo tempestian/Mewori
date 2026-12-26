@@ -49,4 +49,12 @@ class SearchHashtagTest {
         assertEquals("First heading line  \nSecond detail line #plan", item.snippet)
         assertFalse(item.openInDiary)
     }
+
+    @Test
+    fun toggleSelectedTag_deselectsCaseInsensitivelyWhenCanonicalCasingChanges() {
+        assertEquals(null, SearchViewModel.toggleSelectedTag("#Work", "#work"))
+        assertEquals(null, SearchViewModel.toggleSelectedTag("#Work", "#Work"))
+        assertEquals("#home", SearchViewModel.toggleSelectedTag("#Work", "#home"))
+        assertEquals("#work", SearchViewModel.toggleSelectedTag(null, "#work"))
+    }
 }

@@ -430,7 +430,7 @@ class SearchViewModel @Inject constructor(
     }
 
     fun onToggleTag(tag: String) {
-        selectedTagFlow.value = if (selectedTagFlow.value == tag) null else tag
+        selectedTagFlow.value = toggleSelectedTag(selectedTagFlow.value, tag)
     }
 
     fun onSelectCategory(category: SearchCategoryFilter) {
@@ -439,6 +439,14 @@ class SearchViewModel @Inject constructor(
 
     companion object {
         internal val TAG_REGEX = Regex("""#[\p{L}\p{M}\p{N}_]+""")
+
+        internal fun toggleSelectedTag(currentTag: String?, tappedTag: String): String? {
+            return if (currentTag != null && currentTag.equals(tappedTag, ignoreCase = true)) {
+                null
+            } else {
+                tappedTag
+            }
+        }
 
         internal fun matchesHashtag(text: String, activeTagLower: String, locale: Locale): Boolean {
             return TAG_REGEX.findAll(text).any { it.value.lowercase(locale) == activeTagLower }
