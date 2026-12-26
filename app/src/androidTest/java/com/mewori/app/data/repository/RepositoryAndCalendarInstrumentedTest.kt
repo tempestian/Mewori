@@ -83,7 +83,7 @@ class RepositoryAndCalendarInstrumentedTest {
     fun deletedExtraPage_isNotResurrectedByLateNoteOrStrokeWrites() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, MeworiDatabase::class.java).build()
-        val extraPageRepo = ExtraPageRepositoryImpl(db, db.extraPageDao())
+        val extraPageRepo = ExtraPageRepositoryImpl(context, db, db.extraPageDao())
 
         try {
             val pageIndex = extraPageRepo.addNewPage(20200L)
@@ -130,7 +130,7 @@ class RepositoryAndCalendarInstrumentedTest {
             userPrefs,
         )
         val habitRepo = HabitRepositoryImpl(db, db.habitDao(), db.habitLogDao(), userPrefs)
-        val extraPageRepo = ExtraPageRepositoryImpl(db, db.extraPageDao())
+        val extraPageRepo = ExtraPageRepositoryImpl(context, db, db.extraPageDao())
         val stickerRepo = StickerRepositoryImpl(db.stickerPlacementDao())
         val calendarRepo = CalendarRepositoryImpl(
             dailyPageDao = db.dailyPageDao(),

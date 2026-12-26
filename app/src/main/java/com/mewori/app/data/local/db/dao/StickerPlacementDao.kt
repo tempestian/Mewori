@@ -35,4 +35,9 @@ interface StickerPlacementDao {
         "DELETE FROM sticker_placements WHERE epoch_day = :epochDay AND page_index = :pageIndex AND surface_type = :surfaceType",
     )
     suspend fun deleteByPage(epochDay: Long, pageIndex: Int, surfaceType: String = "DAILY_PAGE")
+
+    @Query(
+        "DELETE FROM sticker_placements WHERE epoch_day = :epochDay AND surface_type = :surfaceType",
+    )
+    suspend fun deleteAllForDayAndSurface(epochDay: Long, surfaceType: String)
 }

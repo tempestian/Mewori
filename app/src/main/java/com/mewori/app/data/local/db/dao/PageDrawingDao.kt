@@ -16,7 +16,8 @@ interface PageDrawingDao {
         """
         SELECT epoch_day FROM page_drawings
         WHERE epoch_day BETWEEN :startEpochDay AND :endEpochDay
-          AND strokes_json != '[]' AND TRIM(strokes_json) != ''
+          AND TRIM(strokes_json, ' ' || char(9) || char(10) || char(13)) != '[]'
+          AND TRIM(strokes_json, ' ' || char(9) || char(10) || char(13)) != ''
         """
     )
     fun observeEpochDaysWithDrawings(

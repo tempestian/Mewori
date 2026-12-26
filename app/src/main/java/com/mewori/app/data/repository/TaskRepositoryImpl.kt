@@ -174,28 +174,39 @@ class TaskRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setTaskCompleted(taskId: Long, completed: Boolean) {
-        val existing = taskDao.getById(taskId)?.toDomain() ?: return
-        if (!existing.effectiveCheckable) return
-        if (existing.isRepeating) {
-            setTaskCompletedForDay(taskId, LocalDate.now().toEpochDay(), completed)
-        } else {
-            taskDao.setCompleted(taskId = taskId, completed = completed)
+        database.withTransaction {
+            val existing = taskDao.getById(taskId)?.toDomain() ?: return@withTransaction
+            if (!existing.effectiveCheckable) return@withTransaction
+            if (existing.isRepeating) {
+                val todayEpoch = LocalDate.now().toEpochDay()
+                if (completed) {
+                    taskCompletionDao.upsert(
+                        TaskCompletionEntity(taskId = taskId, epochDay = todayEpoch),
+                    )
+                } else {
+                    taskCompletionDao.deleteForDay(taskId = taskId, epochDay = todayEpoch)
+                }
+            } else {
+                taskDao.setCompleted(taskId = taskId, completed = completed)
+            }
         }
     }
 
     override suspend fun setTaskCompletedForDay(taskId: Long, epochDay: Long, completed: Boolean) {
-        val existing = taskDao.getById(taskId)?.toDomain() ?: return
-        if (!existing.effectiveCheckable) return
-        if (existing.isRepeating) {
-            if (completed) {
-                taskCompletionDao.upsert(
-                    TaskCompletionEntity(taskId = taskId, epochDay = epochDay),
-                )
+        database.withTransaction {
+            val existing = taskDao.getById(taskId)?.toDomain() ?: return@withTransaction
+            if (!existing.effectiveCheckable) return@withTransaction
+            if (existing.isRepeating) {
+                if (completed) {
+                    taskCompletionDao.upsert(
+                        TaskCompletionEntity(taskId = taskId, epochDay = epochDay),
+                    )
+                } else {
+                    taskCompletionDao.deleteForDay(taskId = taskId, epochDay = epochDay)
+                }
             } else {
-                taskCompletionDao.deleteForDay(taskId = taskId, epochDay = epochDay)
+                taskDao.setCompleted(taskId = taskId, completed = completed)
             }
-        } else {
-            taskDao.setCompleted(taskId = taskId, completed = completed)
         }
     }
 
@@ -228,11 +239,12 @@ class TaskRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteTask(taskId: Long) {
-        val oldSoundUri = taskDao.getById(taskId)?.soundUri
-        database.withTransaction {
+        val oldSoundUri = database.withTransaction {
+            val sound = taskDao.getById(taskId)?.soundUri
             taskCompletionDao.deleteForTask(taskId)
             taskExclusionDao.deleteForTask(taskId)
             taskDao.deleteById(taskId)
+            sound
         }
         cleanupUnusedSoundFile(oldSoundUri, taskId)
     }
@@ -245,13 +257,28 @@ class TaskRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteRepeatingTaskFromDay(taskId: Long, fromEpochDay: Long) {
-        val existing = taskDao.getById(taskId) ?: return
-        val newEnd = fromEpochDay - 1L
-        if (newEnd < existing.epochDay) {
-            deleteTask(taskId)
-        } else {
+        var deletedSoundUri: String? = null
+        database.withTransaction {
+            val existing = taskDao.getById(taskId) ?: return@withTransaction
+            val newEnd = fromEpochDay - 1L
             val effectiveEnd = existing.repeatEndEpochDay?.let { minOf(it, newEnd) } ?: newEnd
-            taskDao.updateRepeatEndEpochDay(taskId = taskId, endEpochDay = effectiveEnd)
+            val excluded = taskExclusionDao.getExcludedEpochDaysForTask(taskId).toSet()
+            val truncated = existing.toDomain(excluded).copy(repeatEndEpochDay = effectiveEnd)
+            val hasRemainingOccurrence = effectiveEnd >= existing.epochDay &&
+                truncated.nextOccurrenceOnOrAfter(LocalDate.ofEpochDay(existing.epochDay)) != null
+            if (!hasRemainingOccurrence) {
+                deletedSoundUri = existing.soundUri
+                taskCompletionDao.deleteForTask(taskId)
+                taskExclusionDao.deleteForTask(taskId)
+                taskDao.deleteById(taskId)
+            } else {
+                taskDao.updateRepeatEndEpochDay(taskId = taskId, endEpochDay = effectiveEnd)
+                taskCompletionDao.deleteForTaskAfterDay(taskId = taskId, epochDay = effectiveEnd)
+                taskExclusionDao.deleteForTaskAfterDay(taskId = taskId, epochDay = effectiveEnd)
+            }
+        }
+        if (deletedSoundUri != null) {
+            cleanupUnusedSoundFile(deletedSoundUri, taskId)
         }
     }
 
@@ -362,7 +389,7 @@ class TaskRepositoryImpl @Inject constructor(
             colorArgb = colorArgb,
             repeatRule = repeatRule.name,
             repeatDaysMask = repeatDaysMask,
-            repeatEndEpochDay = repeatEndEpochDay,
+            repeatEndEpochDay = if (repeatRule == SpecialDayRepeat.NONE) null else repeatEndEpochDay,
             itemType = itemType.name,
             isCheckable = effectiveCheckable,
             createdAtMillis = createdAtMillis,

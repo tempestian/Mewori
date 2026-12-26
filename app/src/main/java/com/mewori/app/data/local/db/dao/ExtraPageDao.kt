@@ -28,7 +28,7 @@ interface ExtraPageDao {
     @Query(
         """
         SELECT id, epoch_day, note_text FROM extra_pages
-        WHERE TRIM(note_text) != ''
+        WHERE TRIM(note_text, ' ' || char(9) || char(10) || char(13)) != ''
         ORDER BY epoch_day DESC, page_index ASC
         """,
     )
@@ -44,7 +44,7 @@ interface ExtraPageDao {
         """
         SELECT DISTINCT epoch_day FROM extra_pages
         WHERE epoch_day BETWEEN :startEpochDay AND :endEpochDay
-          AND (TRIM(note_text) != '' OR (TRIM(strokes_json) != '' AND TRIM(strokes_json) != '[]'))
+          AND (TRIM(note_text, ' ' || char(9) || char(10) || char(13)) != '' OR (TRIM(strokes_json, ' ' || char(9) || char(10) || char(13)) != '' AND TRIM(strokes_json, ' ' || char(9) || char(10) || char(13)) != '[]'))
         """
     )
     fun observeEpochDaysWithExtraPages(

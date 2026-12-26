@@ -29,4 +29,7 @@ interface TaskExclusionDao {
 
     @Query("DELETE FROM task_exclusions WHERE task_id = :taskId")
     suspend fun deleteForTask(taskId: Long)
+
+    @Query("DELETE FROM task_exclusions WHERE task_id = :taskId AND epoch_day > :epochDay")
+    suspend fun deleteForTaskAfterDay(taskId: Long, epochDay: Long)
 }

@@ -19,11 +19,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
 import java.io.IOException
 import javax.inject.Inject
@@ -37,6 +38,15 @@ class UserPreferencesDataStore @Inject constructor(
     private val prefsScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val preferencesFlow: Flow<UserPreferences> = dataStore.data
+        .retryWhen { cause, attempt ->
+            if (cause is IOException) {
+                emit(emptyPreferences())
+                delay(250L * (attempt + 1).coerceAtMost(20))
+                true
+            } else {
+                false
+            }
+        }
         .onEach { raw ->
             if (BackupManager.isRestartPending) return@onEach
             val parsed = parsePreferences(raw)
@@ -58,13 +68,6 @@ class UserPreferencesDataStore @Inject constructor(
             }
             if (ThemePrefsCache.readUse24HourTime(appContext) != parsed.use24HourTime) {
                 ThemePrefsCache.saveUse24HourTime(appContext, parsed.use24HourTime)
-            }
-        }
-        .catch { exception ->
-            if (exception is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw exception
             }
         }
         .map { prefs -> parsePreferences(prefs) }

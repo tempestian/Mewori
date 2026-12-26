@@ -30,7 +30,7 @@ interface DailyPageDao {
         """
         SELECT epoch_day FROM daily_pages
         WHERE epoch_day BETWEEN :startEpochDay AND :endEpochDay
-          AND (TRIM(note_text) != '' OR background_image_uri IS NOT NULL OR mood IS NOT NULL)
+          AND (TRIM(note_text, ' ' || char(9) || char(10) || char(13)) != '' OR background_image_uri IS NOT NULL OR mood IS NOT NULL)
         """
     )
     fun observeEpochDaysWithNotes(
@@ -64,6 +64,9 @@ interface DailyPageDao {
 
     @Upsert
     suspend fun upsert(page: DailyPageEntity)
+
+    @Query("UPDATE daily_pages SET mood = NULL, updated_at_millis = :updatedAtMillis WHERE epoch_day = :epochDay AND mood IS NOT NULL")
+    suspend fun clearMoodIfPresent(epochDay: Long, updatedAtMillis: Long)
 
     @Query("DELETE FROM daily_pages WHERE epoch_day = :epochDay")
     suspend fun deleteByEpochDay(epochDay: Long)

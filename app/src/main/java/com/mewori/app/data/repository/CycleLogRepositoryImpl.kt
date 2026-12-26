@@ -117,10 +117,12 @@ class CycleLogRepositoryImpl @Inject constructor(
 
     override suspend fun updateDuration(logId: Long, durationDays: Int) {
         val clampedDuration = durationDays.coerceIn(2, 10)
-        val existing = cycleLogDao.getById(logId) ?: return
-        cycleLogDao.upsert(existing.copy(durationDays = clampedDuration))
-        val updated = cycleLogDao.getAll().map { it.toDomain() }
-        if (updated.firstOrNull()?.id == logId) {
+        val isLatestLog = database.withTransaction {
+            val existing = cycleLogDao.getById(logId) ?: return@withTransaction false
+            cycleLogDao.upsert(existing.copy(durationDays = clampedDuration))
+            cycleLogDao.getAll().firstOrNull()?.id == logId
+        }
+        if (isLatestLog) {
             userPreferencesDataStore.setPeriodDurationDays(clampedDuration)
         }
     }

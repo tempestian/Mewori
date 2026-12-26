@@ -19,6 +19,7 @@ import com.mewori.app.domain.model.ExtraPage
 import com.mewori.app.domain.model.MediaAttachment
 import com.mewori.app.domain.model.MediaType
 import com.mewori.app.domain.model.PlacedSticker
+import com.mewori.app.domain.model.StickerSurfaceType
 import com.mewori.app.domain.model.VoiceNoteItem
 import com.mewori.app.domain.repository.ExtraPageRepository
 import com.mewori.app.domain.repository.MediaAttachmentRepository
@@ -26,8 +27,10 @@ import com.mewori.app.domain.repository.PageDrawingRepository
 import com.mewori.app.domain.repository.StickerRepository
 import com.mewori.app.domain.repository.VoiceNoteRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
@@ -179,24 +182,29 @@ class VoiceNoteRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteVoiceNote(item: VoiceNoteItem) {
-        voiceNoteDao.deleteById(item.id)
-        LocalPhotoStorage.deleteLocalFiles(appContext, item.filePath)
+        withContext(NonCancellable) {
+            voiceNoteDao.deleteById(item.id)
+            LocalPhotoStorage.deleteLocalFiles(appContext, item.filePath)
+        }
     }
 
     override suspend fun deleteVoiceNotesForPage(epochDay: Long, pageIndex: Int) {
-        val paths = database.withTransaction {
-            val items = voiceNoteDao.getByPage(epochDay, pageIndex)
-            voiceNoteDao.deleteByPage(epochDay, pageIndex)
-            items.map { it.filePath }
-        }
-        if (paths.isNotEmpty()) {
-            LocalPhotoStorage.deleteLocalFiles(appContext, *paths.toTypedArray())
+        withContext(NonCancellable) {
+            val paths = database.withTransaction {
+                val items = voiceNoteDao.getByPage(epochDay, pageIndex)
+                voiceNoteDao.deleteByPage(epochDay, pageIndex)
+                items.map { it.filePath }
+            }
+            if (paths.isNotEmpty()) {
+                LocalPhotoStorage.deleteLocalFiles(appContext, *paths.toTypedArray())
+            }
         }
     }
 }
 
 @Singleton
 class ExtraPageRepositoryImpl @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val database: MeworiDatabase,
     private val extraPageDao: ExtraPageDao,
 ) : ExtraPageRepository {
@@ -265,7 +273,25 @@ class ExtraPageRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deletePage(epochDay: Long, pageIndex: Int) {
-        extraPageDao.deletePage(epochDay, pageIndex)
+        withContext(NonCancellable) {
+            val filesToDelete = database.withTransaction {
+                val mediaItems = database.mediaAttachmentDao().getByPage(epochDay, pageIndex)
+                val voiceItems = database.voiceNoteDao().getByPage(epochDay, pageIndex)
+                extraPageDao.deletePage(epochDay, pageIndex)
+                database.stickerPlacementDao().deleteByPage(
+                    epochDay = epochDay,
+                    pageIndex = pageIndex,
+                    surfaceType = StickerSurfaceType.DAILY_PAGE.name,
+                )
+                database.mediaAttachmentDao().deleteByPage(epochDay, pageIndex)
+                database.voiceNoteDao().deleteByPage(epochDay, pageIndex)
+                mediaItems.flatMap { listOfNotNull(it.filePath, it.thumbnailPath) } +
+                    voiceItems.map { it.filePath }
+            }
+            if (filesToDelete.isNotEmpty()) {
+                LocalPhotoStorage.deleteLocalFiles(appContext, *filesToDelete.toTypedArray())
+            }
+        }
     }
 }
 
@@ -329,18 +355,22 @@ class MediaAttachmentRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteAttachment(item: MediaAttachment) {
-        mediaAttachmentDao.deleteById(item.id)
-        LocalPhotoStorage.deleteLocalFiles(appContext, item.filePath, item.thumbnailPath)
+        withContext(NonCancellable) {
+            mediaAttachmentDao.deleteById(item.id)
+            LocalPhotoStorage.deleteLocalFiles(appContext, item.filePath, item.thumbnailPath)
+        }
     }
 
     override suspend fun deleteAttachmentsForPage(epochDay: Long, pageIndex: Int) {
-        val paths = database.withTransaction {
-            val items = mediaAttachmentDao.getByPage(epochDay, pageIndex)
-            mediaAttachmentDao.deleteByPage(epochDay, pageIndex)
-            items.flatMap { listOfNotNull(it.filePath, it.thumbnailPath) }
-        }
-        if (paths.isNotEmpty()) {
-            LocalPhotoStorage.deleteLocalFiles(appContext, *paths.toTypedArray())
+        withContext(NonCancellable) {
+            val paths = database.withTransaction {
+                val items = mediaAttachmentDao.getByPage(epochDay, pageIndex)
+                mediaAttachmentDao.deleteByPage(epochDay, pageIndex)
+                items.flatMap { listOfNotNull(it.filePath, it.thumbnailPath) }
+            }
+            if (paths.isNotEmpty()) {
+                LocalPhotoStorage.deleteLocalFiles(appContext, *paths.toTypedArray())
+            }
         }
     }
 }

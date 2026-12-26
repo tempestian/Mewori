@@ -1,10 +1,15 @@
 package com.mewori.app.data.repository
 
+import android.content.Context
 import androidx.room.withTransaction
+import com.mewori.app.core.util.LocalPhotoStorage
 import com.mewori.app.data.local.db.MeworiDatabase
 import com.mewori.app.data.local.db.dao.DiaryEntryDao
 import com.mewori.app.data.local.db.dao.DiaryExtraPageDao
 import com.mewori.app.data.local.db.dao.DiaryReferenceDao
+import com.mewori.app.data.local.db.dao.MediaAttachmentDao
+import com.mewori.app.data.local.db.dao.StickerPlacementDao
+import com.mewori.app.data.local.db.dao.VoiceNoteDao
 import com.mewori.app.data.local.db.entity.DiaryEntryEntity
 import com.mewori.app.data.local.db.entity.DiaryExtraPageEntity
 import com.mewori.app.data.local.db.entity.DiaryReferenceEntity
@@ -12,21 +17,29 @@ import com.mewori.app.domain.model.DailyMood
 import com.mewori.app.domain.model.DiaryEntry
 import com.mewori.app.domain.model.DiaryExtraPage
 import com.mewori.app.domain.model.DiaryReference
+import com.mewori.app.domain.model.StickerSurfaceType
 import com.mewori.app.domain.repository.DailyPageRepository
 import com.mewori.app.domain.repository.DiaryRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class DiaryRepositoryImpl @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val database: MeworiDatabase,
     private val diaryEntryDao: DiaryEntryDao,
     private val diaryExtraPageDao: DiaryExtraPageDao,
     private val diaryReferenceDao: DiaryReferenceDao,
+    private val stickerPlacementDao: StickerPlacementDao,
+    private val mediaAttachmentDao: MediaAttachmentDao,
+    private val voiceNoteDao: VoiceNoteDao,
     private val dailyPageRepository: DailyPageRepository,
 ) : DiaryRepository {
 
@@ -107,6 +120,7 @@ class DiaryRepositoryImpl @Inject constructor(
 
     override suspend fun saveEntry(entry: DiaryEntry) {
         val now = System.currentTimeMillis()
+        var pendingMoodToSet: String? = null
         database.withTransaction {
             val existing = diaryEntryDao.getByEpochDay(entry.epochDay)
             if (entry.isBlank) {
@@ -128,10 +142,14 @@ class DiaryRepositoryImpl @Inject constructor(
                 ),
             )
             if (newMoodId != null && (existing == null || existing.mood != newMoodId)) {
-                dailyPageRepository.updateMood(entry.epochDay, newMoodId)
+                pendingMoodToSet = newMoodId
             } else if (existing?.mood != null && newMoodId == null) {
                 dailyPageRepository.updateMood(entry.epochDay, null)
             }
+        }
+        val moodToSync = pendingMoodToSet
+        if (moodToSync != null) {
+            dailyPageRepository.updateMood(entry.epochDay, moodToSync)
         }
     }
 
@@ -167,16 +185,42 @@ class DiaryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteExtraPage(epochDay: Long, pageIndex: Int) {
-        diaryExtraPageDao.deleteByDayAndIndex(epochDay, pageIndex)
+        database.withTransaction {
+            diaryExtraPageDao.deleteByDayAndIndex(epochDay, pageIndex)
+            stickerPlacementDao.deleteByPage(
+                epochDay = epochDay,
+                pageIndex = -(1 + pageIndex),
+                surfaceType = StickerSurfaceType.DIARY.name,
+            )
+        }
     }
 
     override suspend fun deleteEntry(epochDay: Long) {
-        database.withTransaction {
-            diaryEntryDao.deleteByEpochDay(epochDay)
-            diaryExtraPageDao.deleteAllForDay(epochDay)
-            diaryReferenceDao.deleteForDay(epochDay)
-            dailyPageRepository.updateMood(epochDay, null)
+        withContext(NonCancellable) {
+            val filesToDelete = database.withTransaction {
+                val existingEntry = diaryEntryDao.getByEpochDay(epochDay)
+                val mediaItems = mediaAttachmentDao.getByPage(epochDay, DIARY_PAGE_INDEX)
+                val voiceItems = voiceNoteDao.getByPage(epochDay, DIARY_PAGE_INDEX)
+                diaryEntryDao.deleteByEpochDay(epochDay)
+                diaryExtraPageDao.deleteAllForDay(epochDay)
+                diaryReferenceDao.deleteForDay(epochDay)
+                stickerPlacementDao.deleteAllForDayAndSurface(epochDay, StickerSurfaceType.DIARY.name)
+                mediaAttachmentDao.deleteByPage(epochDay, DIARY_PAGE_INDEX)
+                voiceNoteDao.deleteByPage(epochDay, DIARY_PAGE_INDEX)
+                if (existingEntry?.mood != null) {
+                    dailyPageRepository.updateMood(epochDay, null)
+                }
+                mediaItems.flatMap { listOfNotNull(it.filePath, it.thumbnailPath) } +
+                    voiceItems.map { it.filePath }
+            }
+            if (filesToDelete.isNotEmpty()) {
+                LocalPhotoStorage.deleteLocalFiles(appContext, *filesToDelete.toTypedArray())
+            }
         }
+    }
+
+    private companion object {
+        const val DIARY_PAGE_INDEX = -1
     }
 
     private fun DiaryExtraPageEntity.toDomain(): DiaryExtraPage {

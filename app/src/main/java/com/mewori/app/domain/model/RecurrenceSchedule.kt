@@ -76,7 +76,7 @@ data class RecurrenceSchedule(
         while (attempts < MAX_EXCLUSION_SKIPS) {
             val candidate = nextRawStartOccurrenceOnOrAfter(cursor) ?: return null
             val candidateEpoch = candidate.toEpochDay()
-            if (repeatEndEpochDay != null && candidateEpoch > repeatEndEpochDay) {
+            if (repeatRule != SpecialDayRepeat.NONE && repeatEndEpochDay != null && candidateEpoch > repeatEndEpochDay) {
                 return null
             }
             if (repeatRule == SpecialDayRepeat.NONE || candidateEpoch !in excludedEpochDays) {
@@ -153,7 +153,7 @@ data class RecurrenceSchedule(
 
     private fun isStartEligible(candidateStart: LocalDate): Boolean {
         val epoch = candidateStart.toEpochDay()
-        if (repeatEndEpochDay != null && epoch > repeatEndEpochDay) return false
+        if (repeatRule != SpecialDayRepeat.NONE && repeatEndEpochDay != null && epoch > repeatEndEpochDay) return false
         if (repeatRule != SpecialDayRepeat.NONE && epoch in excludedEpochDays) return false
         return true
     }

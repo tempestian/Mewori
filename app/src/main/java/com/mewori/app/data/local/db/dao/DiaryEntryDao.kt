@@ -25,7 +25,7 @@ interface DiaryEntryDao {
         """
         SELECT DISTINCT epoch_day FROM diary_entries
         WHERE epoch_day BETWEEN :startEpochDay AND :endEpochDay
-          AND (TRIM(title) != '' OR TRIM(content) != '' OR mood IS NOT NULL)
+          AND (TRIM(title, ' ' || char(9) || char(10) || char(13)) != '' OR TRIM(content, ' ' || char(9) || char(10) || char(13)) != '' OR mood IS NOT NULL)
         """
     )
     fun observeEpochDaysWithDiaryEntries(

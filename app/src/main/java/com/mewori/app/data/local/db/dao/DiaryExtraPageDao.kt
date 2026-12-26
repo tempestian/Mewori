@@ -33,7 +33,7 @@ interface DiaryExtraPageDao {
     @Query(
         "SELECT DISTINCT epoch_day FROM diary_extra_pages " +
             "WHERE epoch_day BETWEEN :startEpochDay AND :endEpochDay " +
-            "AND TRIM(content) != ''",
+            "AND TRIM(content, ' ' || char(9) || char(10) || char(13)) != ''",
     )
     fun observeEpochDaysWithDiaryExtraPages(startEpochDay: Long, endEpochDay: Long): Flow<List<Long>>
 

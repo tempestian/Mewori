@@ -112,7 +112,11 @@ class DailyPageRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateMood(epochDay: Long, moodId: String?) {
-        updatePage(epochDay) { it.copy(mood = moodId) }
+        if (moodId == null) {
+            dailyPageDao.clearMoodIfPresent(epochDay, System.currentTimeMillis())
+        } else {
+            updatePage(epochDay) { it.copy(mood = moodId) }
+        }
     }
 
     private suspend fun updatePage(

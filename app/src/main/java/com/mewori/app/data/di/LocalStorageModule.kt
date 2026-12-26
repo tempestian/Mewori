@@ -2,7 +2,9 @@ package com.mewori.app.data.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import com.mewori.app.data.local.db.DatabaseMigrations
@@ -33,6 +35,9 @@ import javax.inject.Singleton
 
 private val Context.meworiPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "mewori_preferences",
+    corruptionHandler = ReplaceFileCorruptionHandler(
+        produceNewData = { emptyPreferences() },
+    ),
 )
 
 @Module
