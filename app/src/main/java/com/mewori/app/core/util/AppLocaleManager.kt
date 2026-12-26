@@ -47,7 +47,7 @@ object AppLocaleManager {
         }
         val tag = readLanguageTag(base)
         val locale = if (tag.isNullOrBlank()) {
-            Resources.getSystem().configuration.locales[0] ?: Locale.getDefault()
+            systemLocale()
         } else {
             Locale.forLanguageTag(tag)
         }
@@ -63,7 +63,7 @@ object AppLocaleManager {
         saveLanguageTag(context, tag)
 
         val targetLocale = if (tag.isNullOrBlank()) {
-            Resources.getSystem().configuration.locales[0] ?: Locale.getDefault()
+            systemLocale()
         } else {
             Locale.forLanguageTag(tag)
         }
@@ -86,7 +86,7 @@ object AppLocaleManager {
         saveLanguageTagSync(context, tag)
 
         val targetLocale = if (tag.isNullOrBlank()) {
-            Resources.getSystem().configuration.locales[0] ?: Locale.getDefault()
+            systemLocale()
         } else {
             Locale.forLanguageTag(tag)
         }
@@ -121,20 +121,24 @@ object AppLocaleManager {
             if (appLocales != null && !appLocales.isEmpty) {
                 appLocales[0]
             } else {
-                Resources.getSystem().configuration.locales[0] ?: Locale.getDefault()
+                systemLocale()
             }
         } else {
             val tag = readLanguageTag(base)
             if (!tag.isNullOrBlank()) {
                 Locale.forLanguageTag(tag)
             } else {
-                Resources.getSystem().configuration.locales[0] ?: Locale.getDefault()
+                systemLocale()
             }
         }
         val config = Configuration(base.resources.configuration)
         config.setLocale(locale)
         config.setLayoutDirection(locale)
         return base.createConfigurationContext(config)
+    }
+
+    fun systemLocale(): Locale {
+        return Resources.getSystem().configuration.locales[0] ?: Locale.getDefault()
     }
 
     fun resolveWidgetLocale(localizedContext: Context): Locale {

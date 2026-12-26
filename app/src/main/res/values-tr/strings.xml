@@ -318,6 +318,7 @@
     <string name="settings_theme_light">Açık</string>
     <string name="settings_theme_dark">Koyu</string>
     <string name="settings_language_title">Dil</string>
+    <string name="settings_language_desc">Mewori için görüntüleme dilini seçin.</string>
     <string name="settings_language_system">Sistem Dili</string>
     <string name="settings_default_font_title">Varsayılan Yazı Tipi</string>
     <string name="settings_default_font_desc">Yeni oluşturulan günlük sayfalarda otomatik kullanılır.</string>

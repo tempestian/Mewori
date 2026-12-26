@@ -633,7 +633,7 @@ object MeworiDateFormatter {
     }
 
     fun formatDayNumber(date: LocalDate, calendarSystem: CalendarSystem): String {
-        return "%02d".format(dayOfMonth(date, calendarSystem))
+        return String.format(Locale.US, "%02d", dayOfMonth(date, calendarSystem))
     }
 
     fun formatWeekdayShort(dayOfWeek: DayOfWeek, locale: Locale): String {

@@ -16,6 +16,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -57,8 +59,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -72,6 +77,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -86,6 +92,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -159,6 +166,7 @@ fun SettingsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var showPeriodDatePicker by remember { mutableStateOf(false) }
+    var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
     var pickingColorTarget by remember { mutableStateOf<String?>(null) }
     var showExportPasswordDialog by remember { mutableStateOf(false) }
     var pendingExportRequiresEncryption by rememberSaveable { mutableStateOf(false) }
@@ -643,40 +651,60 @@ fun SettingsScreen(
 
                 HorizontalDivider(color = colors.paperLine)
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = stringResource(id = R.string.settings_language_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.inkPrimary,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                val selectedLanguage = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    systemEffectiveLanguage
+                } else {
+                    prefs.appLanguage
+                }
+                val selectedLanguageLabel = selectedLanguage.nativeLabel
+                    ?: stringResource(id = R.string.settings_language_system)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(role = Role.Button) { showLanguagePicker = true }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(colors.sakuraSoft),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        val languages = listOf(
-                            AppLanguage.SYSTEM to stringResource(id = R.string.settings_language_system),
-                            AppLanguage.TURKISH to "Türkçe",
-                            AppLanguage.ENGLISH to "English",
-                            AppLanguage.GERMAN to "Deutsch",
+                        Icon(
+                            imageVector = Icons.Outlined.Language,
+                            contentDescription = null,
+                            tint = colors.sakuraDeep,
+                            modifier = Modifier.size(20.dp),
                         )
-                        val selectedLanguage = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            systemEffectiveLanguage
-                        } else {
-                            prefs.appLanguage
-                        }
-                        languages.forEach { (language, label) ->
-                            FilterChip(
-                                selected = selectedLanguage == language,
-                                onClick = {
-                                    systemEffectiveLanguage = language
-                                    AppLocaleManager.applyLanguage(context, language.tag)
-                                    viewModel.onAppLanguageChange(language)
-                                },
-                                label = { Text(text = label) },
-                                colors = chipColors,
-                            )
-                        }
                     }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.settings_language_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.inkPrimary,
+                        )
+                        Text(
+                            text = selectedLanguageLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = colors.inkMuted,
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
             }
 
@@ -1867,6 +1895,162 @@ fun SettingsScreen(
                     }
                 },
             )
+        }
+
+        if (showLanguagePicker) {
+            val selectedLanguage = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                systemEffectiveLanguage
+            } else {
+                prefs.appLanguage
+            }
+            LanguagePickerBottomSheet(
+                selectedLanguage = selectedLanguage,
+                currentLocale = currentLocale,
+                onSelectLanguage = { language ->
+                    showLanguagePicker = false
+                    systemEffectiveLanguage = language
+                    AppLocaleManager.applyLanguage(context, language.tag)
+                    viewModel.onAppLanguageChange(language)
+                },
+                onDismiss = { showLanguagePicker = false },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguagePickerBottomSheet(
+    selectedLanguage: AppLanguage,
+    currentLocale: Locale,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MeworiThemeTokens.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val languages = remember { AppLanguage.selectableLanguages }
+    val systemLanguageCaption = remember(currentLocale) {
+        AppLocaleManager.systemLocale()
+            .getDisplayName(currentLocale)
+            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(currentLocale) else it.toString() }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.paperSurface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(id = R.string.settings_language_title),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.inkPrimary,
+                )
+                Text(
+                    text = stringResource(id = R.string.settings_language_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkSecondary,
+                )
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(
+                    items = languages,
+                    key = { it.name },
+                ) { language ->
+                    val isSelected = language == selectedLanguage
+                    val primaryLabel = language.nativeLabel
+                        ?: stringResource(id = R.string.settings_language_system)
+                    val secondaryLabel = remember(language, currentLocale, primaryLabel, systemLanguageCaption) {
+                        if (language == AppLanguage.SYSTEM) {
+                            systemLanguageCaption.takeIf { it.isNotBlank() && !it.equals(primaryLabel, ignoreCase = true) }
+                        } else {
+                            val tag = language.tag ?: return@remember null
+                            val localizedName = Locale.forLanguageTag(tag)
+                                .getDisplayName(currentLocale)
+                                .replaceFirstChar { if (it.isLowerCase()) it.titlecase(currentLocale) else it.toString() }
+                            localizedName.takeIf { it.isNotBlank() && !it.equals(primaryLabel, ignoreCase = true) }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) colors.sakuraSoft else colors.paperElevated,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) colors.sakuraDeep else colors.paperLine,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = { onSelectLanguage(language) },
+                            ),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = primaryLabel,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = if (isSelected) colors.sakuraDeep else colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (secondaryLabel != null) {
+                                    Text(
+                                        text = secondaryLabel,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = colors.sakuraDeep,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

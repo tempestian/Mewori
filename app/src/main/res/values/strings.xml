@@ -318,6 +318,7 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_language_title">Language</string>
+    <string name="settings_language_desc">Choose the display language for Mewori.</string>
     <string name="settings_language_system">System Default</string>
     <string name="settings_default_font_title">Default Font</string>
     <string name="settings_default_font_desc">Used automatically on new daily pages.</string>

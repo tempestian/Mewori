@@ -201,17 +201,81 @@ enum class CalendarSystem {
     }
 }
 
-enum class AppLanguage(val tag: String?) {
-    SYSTEM(null),
-    TURKISH("tr"),
-    ENGLISH("en"),
-    GERMAN("de");
+enum class AppLanguage(
+    val tag: String?,
+    val nativeLabel: String?,
+    private val resourceDirOverride: String? = null,
+) {
+    SYSTEM(tag = null, nativeLabel = null),
+    TURKISH(tag = "tr", nativeLabel = "Türkçe"),
+    ENGLISH(tag = "en", nativeLabel = "English", resourceDirOverride = "values"),
+    GERMAN(tag = "de", nativeLabel = "Deutsch");
+
+    val androidResDirName: String?
+        get() {
+            if (resourceDirOverride != null) return resourceDirOverride
+            val canonical = tag ?: return null
+            val parts = canonical.split('-')
+            return when (parts.size) {
+                1 -> "values-${parts[0].lowercase(java.util.Locale.ROOT)}"
+                2 -> "values-${parts[0].lowercase(java.util.Locale.ROOT)}-r${parts[1].uppercase(java.util.Locale.ROOT)}"
+                else -> "values-b+${parts.joinToString("+")}"
+            }
+        }
 
     companion object {
+        private val LEGACY_ISO_LANGUAGE_MAP = mapOf(
+            "in" to "id",
+            "iw" to "he",
+            "ji" to "yi",
+        )
+
+        val explicitLanguages: List<AppLanguage>
+            get() = entries
+                .filter { it != SYSTEM }
+                .sortedBy { it.nativeLabel?.lowercase(java.util.Locale.ROOT).orEmpty() }
+
+        val selectableLanguages: List<AppLanguage>
+            get() = listOf(SYSTEM) + explicitLanguages
+
+        fun normalizeTag(raw: String?): String? {
+            if (raw.isNullOrBlank()) return null
+            val parts = raw.trim()
+                .replace('_', '-')
+                .split('-')
+                .filter { it.isNotBlank() }
+            if (parts.isEmpty()) return null
+            val rawLang = parts[0].lowercase(java.util.Locale.ROOT)
+            val lang = LEGACY_ISO_LANGUAGE_MAP[rawLang] ?: rawLang
+            val region = parts.drop(1).firstOrNull { part ->
+                (part.length == 2 && part.all { it.isLetter() }) ||
+                    (part.length == 3 && part.all { it.isDigit() })
+            }?.uppercase(java.util.Locale.ROOT)
+            return if (region != null) "$lang-$region" else lang
+        }
+
+        internal fun resolveTag(
+            raw: String?,
+            candidates: List<Pair<String, AppLanguage>>,
+        ): AppLanguage {
+            val normalized = normalizeTag(raw) ?: return SYSTEM
+            candidates.firstOrNull { (candidateTag, _) ->
+                normalizeTag(candidateTag) == normalized
+            }?.let { return it.second }
+
+            val primary = normalized.substringBefore('-')
+            candidates.firstOrNull { (candidateTag, _) ->
+                normalizeTag(candidateTag)?.substringBefore('-') == primary
+            }?.let { return it.second }
+
+            return SYSTEM
+        }
+
         fun fromTag(tag: String?): AppLanguage {
-            if (tag.isNullOrBlank()) return SYSTEM
-            val primary = tag.trim().lowercase().substringBefore('-').substringBefore('_')
-            return entries.firstOrNull { it.tag == primary } ?: SYSTEM
+            return resolveTag(
+                raw = tag,
+                candidates = entries.mapNotNull { lang -> lang.tag?.let { it to lang } },
+            )
         }
     }
 }
