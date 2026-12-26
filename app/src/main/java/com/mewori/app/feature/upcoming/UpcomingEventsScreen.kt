@@ -706,22 +706,23 @@ fun UpcomingEventsScreen(
                                 ),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
+                                val targetEpoch = entry.epochDay
                                 HabitRowItem(
                                     entry = entry,
                                     onToggleYesNo = {
                                         if (uiState.pageTurnSoundEnabled && !entry.isDone) {
                                             soundPlayer.playCheckComplete()
                                         }
-                                        viewModel.onToggleHabitYesNo(habit.id, todayEpoch)
+                                        viewModel.onToggleHabitYesNo(habit.id, targetEpoch)
                                     },
                                     onAdjustCount = { delta ->
-                                        viewModel.onAdjustHabitCount(habit.id, delta, todayEpoch)
+                                        viewModel.onAdjustHabitCount(habit.id, delta, targetEpoch)
                                     },
                                     onSetCountValue = { value ->
-                                        viewModel.onSetHabitCount(habit.id, value, todayEpoch)
+                                        viewModel.onSetHabitCount(habit.id, value, targetEpoch)
                                     },
                                     onSetStatus = { status, label ->
-                                        viewModel.onSetHabitStatus(habit.id, status, label, todayEpoch)
+                                        viewModel.onSetHabitStatus(habit.id, status, label, targetEpoch)
                                     },
                                     onOpenDetails = { viewModel.onOpenHabitDetail(habit.id) },
                                     onEditClick = { viewModel.onOpenEditHabitEditor(habit) },
@@ -971,10 +972,26 @@ fun UpcomingEventsScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    val repeatLabel = repeatDisplayLabel(
-                                        archivedHabit.effectiveRepeatRule,
-                                        archivedHabit.selectedWeekdays,
-                                    )
+                                    val repeatLabel = if (archivedHabit.isFlexible) {
+                                        when (archivedHabit.frequencyMode) {
+                                            com.mewori.app.domain.model.HabitFrequencyMode.FLEXIBLE_WEEKLY ->
+                                                stringResource(
+                                                    id = R.string.habit_freq_weekly_short,
+                                                    archivedHabit.effectiveFrequencyTargetCount,
+                                                )
+                                            com.mewori.app.domain.model.HabitFrequencyMode.FLEXIBLE_MONTHLY ->
+                                                stringResource(
+                                                    id = R.string.habit_freq_monthly_short,
+                                                    archivedHabit.effectiveFrequencyTargetCount,
+                                                )
+                                            com.mewori.app.domain.model.HabitFrequencyMode.FIXED_SCHEDULE -> ""
+                                        }
+                                    } else {
+                                        repeatDisplayLabel(
+                                            archivedHabit.effectiveRepeatRule,
+                                            archivedHabit.selectedWeekdays,
+                                        )
+                                    }
                                     if (repeatLabel.isNotEmpty()) {
                                         Text(
                                             text = repeatLabel,

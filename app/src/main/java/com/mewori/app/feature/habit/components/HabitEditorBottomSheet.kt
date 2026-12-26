@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +73,7 @@ import com.mewori.app.domain.model.HabitFrequencyMode
 import com.mewori.app.domain.model.HabitItem
 import com.mewori.app.domain.model.HabitTargetType
 import com.mewori.app.domain.model.HabitType
+import com.mewori.app.domain.model.SpecialDay
 import com.mewori.app.domain.model.SpecialDayRepeat
 import com.mewori.app.feature.dailypage.components.ReminderColorPickerRow
 import com.mewori.app.feature.dailypage.components.SpecialDayRepeatSelector
@@ -104,6 +106,26 @@ data class HabitEditorState(
     val titleError: Boolean = false,
     val targetError: Boolean = false,
 ) {
+    internal fun snapshotKey(): String = listOf(
+        title,
+        notes,
+        habitType.name,
+        targetType.name,
+        targetText,
+        unit,
+        stepText,
+        startEpochDay.toString(),
+        repeatRule.name,
+        repeatDaysMask.toString(),
+        frequencyMode.name,
+        frequencyTargetCount.toString(),
+        colorArgb?.toString().orEmpty(),
+        customStates.joinToString("|") { "${it.label}:${it.countsAsDone}" },
+        alarmEnabled.toString(),
+        alarmHour.toString(),
+        alarmMinute.toString(),
+    ).joinToString("\u001F")
+
     companion object {
         fun fromHabit(habit: HabitItem): HabitEditorState = HabitEditorState(
             isVisible = true,
@@ -117,7 +139,11 @@ data class HabitEditorState(
             stepText = HabitItem.formatValue(habit.effectiveStepValue),
             startEpochDay = habit.startEpochDay,
             repeatRule = habit.effectiveRepeatRule,
-            repeatDaysMask = habit.repeatDaysMask,
+            repeatDaysMask = SpecialDay.effectiveRepeatDaysMask(
+                repeatRule = habit.effectiveRepeatRule,
+                repeatDaysMask = habit.repeatDaysMask,
+                epochDay = habit.startEpochDay,
+            ),
             frequencyMode = habit.frequencyMode,
             frequencyTargetCount = habit.effectiveFrequencyTargetCount,
             colorArgb = habit.colorArgb,
@@ -141,13 +167,13 @@ fun HabitEditorBottomSheet(
     if (!state.isVisible) return
 
     val colors = MeworiThemeTokens.colors
-    val initialSnapshot = remember(state.editingHabitId, state.isVisible) {
-        state.copy(titleError = false, targetError = false)
+    val initialSnapshotKey = rememberSaveable(state.editingHabitId, state.isVisible) {
+        state.snapshotKey()
     }
-    val hasUnsavedChanges = state.copy(titleError = false, targetError = false) != initialSnapshot
+    val hasUnsavedChanges = state.snapshotKey() != initialSnapshotKey
     val latestHasUnsavedChanges by rememberUpdatedState(hasUnsavedChanges)
-    var showDiscardConfirm by remember(state.editingHabitId, state.isVisible) { mutableStateOf(false) }
-    var showStartDatePicker by remember { mutableStateOf(false) }
+    var showDiscardConfirm by rememberSaveable(state.editingHabitId, state.isVisible) { mutableStateOf(false) }
+    var showStartDatePicker by rememberSaveable { mutableStateOf(false) }
     val confirmSheetValueChange = remember(state.editingHabitId, state.isVisible) {
         { targetValue: SheetValue ->
             if (targetValue == SheetValue.Hidden && latestHasUnsavedChanges) {
@@ -162,10 +188,10 @@ fun HabitEditorBottomSheet(
         skipPartiallyExpanded = true,
         confirmValueChange = confirmSheetValueChange,
     )
-    var showTimePicker by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember(state.editingHabitId, state.isVisible) { mutableStateOf(false) }
-    var newCustomStateText by remember(state.editingHabitId, state.isVisible) { mutableStateOf("") }
-    var newCustomStateCountsAsDone by remember(state.editingHabitId, state.isVisible) { mutableStateOf(false) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable(state.editingHabitId, state.isVisible) { mutableStateOf(false) }
+    var newCustomStateText by rememberSaveable(state.editingHabitId, state.isVisible) { mutableStateOf("") }
+    var newCustomStateCountsAsDone by rememberSaveable(state.editingHabitId, state.isVisible) { mutableStateOf(false) }
     val requestDismiss = {
         if (hasUnsavedChanges) {
             showDiscardConfirm = true
@@ -301,7 +327,7 @@ fun HabitEditorBottomSheet(
                             value = state.targetText,
                             onValueChange = { raw ->
                                 val cleaned = raw.replace(',', '.')
-                                if (cleaned.isEmpty() || cleaned.matches(Regex("^\\d*\\.?\\d{0,2}$"))) {
+                                if (cleaned.isEmpty() || (cleaned.length <= 10 && cleaned.matches(Regex("^\\d{0,7}(\\.\\d{0,2})?$")))) {
                                     onStateChange(state.copy(targetText = cleaned, targetError = false))
                                 }
                             },
@@ -337,7 +363,7 @@ fun HabitEditorBottomSheet(
                             value = state.stepText,
                             onValueChange = { raw ->
                                 val cleaned = raw.replace(',', '.')
-                                if (cleaned.isEmpty() || cleaned.matches(Regex("^\\d*\\.?\\d{0,2}$"))) {
+                                if (cleaned.isEmpty() || (cleaned.length <= 10 && cleaned.matches(Regex("^\\d{0,7}(\\.\\d{0,2})?$")))) {
                                     onStateChange(state.copy(stepText = cleaned))
                                 }
                             },
@@ -479,15 +505,31 @@ fun HabitEditorBottomSheet(
                     }
 
                     if (state.frequencyMode == HabitFrequencyMode.FIXED_SCHEDULE) {
-                        SpecialDayRepeatSelector(
+                        val effectiveMask = SpecialDay.effectiveRepeatDaysMask(
                             repeatRule = state.repeatRule,
                             repeatDaysMask = state.repeatDaysMask,
+                            epochDay = state.startEpochDay,
+                        )
+                        SpecialDayRepeatSelector(
+                            repeatRule = state.repeatRule,
+                            repeatDaysMask = effectiveMask,
                             onRepeatChange = { rule ->
-                                onStateChange(state.copy(repeatRule = rule))
+                                val nextMask = if (rule == SpecialDayRepeat.WEEKLY) {
+                                    SpecialDay.effectiveRepeatDaysMask(
+                                        repeatRule = rule,
+                                        repeatDaysMask = state.repeatDaysMask,
+                                        epochDay = state.startEpochDay,
+                                    )
+                                } else {
+                                    0
+                                }
+                                onStateChange(state.copy(repeatRule = rule, repeatDaysMask = nextMask))
                             },
                             onToggleRepeatDay = { bit ->
-                                val nextMask = state.repeatDaysMask xor bit
-                                onStateChange(state.copy(repeatDaysMask = nextMask))
+                                val nextMask = effectiveMask xor bit
+                                if (nextMask != 0) {
+                                    onStateChange(state.copy(repeatDaysMask = nextMask))
+                                }
                             },
                             allowNone = false,
                             modifier = Modifier.fillMaxWidth(),

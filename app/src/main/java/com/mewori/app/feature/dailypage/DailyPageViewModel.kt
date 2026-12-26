@@ -1580,18 +1580,26 @@ class DailyPageViewModel @Inject constructor(
         habitEditorFlow.value = HabitEditorState()
     }
 
+    private var isSavingHabit = false
+
     fun onSaveHabit() {
+        if (isSavingHabit) return
         val current = habitEditorFlow.value
+        isSavingHabit = true
         viewModelScope.launch {
-            when (val result = habitCoordinator.saveFromEditor(current)) {
-                is HabitSaveValidation.Invalid -> {
-                    habitEditorFlow.update {
-                        it.copy(titleError = result.titleError, targetError = result.targetError)
+            try {
+                when (val result = habitCoordinator.saveFromEditor(current)) {
+                    is HabitSaveValidation.Invalid -> {
+                        habitEditorFlow.update {
+                            it.copy(titleError = result.titleError, targetError = result.targetError)
+                        }
+                    }
+                    is HabitSaveValidation.Valid -> {
+                        habitEditorFlow.value = HabitEditorState()
                     }
                 }
-                is HabitSaveValidation.Valid -> {
-                    habitEditorFlow.value = HabitEditorState()
-                }
+            } finally {
+                isSavingHabit = false
             }
         }
     }

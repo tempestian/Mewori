@@ -199,4 +199,27 @@ class HabitStatsCalculatorTest {
         assertEquals(7, strip.size)
         assertTrue(strip.last().isDone)
     }
+
+    @Test
+    fun archivedHabit_preservesScheduledCellsInHeatmapAndRecentStrip() {
+        val today = LocalDate.of(2026, 6, 17)
+        val archived = HabitItem(
+            id = 9L,
+            title = "Old Daily",
+            startEpochDay = today.minusDays(10).toEpochDay(),
+            repeatRule = SpecialDayRepeat.DAILY,
+            isArchived = true,
+        )
+        val stats = HabitStatsCalculator.calculateStats(
+            habit = archived,
+            logs = emptyList(),
+            today = today,
+            historyDays = 14,
+        )
+        val scheduledCells = stats.historyCells.count { it.isScheduled }
+        assertEquals(11, scheduledCells) // start (today-10) through today inclusive
+
+        val strip = HabitStatsCalculator.buildRecentSevenDays(archived, emptyMap(), today)
+        assertEquals(7, strip.count { it.isScheduled })
+    }
 }

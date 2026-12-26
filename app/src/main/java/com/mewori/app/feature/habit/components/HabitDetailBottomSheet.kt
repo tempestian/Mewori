@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,10 +111,10 @@ fun HabitDetailBottomSheet(
     val effectiveAccent = customAccent ?: colors.sakuraDeep
     val effectiveSoft = customAccent?.copy(alpha = if (isDarkTheme) 0.24f else 0.18f) ?: colors.sakuraSoft
 
-    var selectedDayEpoch by remember(habit.id, initialFocusEpochDay) {
+    var selectedDayEpoch by rememberSaveable(habit.id, initialFocusEpochDay) {
         mutableLongStateOf(initialFocusEpochDay)
     }
-    var showValueDialog by remember { mutableStateOf(false) }
+    var showValueDialog by rememberSaveable { mutableStateOf(false) }
 
     val selectedCell = stats.historyCells.firstOrNull { it.epochDay == selectedDayEpoch }
     val selectedLog = stats.logsByEpochDay[selectedDayEpoch]
@@ -126,7 +127,7 @@ fun HabitDetailBottomSheet(
     } else {
         selectedCell?.isOverLimit == true
     }
-    var noteDraft by remember(selectedDayEpoch, persistedNote) { mutableStateOf(persistedNote) }
+    var noteDraft by rememberSaveable(selectedDayEpoch, persistedNote) { mutableStateOf(persistedNote) }
 
     val locale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val calendarSystem = LocalCalendarSystem.current
@@ -545,8 +546,19 @@ fun HabitDetailBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                val isEffectivelyDoneChipSelected = if (habit.habitType == HabitType.COUNTABLE) {
+                    selectedStatus == HabitLogStatus.DONE && habit.isLogEffectivelyDone(selectedLog)
+                } else {
+                    selectedStatus == HabitLogStatus.DONE
+                }
+                val isEffectivelyNotDoneChipSelected = if (habit.habitType == HabitType.COUNTABLE) {
+                    selectedStatus == HabitLogStatus.NOT_DONE ||
+                        (selectedStatus == HabitLogStatus.DONE && !habit.isLogEffectivelyDone(selectedLog))
+                } else {
+                    selectedStatus == HabitLogStatus.NOT_DONE
+                }
                 FilterChip(
-                    selected = selectedStatus == HabitLogStatus.DONE,
+                    selected = isEffectivelyDoneChipSelected,
                     onClick = { onSetStatusForDay(selectedDayEpoch, HabitLogStatus.DONE, null) },
                     label = { Text(text = stringResource(id = R.string.habit_status_done)) },
                     colors = FilterChipDefaults.filterChipColors(
@@ -555,7 +567,7 @@ fun HabitDetailBottomSheet(
                     ),
                 )
                 FilterChip(
-                    selected = selectedStatus == HabitLogStatus.NOT_DONE,
+                    selected = isEffectivelyNotDoneChipSelected,
                     onClick = { onSetStatusForDay(selectedDayEpoch, HabitLogStatus.NOT_DONE, null) },
                     label = { Text(text = stringResource(id = R.string.habit_status_not_done)) },
                     colors = FilterChipDefaults.filterChipColors(

@@ -216,7 +216,9 @@ class HabitCoordinator @Inject constructor(
             val trimmedTitle = state.title.trim()
             val titleInvalid = trimmedTitle.isEmpty()
             val parsedTarget = if (state.habitType == HabitType.COUNTABLE) {
-                state.targetText.toDoubleOrNull()?.takeIf { it > 0.0 }
+                state.targetText.toDoubleOrNull()?.takeIf {
+                    it.isFinite() && it > 0.0 && it <= HabitItem.MAX_COUNTABLE_VALUE
+                }
             } else {
                 1.0
             }
@@ -228,7 +230,9 @@ class HabitCoordinator @Inject constructor(
                 )
             }
             val parsedStep = if (state.habitType == HabitType.COUNTABLE) {
-                state.stepText.toDoubleOrNull()?.takeIf { it > 0.0 } ?: 1.0
+                state.stepText.toDoubleOrNull()?.takeIf {
+                    it.isFinite() && it > 0.0 && it <= HabitItem.MAX_COUNTABLE_VALUE
+                } ?: 1.0
             } else {
                 1.0
             }

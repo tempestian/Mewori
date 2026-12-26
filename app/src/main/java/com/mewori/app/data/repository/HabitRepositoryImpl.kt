@@ -93,7 +93,7 @@ class HabitRepositoryImpl @Inject constructor(
     override fun observeAllActiveHabitsWithTodayStatus(todayEpochDay: Long): Flow<List<HabitDayEntry>> {
         val today = LocalDate.ofEpochDay(todayEpochDay)
         val lookbackStart = today.minusDays(STREAK_LOOKBACK_DAYS).toEpochDay()
-        val lookaheadEnd = today.plusDays(31L).toEpochDay()
+        val lookaheadEnd = today.plusDays(366L).toEpochDay()
         return combine(
             habitDao.observeActive(),
             habitLogDao.observeForRange(lookbackStart, lookaheadEnd),
@@ -107,7 +107,7 @@ class HabitRepositoryImpl @Inject constructor(
                     val habitLogs = logsByHabit[habit.id].orEmpty()
                     val nextDate = habit.nextOccurrenceOnOrAfter(today)
                     val displayEpoch = nextDate?.toEpochDay() ?: todayEpochDay
-                    val dayLog = habitLogs[todayEpochDay]
+                    val dayLog = habitLogs[displayEpoch]
                     val streak = HabitStatsCalculator.calculateCurrentStreak(
                         habit = habit,
                         logsByEpochDay = habitLogs,
@@ -223,13 +223,45 @@ class HabitRepositoryImpl @Inject constructor(
 
     override suspend fun saveHabit(habit: HabitItem): Long {
         return database.withTransaction {
+            val previous = if (habit.id != 0L) habitDao.getById(habit.id)?.toDomain() else null
             val normalized = if (habit.id == 0L && habit.sortOrder == 0) {
                 habit.copy(sortOrder = habitDao.getMaxSortOrder() + 1)
             } else {
                 habit
             }
             val upsertedId = habitDao.upsert(normalized.toEntity())
-            if (upsertedId > 0L) upsertedId else normalized.id
+            val resolvedId = if (upsertedId > 0L) upsertedId else normalized.id
+            if (previous != null &&
+                normalized.habitType == HabitType.COUNTABLE &&
+                (
+                    previous.habitType != normalized.habitType ||
+                        previous.targetType != normalized.targetType ||
+                        previous.effectiveTargetValue != normalized.effectiveTargetValue
+                    )
+            ) {
+                val now = System.currentTimeMillis()
+                habitLogDao.getForHabit(resolvedId).forEach { entity ->
+                    val currentStatus = HabitLogStatus.fromName(entity.status)
+                    if (currentStatus == HabitLogStatus.DONE || currentStatus == HabitLogStatus.NOT_DONE) {
+                        val recomputed = when (normalized.targetType) {
+                            HabitTargetType.AT_LEAST -> if (entity.value + 1e-6 >= normalized.effectiveTargetValue) {
+                                HabitLogStatus.DONE
+                            } else {
+                                HabitLogStatus.NOT_DONE
+                            }
+                            HabitTargetType.AT_MOST -> if (entity.value <= normalized.effectiveTargetValue + 1e-6) {
+                                HabitLogStatus.DONE
+                            } else {
+                                HabitLogStatus.NOT_DONE
+                            }
+                        }
+                        if (recomputed != currentStatus) {
+                            habitLogDao.upsert(entity.copy(status = recomputed.name, updatedAtMillis = now))
+                        }
+                    }
+                }
+            }
+            resolvedId
         }
     }
 
@@ -437,7 +469,8 @@ class HabitRepositoryImpl @Inject constructor(
         value: Double,
         preservedNote: String,
     ) {
-        val rounded = kotlin.math.round(value * 100.0) / 100.0
+        val safeValue = value.takeIf { it.isFinite() }?.coerceIn(0.0, HabitItem.MAX_COUNTABLE_VALUE) ?: 0.0
+        val rounded = kotlin.math.round(safeValue * 100.0) / 100.0
         if (habit.targetType == HabitTargetType.AT_LEAST && rounded <= 0.0) {
             if (preservedNote.isBlank()) {
                 habitLogDao.deleteForDay(habit.id, epochDay)

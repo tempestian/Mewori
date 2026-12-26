@@ -177,4 +177,29 @@ class HabitCoordinatorAndHeatmapTest {
         // Moving single item in tomorrow bucket up/down returns null.
         assertNull(UpcomingEventsViewModel.reorderHabitInBucket(items, habitId = 4L, moveUp = true))
     }
+
+    @Test
+    fun validateEditorState_rejectsInfiniteOrExcessiveCountableTarget() {
+        val hugeDigits = "9".repeat(400)
+        val overflow = HabitCoordinator.validateEditorState(
+            HabitEditorState(
+                title = "Read",
+                habitType = HabitType.COUNTABLE,
+                targetText = hugeDigits,
+            ),
+        )
+        assertTrue(overflow is HabitSaveValidation.Invalid)
+        assertTrue((overflow as HabitSaveValidation.Invalid).targetError)
+
+        val aboveMax = HabitCoordinator.validateEditorState(
+            HabitEditorState(
+                title = "Read",
+                habitType = HabitType.COUNTABLE,
+                targetText = "2000000",
+            ),
+        )
+        assertTrue(aboveMax is HabitSaveValidation.Invalid)
+        assertTrue((aboveMax as HabitSaveValidation.Invalid).targetError)
+        assertEquals("0", HabitItem.formatValue(Double.POSITIVE_INFINITY))
+    }
 }

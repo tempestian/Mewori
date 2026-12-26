@@ -3,6 +3,7 @@ package com.mewori.app.core.util
 import com.mewori.app.domain.model.HabitFrequencyMode
 import com.mewori.app.domain.model.HabitItem
 import com.mewori.app.domain.model.HabitLogStatus
+import com.mewori.app.domain.model.HabitTargetType
 import com.mewori.app.domain.model.HabitType
 import com.mewori.app.domain.model.SpecialDayRepeat
 import org.junit.Assert.assertEquals
@@ -126,5 +127,90 @@ class LoopHabitImporterTest {
         assertEquals(2, rows.size)
         assertEquals("Read, Learn", rows[1][0])
         assertEquals("She said \"hello\"", rows[1][1])
+    }
+
+    @Test
+    fun mapLoopRepetitionValue_handlesAtMostZeroAndOverLimitAndIgnoresYesAuto() {
+        val epoch = LocalDate.of(2026, 6, 15).toEpochDay()
+        val atMost = HabitItem(
+            title = "Coffee",
+            habitType = HabitType.COUNTABLE,
+            targetType = HabitTargetType.AT_MOST,
+            targetValue = 2.0,
+            unit = "cups",
+        )
+
+        val zeroLog = LoopHabitImporter.mapLoopRepetitionValue(atMost, epoch, 0)
+        assertNotNull(zeroLog)
+        assertEquals(HabitLogStatus.DONE, zeroLog!!.status)
+        assertEquals(0.0, zeroLog.value, 0.001)
+
+        val underLimit = LoopHabitImporter.mapLoopRepetitionValue(atMost, epoch, 1000)
+        assertEquals(HabitLogStatus.DONE, underLimit!!.status)
+        assertEquals(1.0, underLimit.value, 0.001)
+
+        val overLimit = LoopHabitImporter.mapLoopRepetitionValue(atMost, epoch, 5000)
+        assertEquals(HabitLogStatus.NOT_DONE, overLimit!!.status)
+        assertEquals(5.0, overLimit.value, 0.001)
+
+        val yesNo = HabitItem(title = "Run", habitType = HabitType.YES_NO)
+        assertNull(LoopHabitImporter.mapLoopRepetitionValue(yesNo, epoch, 1)) // YES_AUTO ignored
+        assertEquals(HabitLogStatus.DONE, LoopHabitImporter.mapLoopRepetitionValue(yesNo, epoch, 2)!!.status)
+    }
+
+    @Test
+    fun parseCsvZip_handlesWrapperFolderAtMostConsistent1000xScaleAndFractionalValues() {
+        val habitsCsv = """
+            Position,Name,Question,Description,NumRepetitions,Interval,Color,Type,TargetType,TargetValue,Unit
+            1,Coffee,"Limit coffee?",,1,1,#795548,NUMERICAL,AT_MOST,2,cups
+            2,ReadPages,"Pages?",,1,1,#1976D2,NUMERICAL,AT_LEAST,100,pages
+            3,Study,"Hours?",,1,1,#388E3C,NUMERICAL,AT_LEAST,0.5,h
+            4,Gym,"Workout?",,3,7,#D32F2F,YES_NO,,1,
+        """.trimIndent()
+
+        val checkmarksCsv = """
+            Date,Coffee,ReadPages,Study,Gym
+            2026-06-10,0,100000,0.5,YES_MANUAL
+            2026-06-11,5,4000,1.5,YES_AUTO
+        """.trimIndent()
+
+        val zipBytes = ByteArrayOutputStream().use { bos ->
+            ZipOutputStream(bos).use { zos ->
+                zos.putNextEntry(ZipEntry("Loop Habits CSV 2026-06-15/Habits.csv"))
+                zos.write(habitsCsv.toByteArray())
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("Loop Habits CSV 2026-06-15/Checkmarks.csv"))
+                zos.write(checkmarksCsv.toByteArray())
+                zos.closeEntry()
+            }
+            bos.toByteArray()
+        }
+
+        val payload = LoopHabitImporter.parseCsvZip(ByteArrayInputStream(zipBytes))
+        assertEquals(4, payload.habitsWithLogs.size)
+
+        val (coffee, coffeeLogs) = payload.habitsWithLogs[0]
+        assertEquals(HabitTargetType.AT_MOST, coffee.targetType)
+        assertEquals(2, coffeeLogs.size)
+        assertEquals(HabitLogStatus.DONE, coffeeLogs[0].status)
+        assertEquals(0.0, coffeeLogs[0].value, 0.001)
+        assertEquals(HabitLogStatus.NOT_DONE, coffeeLogs[1].status)
+        assertEquals(5.0, coffeeLogs[1].value, 0.001)
+
+        val (_, readLogs) = payload.habitsWithLogs[1]
+        assertEquals(2, readLogs.size)
+        assertEquals(100.0, readLogs[0].value, 0.001)
+        assertEquals(HabitLogStatus.DONE, readLogs[0].status)
+        assertEquals(4.0, readLogs[1].value, 0.001)
+        assertEquals(HabitLogStatus.NOT_DONE, readLogs[1].status)
+
+        val (study, studyLogs) = payload.habitsWithLogs[2]
+        assertEquals(0.5, study.targetValue, 0.001)
+        assertEquals(2, studyLogs.size)
+        assertEquals(HabitLogStatus.DONE, studyLogs[0].status)
+        assertEquals(1.5, studyLogs[1].value, 0.001)
+
+        val (_, gymLogs) = payload.habitsWithLogs[3]
+        assertEquals(1, gymLogs.size) // YES_AUTO must not inflate completions
     }
 }

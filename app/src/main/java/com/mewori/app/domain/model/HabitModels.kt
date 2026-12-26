@@ -105,10 +105,18 @@ data class HabitItem(
         }
 
     val effectiveTargetValue: Double
-        get() = if (habitType == HabitType.COUNTABLE) targetValue.coerceAtLeast(0.01) else 1.0
+        get() = if (habitType == HabitType.COUNTABLE) {
+            targetValue.takeIf { it.isFinite() }?.coerceIn(0.01, MAX_COUNTABLE_VALUE) ?: 1.0
+        } else {
+            1.0
+        }
 
     val effectiveStepValue: Double
-        get() = if (habitType == HabitType.COUNTABLE) stepValue.coerceAtLeast(0.01) else 1.0
+        get() = if (habitType == HabitType.COUNTABLE) {
+            stepValue.takeIf { it.isFinite() }?.coerceIn(0.01, MAX_COUNTABLE_VALUE) ?: 1.0
+        } else {
+            1.0
+        }
 
     val startDate: LocalDate
         get() = LocalDate.ofEpochDay(startEpochDay)
@@ -195,9 +203,12 @@ data class HabitItem(
 
     companion object {
         private const val EPSILON = 1e-6
+        const val MAX_COUNTABLE_VALUE = 1_000_000.0
 
         fun formatValue(value: Double): String {
-            val rounded = kotlin.math.round(value * 100.0) / 100.0
+            if (!value.isFinite()) return "0"
+            val clamped = value.coerceIn(-MAX_COUNTABLE_VALUE, MAX_COUNTABLE_VALUE)
+            val rounded = kotlin.math.round(clamped * 100.0) / 100.0
             return if (abs(rounded - rounded.toLong()) < EPSILON) {
                 rounded.toLong().toString()
             } else {

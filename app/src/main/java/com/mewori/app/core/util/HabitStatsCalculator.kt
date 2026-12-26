@@ -24,18 +24,22 @@ object HabitStatsCalculator {
     private const val MAX_LOOKBACK_DAYS = 730L
     private const val WEEKDAY_LOOKBACK_DAYS = 90L
 
+    private fun isScheduledOnDate(habit: HabitItem, date: LocalDate): Boolean {
+        if (date.isBefore(habit.startDate)) return false
+        return if (habit.isFlexible) true else habit.recurrence.occursOn(date)
+    }
+
     fun buildRecentSevenDays(
         habit: HabitItem,
         logsByEpochDay: Map<Long, HabitLog>,
         endDate: LocalDate = LocalDate.now(),
     ): List<HabitMiniDay> {
-        val start = habit.startDate
         return buildList(7) {
             for (offset in 6L downTo 0L) {
                 val date = endDate.minusDays(offset)
                 val epoch = date.toEpochDay()
                 val log = logsByEpochDay[epoch]
-                val scheduled = !date.isBefore(start) && habit.occursOn(date)
+                val scheduled = isScheduledOnDate(habit, date)
                 val isDone = habit.isLogEffectivelyDone(log)
                 val isOverLimit = habit.isLogOverLimit(log)
                 val isPartial = !isDone && !isOverLimit &&
@@ -257,7 +261,7 @@ object HabitStatsCalculator {
             while (!cursor.isAfter(today)) {
                 val epoch = cursor.toEpochDay()
                 val log = logsByDay[epoch]
-                val scheduled = !cursor.isBefore(start) && habit.occursOn(cursor)
+                val scheduled = isScheduledOnDate(habit, cursor)
                 add(
                     HabitHistoryCell(
                         epochDay = epoch,

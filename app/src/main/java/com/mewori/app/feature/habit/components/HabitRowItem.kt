@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,7 +113,7 @@ fun HabitRowItem(
     val isDarkTheme = MeworiThemeTokens.isDarkTheme
     val habit = entry.habit
     var showMenu by remember { mutableStateOf(false) }
-    var showValueDialog by remember { mutableStateOf(false) }
+    var showValueDialog by rememberSaveable { mutableStateOf(false) }
 
     val customAccent = habit.colorArgb?.let {
         ensureLegibleAccent(
@@ -754,8 +755,11 @@ fun HabitValueInputDialog(
     onConfirm: (Double) -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
-    var text by remember(currentValue) {
+    var text by rememberSaveable(currentValue) {
         mutableStateOf(if (currentValue > 0.0) HabitItem.formatValue(currentValue) else "")
+    }
+    val parsedOrNull = if (text.isEmpty()) 0.0 else text.toDoubleOrNull()?.takeIf {
+        it.isFinite() && it >= 0.0 && it <= HabitItem.MAX_COUNTABLE_VALUE
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -788,7 +792,7 @@ fun HabitValueInputDialog(
                     value = text,
                     onValueChange = { raw ->
                         val cleaned = raw.replace(',', '.')
-                        if (cleaned.isEmpty() || cleaned.matches(Regex("^\\d*\\.?\\d{0,2}$"))) {
+                        if (cleaned.isEmpty() || (cleaned.length <= 10 && cleaned.matches(Regex("^\\d{0,7}(\\.\\d{0,2})?$")))) {
                             text = cleaned
                         }
                     },
@@ -807,9 +811,10 @@ fun HabitValueInputDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = parsedOrNull != null,
                 onClick = {
-                    val parsed = text.toDoubleOrNull() ?: 0.0
-                    onConfirm(parsed.coerceAtLeast(0.0))
+                    val valueToSave = parsedOrNull ?: return@TextButton
+                    onConfirm(valueToSave.coerceIn(0.0, HabitItem.MAX_COUNTABLE_VALUE))
                 },
             ) {
                 Text(

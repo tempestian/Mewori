@@ -20,6 +20,7 @@ import com.mewori.app.data.local.db.dao.MediaAttachmentDao
 import com.mewori.app.data.local.db.dao.SpecialDayDao
 import com.mewori.app.data.local.db.dao.TaskDao
 import com.mewori.app.data.local.db.dao.VoiceNoteDao
+import com.mewori.app.data.repository.HabitRepositoryImpl
 import com.mewori.app.data.repository.SpecialDayRepositoryImpl
 import com.mewori.app.domain.model.DailyMood
 import com.mewori.app.domain.model.MediaType
@@ -160,7 +161,12 @@ class SearchViewModel @Inject constructor(
         diaryExtraPages.forEach { distinctEpochDays.add(it.epochDay) }
         extraPages.forEach { distinctEpochDays.add(it.epochDay) }
         tasks.forEach { distinctEpochDays.add(it.epochDay) }
-        habits.forEach { distinctEpochDays.add(it.startEpochDay) }
+        val todayForIndex = LocalDate.now()
+        habits.forEach { h ->
+            distinctEpochDays.add(h.startEpochDay)
+            val domainHabit = with(HabitRepositoryImpl) { h.toDomain() }
+            domainHabit.nextOccurrenceOnOrAfter(todayForIndex)?.toEpochDay()?.let { distinctEpochDays.add(it) }
+        }
         specialDays.forEach { distinctEpochDays.add(it.epochDay) }
         mediaItems.forEach { distinctEpochDays.add(it.epochDay) }
         voiceNotes.forEach { distinctEpochDays.add(it.epochDay) }
@@ -329,13 +335,15 @@ class SearchViewModel @Inject constructor(
                         )
                     }
                 }
-                val todayEpoch = LocalDate.now().toEpochDay()
+                val today = LocalDate.now()
                 habits.forEach { h ->
+                    val domainHabit = with(HabitRepositoryImpl) { h.toDomain() }
+                    val targetEpoch = domainHabit.nextOccurrenceOnOrAfter(today)?.toEpochDay() ?: h.startEpochDay
                     val combined = "${h.title} ${h.notes} ${h.unit}"
-                    if (matches(combined, h.startEpochDay)) {
+                    if (matches(combined, targetEpoch) || matches(combined, h.startEpochDay)) {
                         results += SearchResultItem(
                             key = "habit_${h.id}",
-                            epochDay = todayEpoch,
+                            epochDay = targetEpoch,
                             type = SearchResultType.HABIT,
                             title = h.title,
                             snippet = h.notes.ifBlank { h.unit.ifBlank { h.title } },

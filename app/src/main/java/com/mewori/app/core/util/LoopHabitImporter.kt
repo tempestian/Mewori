@@ -167,7 +167,10 @@ object LoopHabitImporter {
                     val rawTargetType = if (targetTypeIdx >= 0 && !c.isNull(targetTypeIdx)) c.getInt(targetTypeIdx) else 0
                     val targetType = if (rawTargetType == 1) HabitTargetType.AT_MOST else HabitTargetType.AT_LEAST
                     val targetValue = if (habitType == HabitType.COUNTABLE && targetIdx >= 0 && !c.isNull(targetIdx)) {
-                        c.getDouble(targetIdx).coerceAtLeast(1.0)
+                        c.getDouble(targetIdx)
+                            .takeIf { it.isFinite() && it > 0.0 }
+                            ?.coerceIn(0.01, HabitItem.MAX_COUNTABLE_VALUE)
+                            ?: 1.0
                     } else {
                         1.0
                     }
@@ -243,8 +246,8 @@ object LoopHabitImporter {
 
     internal fun parseCsvZip(inputStream: InputStream): LoopHabitImportPayload {
         var habitsCsv: String? = null
-        var rootCheckmarksCsv: String? = null
-        val perHabitCheckmarks = linkedMapOf<String, String>()
+        var habitsEntryDir: String? = null
+        val checkmarkEntries = mutableListOf<Pair<String, String>>()
 
         var entryCount = 0
         var totalBytes = 0L
@@ -255,7 +258,7 @@ object LoopHabitImporter {
                 if (entryCount > MAX_ZIP_ENTRIES) {
                     throw IllegalArgumentException("Too many entries in archive")
                 }
-                val entryName = entry.name.replace('\\', '/')
+                val entryName = entry.name.replace('\\', '/').trimStart('/')
                 if (!entry.isDirectory && !entryName.contains("..")) {
                     val fileName = entryName.substringAfterLast('/')
                     if (fileName.equals("Habits.csv", ignoreCase = true) ||
@@ -263,18 +266,34 @@ object LoopHabitImporter {
                     ) {
                         val content = readBoundedUtf8(zis, MAX_EXTRACTED_CSV_BYTES - totalBytes)
                         totalBytes += content.toByteArray(StandardCharsets.UTF_8).size
-                        when {
-                            fileName.equals("Habits.csv", ignoreCase = true) -> habitsCsv = content
-                            !entryName.contains('/') -> rootCheckmarksCsv = content
-                            else -> {
-                                val folderName = entryName.substringBeforeLast('/').substringAfterLast('/')
-                                perHabitCheckmarks[folderName] = content
-                            }
+                        if (fileName.equals("Habits.csv", ignoreCase = true)) {
+                            habitsCsv = content
+                            habitsEntryDir = if (entryName.contains('/')) entryName.substringBeforeLast('/') else ""
+                        } else {
+                            checkmarkEntries += entryName to content
                         }
                     }
                 }
                 zis.closeEntry()
                 entry = zis.nextEntry
+            }
+        }
+
+        var rootCheckmarksCsv: String? = null
+        val perHabitCheckmarks = linkedMapOf<String, String>()
+        checkmarkEntries.forEach { (entryName, content) ->
+            val dir = if (entryName.contains('/')) entryName.substringBeforeLast('/') else ""
+            val isSameDirAsHabits = habitsEntryDir != null && dir == habitsEntryDir
+            val isRootFile = dir.isEmpty()
+            val headerCols = parseCsvRows(content).firstOrNull().orEmpty().map { it.trim() }
+            val isPerHabitHeader = headerCols.size == 2 &&
+                headerCols[0].equals("Date", ignoreCase = true) &&
+                headerCols[1].equals("Value", ignoreCase = true)
+            if (isRootFile || (isSameDirAsHabits && !isPerHabitHeader)) {
+                rootCheckmarksCsv = content
+            } else {
+                val folderName = dir.substringAfterLast('/')
+                perHabitCheckmarks[folderName] = content
             }
         }
 
@@ -317,6 +336,7 @@ object LoopHabitImporter {
                 val intervalCol = headers.indexOfFirst { it == "interval" || it == "freq_den" }
                 val colorCol = headers.indexOfFirst { it == "color" }
                 val typeCol = headers.indexOfFirst { it == "type" }
+                val targetTypeCol = headers.indexOfFirst { it == "targettype" || it == "target_type" }
                 val targetCol = headers.indexOfFirst { it == "targetvalue" || it == "target" || it == "target_value" }
                 val unitCol = headers.indexOfFirst { it == "unit" }
                 val archivedCol = headers.indexOfFirst { it == "archived" }
@@ -331,11 +351,22 @@ object LoopHabitImporter {
                         val freqNum = row.getOrNull(numRepsCol)?.trim()?.toIntOrNull() ?: 1
                         val freqDen = row.getOrNull(intervalCol)?.trim()?.toIntOrNull() ?: 1
                         val rawType = row.getOrNull(typeCol)?.trim().orEmpty()
+                        val rawTargetType = row.getOrNull(targetTypeCol)?.trim().orEmpty()
                         val parsedTarget = row.getOrNull(targetCol)?.trim()?.toDoubleOrNull()
+                            ?.takeIf { it.isFinite() && it > 0.0 }
                         val unit = row.getOrNull(unitCol)?.trim().orEmpty()
+                        val targetType = if (
+                            rawTargetType.equals("AT_MOST", ignoreCase = true) ||
+                            rawTargetType == "1"
+                        ) {
+                            HabitTargetType.AT_MOST
+                        } else {
+                            HabitTargetType.AT_LEAST
+                        }
                         val isCountable = rawType.equals("NUMERICAL", ignoreCase = true) ||
                             rawType == "1" ||
-                            (parsedTarget != null && parsedTarget > 1.0) ||
+                            targetType == HabitTargetType.AT_MOST ||
+                            (parsedTarget != null && parsedTarget != 1.0) ||
                             unit.isNotEmpty()
                         val colorRaw = row.getOrNull(colorCol)?.trim().orEmpty()
                         val colorArgb = parseHexOrPaletteColor(colorRaw)
@@ -349,7 +380,12 @@ object LoopHabitImporter {
                             title = title,
                             notes = notes,
                             habitType = if (isCountable) HabitType.COUNTABLE else HabitType.YES_NO,
-                            targetValue = if (isCountable) (parsedTarget ?: 1.0).coerceAtLeast(1.0) else 1.0,
+                            targetType = targetType,
+                            targetValue = if (isCountable) {
+                                (parsedTarget ?: 1.0).coerceIn(0.01, HabitItem.MAX_COUNTABLE_VALUE)
+                            } else {
+                                1.0
+                            },
                             unit = unit,
                             stepValue = 1.0,
                             startEpochDay = LocalDate.now().toEpochDay(),
@@ -390,7 +426,13 @@ object LoopHabitImporter {
                         colToKey[col] = resolvedKey
                     }
 
-                    rows.drop(1).forEach { row ->
+                    val dataRows = rows.drop(1)
+                    val thousandScaleByCol = colToKey.mapValues { (colIdx, habitKey) ->
+                        val habit = habitByKey[habitKey]
+                        val columnCells = dataRows.mapNotNull { it.getOrNull(colIdx)?.trim() }
+                        detectColumnThousandScale(habit, columnCells)
+                    }
+                    dataRows.forEach { row ->
                         val dateStr = row.firstOrNull()?.trim().orEmpty()
                         val date = runCatching { LocalDate.parse(dateStr) }.getOrNull() ?: return@forEach
                         val epochDay = date.toEpochDay()
@@ -398,7 +440,12 @@ object LoopHabitImporter {
                             val rawCell = row.getOrNull(colIdx)?.trim().orEmpty()
                             if (rawCell.isEmpty()) return@forEach
                             val habit = habitByKey[habitKey] ?: return@forEach
-                            val (updatedHabit, log) = parseCsvCheckmarkCell(habit, epochDay, rawCell)
+                            val (updatedHabit, log) = parseCsvCheckmarkCell(
+                                habit = habit,
+                                epochDay = epochDay,
+                                rawCell = rawCell,
+                                usesThousandScale = thousandScaleByCol[colIdx] == true,
+                            )
                             if (updatedHabit != habit) {
                                 habitByKey[habitKey] = updatedHabit
                             }
@@ -428,13 +475,23 @@ object LoopHabitImporter {
                         newKey
                     }
                 val rows = parseCsvRows(csv)
-                rows.drop(1).forEach { row ->
+                val dataRows = rows.drop(1)
+                val usesThousandScale = detectColumnThousandScale(
+                    habit = habitByKey[key],
+                    rawCells = dataRows.mapNotNull { it.getOrNull(1)?.trim() },
+                )
+                dataRows.forEach { row ->
                     val date = runCatching { LocalDate.parse(row.getOrNull(0)?.trim().orEmpty()) }.getOrNull()
                         ?: return@forEach
                     val rawCell = row.getOrNull(1)?.trim().orEmpty()
                     if (rawCell.isEmpty()) return@forEach
                     val habit = habitByKey[key] ?: return@forEach
-                    val (updatedHabit, log) = parseCsvCheckmarkCell(habit, date.toEpochDay(), rawCell)
+                    val (updatedHabit, log) = parseCsvCheckmarkCell(
+                        habit = habit,
+                        epochDay = date.toEpochDay(),
+                        rawCell = rawCell,
+                        usesThousandScale = usesThousandScale,
+                    )
                     if (updatedHabit != habit) habitByKey[key] = updatedHabit
                     if (log != null) {
                         logsByKey.getOrPut(key) { mutableListOf() }.add(log)
@@ -509,6 +566,32 @@ object LoopHabitImporter {
         }
     }
 
+    private fun countableStatusFor(habit: HabitItem, value: Double): HabitLogStatus {
+        return when (habit.targetType) {
+            HabitTargetType.AT_LEAST -> if (value + 1e-6 >= habit.effectiveTargetValue) {
+                HabitLogStatus.DONE
+            } else {
+                HabitLogStatus.NOT_DONE
+            }
+            HabitTargetType.AT_MOST -> if (value <= habit.effectiveTargetValue + 1e-6) {
+                HabitLogStatus.DONE
+            } else {
+                HabitLogStatus.NOT_DONE
+            }
+        }
+    }
+
+    private fun detectColumnThousandScale(habit: HabitItem?, rawCells: List<String>): Boolean {
+        val positiveNumerics = rawCells.mapNotNull { cell ->
+            cell.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+        }
+        if (positiveNumerics.isEmpty()) return false
+        val allWhole = positiveNumerics.all { it == kotlin.math.floor(it) }
+        if (!allWhole) return false
+        val target = habit?.effectiveTargetValue ?: 1.0
+        return positiveNumerics.any { it >= 1000.0 && it > target * 50.0 }
+    }
+
     internal fun mapLoopRepetitionValue(
         habit: HabitItem,
         epochDay: Long,
@@ -516,7 +599,7 @@ object LoopHabitImporter {
     ): HabitLog? {
         if (habit.habitType == HabitType.YES_NO) {
             return when (rawValue) {
-                LOOP_YES_MANUAL, LOOP_YES_AUTO -> HabitLog(
+                LOOP_YES_MANUAL -> HabitLog(
                     habitId = 0L,
                     epochDay = epochDay,
                     status = HabitLogStatus.DONE,
@@ -539,17 +622,13 @@ object LoopHabitImporter {
                     value = 0.0,
                 )
             }
-            if (rawValue <= 0) return null
-            val scaled = rawValue / LOOP_NUMERICAL_SCALE
-            val status = if (scaled + 1e-6 >= habit.effectiveTargetValue) {
-                HabitLogStatus.DONE
-            } else {
-                HabitLogStatus.NOT_DONE
-            }
+            if (rawValue < 0) return null
+            if (rawValue == 0 && habit.targetType != HabitTargetType.AT_MOST) return null
+            val scaled = (rawValue / LOOP_NUMERICAL_SCALE).coerceIn(0.0, HabitItem.MAX_COUNTABLE_VALUE)
             return HabitLog(
                 habitId = 0L,
                 epochDay = epochDay,
-                status = status,
+                status = countableStatusFor(habit, scaled),
                 value = scaled,
             )
         }
@@ -559,10 +638,11 @@ object LoopHabitImporter {
         habit: HabitItem,
         epochDay: Long,
         rawCell: String,
+        usesThousandScale: Boolean = false,
     ): Pair<HabitItem, HabitLog?> {
         val upper = rawCell.uppercase()
         return when (upper) {
-            "YES_MANUAL", "YES_AUTO", "YES", "TRUE" -> {
+            "YES_MANUAL", "YES", "TRUE" -> {
                 habit to HabitLog(
                     habitId = 0L,
                     epochDay = epochDay,
@@ -570,6 +650,7 @@ object LoopHabitImporter {
                     value = habit.effectiveTargetValue,
                 )
             }
+            "YES_AUTO", "NO", "UNKNOWN", "FALSE", "-1" -> habit to null
             "SKIP", "SKIPPED" -> {
                 habit to HabitLog(
                     habitId = 0L,
@@ -578,65 +659,65 @@ object LoopHabitImporter {
                     value = 0.0,
                 )
             }
-            "NO", "UNKNOWN", "FALSE", "0", "-1" -> habit to null
-            else -> {
-                val numeric = rawCell.toDoubleOrNull() ?: return habit to null
-                if (habit.habitType == HabitType.YES_NO) {
-                    val intVal = numeric.toInt()
-                    when (intVal) {
-                        LOOP_YES_MANUAL, LOOP_YES_AUTO -> habit to HabitLog(
-                            habitId = 0L,
-                            epochDay = epochDay,
-                            status = HabitLogStatus.DONE,
-                            value = 1.0,
-                        )
-                        LOOP_SKIP -> habit to HabitLog(
-                            habitId = 0L,
-                            epochDay = epochDay,
-                            status = HabitLogStatus.SKIPPED,
-                            value = 0.0,
-                        )
-                        else -> {
-                            // Likely a numerical habit exported without explicit Type column
-                            val scaled = if (numeric >= 100.0 && numeric % 100.0 == 0.0) {
-                                numeric / LOOP_NUMERICAL_SCALE
-                            } else {
-                                numeric
-                            }
-                            if (scaled <= 0.0) return habit to null
-                            val upgraded = habit.copy(
-                                habitType = HabitType.COUNTABLE,
-                                targetValue = maxOf(habit.targetValue, 1.0),
-                            )
-                            val status = if (scaled + 1e-6 >= upgraded.effectiveTargetValue) {
-                                HabitLogStatus.DONE
-                            } else {
-                                HabitLogStatus.NOT_DONE
-                            }
-                            upgraded to HabitLog(
-                                habitId = 0L,
-                                epochDay = epochDay,
-                                status = status,
-                                value = scaled,
-                            )
-                        }
-                    }
-                } else {
-                    if (numeric <= 0.0) return habit to null
-                    val value = if (numeric >= 1000.0 && numeric > habit.effectiveTargetValue * 50.0) {
-                        numeric / LOOP_NUMERICAL_SCALE
-                    } else {
-                        numeric
-                    }
-                    val status = if (value + 1e-6 >= habit.effectiveTargetValue) {
-                        HabitLogStatus.DONE
-                    } else {
-                        HabitLogStatus.NOT_DONE
-                    }
+            "0" -> {
+                if (habit.habitType == HabitType.COUNTABLE && habit.targetType == HabitTargetType.AT_MOST) {
                     habit to HabitLog(
                         habitId = 0L,
                         epochDay = epochDay,
-                        status = status,
+                        status = HabitLogStatus.DONE,
+                        value = 0.0,
+                    )
+                } else {
+                    habit to null
+                }
+            }
+            else -> {
+                val numeric = rawCell.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return habit to null
+                if (habit.habitType == HabitType.YES_NO) {
+                    val isWhole = numeric == kotlin.math.floor(numeric)
+                    if (isWhole) {
+                        when (numeric.toInt()) {
+                            LOOP_YES_MANUAL -> return habit to HabitLog(
+                                habitId = 0L,
+                                epochDay = epochDay,
+                                status = HabitLogStatus.DONE,
+                                value = 1.0,
+                            )
+                            LOOP_YES_AUTO -> return habit to null
+                            LOOP_SKIP -> return habit to HabitLog(
+                                habitId = 0L,
+                                epochDay = epochDay,
+                                status = HabitLogStatus.SKIPPED,
+                                value = 0.0,
+                            )
+                        }
+                    }
+                    // Likely a numerical habit exported without explicit Type column
+                    val scaled = if (usesThousandScale) {
+                        numeric / LOOP_NUMERICAL_SCALE
+                    } else {
+                        numeric
+                    }.coerceAtMost(HabitItem.MAX_COUNTABLE_VALUE)
+                    if (scaled <= 0.0) return habit to null
+                    val upgraded = habit.copy(
+                        habitType = HabitType.COUNTABLE,
+                        targetValue = maxOf(habit.targetValue, 1.0),
+                    )
+                    upgraded to HabitLog(
+                        habitId = 0L,
+                        epochDay = epochDay,
+                        status = countableStatusFor(upgraded, scaled),
+                        value = scaled,
+                    )
+                } else {
+                    if (numeric < 0.0) return habit to null
+                    if (numeric == 0.0 && habit.targetType != HabitTargetType.AT_MOST) return habit to null
+                    val value = (if (usesThousandScale) numeric / LOOP_NUMERICAL_SCALE else numeric)
+                        .coerceIn(0.0, HabitItem.MAX_COUNTABLE_VALUE)
+                    habit to HabitLog(
+                        habitId = 0L,
+                        epochDay = epochDay,
+                        status = countableStatusFor(habit, value),
                         value = value,
                     )
                 }
