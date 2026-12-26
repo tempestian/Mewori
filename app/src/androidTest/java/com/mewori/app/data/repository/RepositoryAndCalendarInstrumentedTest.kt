@@ -8,6 +8,7 @@ import com.mewori.app.data.local.datastore.UserPreferencesDataStore
 import com.mewori.app.data.local.db.MeworiDatabase
 import com.mewori.app.data.local.db.entity.DiaryEntryEntity
 import com.mewori.app.data.local.db.entity.MediaAttachmentEntity
+import com.mewori.app.domain.model.AlarmHistoryStatus
 import com.mewori.app.domain.model.DrawingStroke
 import com.mewori.app.domain.model.PenToolType
 import com.mewori.app.domain.model.PlacedSticker
@@ -170,6 +171,46 @@ class RepositoryAndCalendarInstrumentedTest {
             scope.cancel()
             db.close()
             prefsFile.delete()
+        }
+    }
+
+    @Test
+    fun alarmHistory_startsAsRingingAndReconcilesStaleRingingRowsToMissed() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, MeworiDatabase::class.java).build()
+        val repo = AlarmHistoryRepositoryImpl(db.alarmHistoryDao())
+
+        try {
+            val staleId = repo.recordTriggeredAlarm(
+                taskId = 10L,
+                epochDay = 20400L,
+                title = "Stale alarm",
+                notes = "",
+                triggeredAtMillis = 1_000L,
+            )
+            val activeId = repo.recordTriggeredAlarm(
+                taskId = 11L,
+                epochDay = 20400L,
+                title = "Active alarm",
+                notes = "",
+                triggeredAtMillis = 2_000L,
+            )
+
+            val initial = repo.observeHistory().first().associateBy { it.id }
+            assertEquals(AlarmHistoryStatus.RINGING, initial[staleId]?.status)
+            assertEquals(AlarmHistoryStatus.RINGING, initial[activeId]?.status)
+
+            repo.reconcileStaleRingingAlarms(activeHistoryId = activeId)
+            val afterReconcile = repo.observeHistory().first().associateBy { it.id }
+            assertEquals(AlarmHistoryStatus.MISSED, afterReconcile[staleId]?.status)
+            assertEquals(AlarmHistoryStatus.RINGING, afterReconcile[activeId]?.status)
+
+            repo.updateStatus(activeId, AlarmHistoryStatus.DISMISSED)
+            val afterDismiss = repo.observeHistory().first().associateBy { it.id }
+            assertEquals(AlarmHistoryStatus.DISMISSED, afterDismiss[activeId]?.status)
+            assertTrue(afterDismiss[activeId]?.isRead == true)
+        } finally {
+            db.close()
         }
     }
 

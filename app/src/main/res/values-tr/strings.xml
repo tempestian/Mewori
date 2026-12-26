@@ -282,6 +282,7 @@
     <string name="notifications_title">Bildirimler</string>
     <string name="notifications_empty">Henüz kaçırılan veya geçmiş bir alarm yok.</string>
     <string name="notifications_clear_all">Tümünü Temizle</string>
+    <string name="notification_status_ringing">Çalıyor</string>
     <string name="notification_status_missed">Kaçırıldı</string>
     <string name="notification_status_dismissed">Kapatıldı</string>
     <string name="notification_status_snoozed">Ertelendi</string>

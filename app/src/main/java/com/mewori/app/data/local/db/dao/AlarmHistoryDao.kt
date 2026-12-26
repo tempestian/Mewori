@@ -24,6 +24,9 @@ interface AlarmHistoryDao {
     @Query("UPDATE alarm_history SET status = :status, is_read = :isRead WHERE id = :id")
     suspend fun updateStatus(id: Long, status: String, isRead: Boolean)
 
+    @Query("UPDATE alarm_history SET status = 'MISSED' WHERE status = 'RINGING' AND id != :activeHistoryId")
+    suspend fun reconcileStaleRingingAlarms(activeHistoryId: Long)
+
     @Query("UPDATE alarm_history SET is_read = 1 WHERE is_read = 0")
     suspend fun markAllAsRead()
 

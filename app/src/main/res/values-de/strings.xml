@@ -282,6 +282,7 @@
     <string name="notifications_title">Benachrichtigungen</string>
     <string name="notifications_empty">Noch keine verpassten oder vergangenen Alarme.</string>
     <string name="notifications_clear_all">Alle löschen</string>
+    <string name="notification_status_ringing">Klingelt</string>
     <string name="notification_status_missed">Verpasst</string>
     <string name="notification_status_dismissed">Geschlossen</string>
     <string name="notification_status_snoozed">Geschlummert</string>

@@ -7,6 +7,7 @@ import com.mewori.app.core.alarm.AlarmScheduler
 import com.mewori.app.core.util.BackupManager
 import com.mewori.app.core.util.LocalBitmapCache
 import com.mewori.app.core.util.ThemePrefsCache
+import com.mewori.app.domain.repository.AlarmHistoryRepository
 import com.mewori.app.domain.repository.HabitRepository
 import com.mewori.app.domain.repository.SpecialDayRepository
 import com.mewori.app.domain.repository.TaskRepository
@@ -32,6 +33,9 @@ class MeworiApplication : Application() {
     lateinit var habitRepository: HabitRepository
 
     @Inject
+    lateinit var alarmHistoryRepository: AlarmHistoryRepository
+
+    @Inject
     lateinit var alarmScheduler: AlarmScheduler
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -45,6 +49,12 @@ class MeworiApplication : Application() {
         }
         MeworiWidgetRouter.requestUpdateAll(this)
         MeworiWidgetRouter.scheduleMidnightRefresh(this)
+
+        appScope.launch {
+            runCatching {
+                alarmHistoryRepository.reconcileStaleRingingAlarms(activeHistoryId = -1L)
+            }
+        }
 
         if (BackupManager.needsAlarmsReschedule(this)) {
             appScope.launch {

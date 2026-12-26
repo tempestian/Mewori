@@ -1,6 +1,7 @@
 package com.mewori.app.domain.model
 
 enum class AlarmHistoryStatus {
+    RINGING,
     MISSED,
     DISMISSED,
     SNOOZED,

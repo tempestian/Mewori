@@ -29,6 +29,7 @@ data class AlarmHistoryEntity(
     val isRead: Boolean = false,
 ) {
     companion object {
+        const val STATUS_RINGING = "RINGING"
         const val STATUS_MISSED = "MISSED"
         const val STATUS_DISMISSED = "DISMISSED"
         const val STATUS_SNOOZED = "SNOOZED"

@@ -282,6 +282,7 @@
     <string name="notifications_title">Notifications</string>
     <string name="notifications_empty">No missed or past alarms yet.</string>
     <string name="notifications_clear_all">Clear All</string>
+    <string name="notification_status_ringing">Ringing</string>
     <string name="notification_status_missed">Missed</string>
     <string name="notification_status_dismissed">Dismissed</string>
     <string name="notification_status_snoozed">Snoozed</string>

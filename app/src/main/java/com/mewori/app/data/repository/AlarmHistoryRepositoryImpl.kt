@@ -51,7 +51,7 @@ class AlarmHistoryRepositoryImpl @Inject constructor(
                 title = title,
                 notes = notes,
                 triggeredAtMillis = triggeredAtMillis,
-                status = AlarmHistoryEntity.STATUS_MISSED,
+                status = AlarmHistoryEntity.STATUS_RINGING,
                 isRead = false,
             ),
         )
@@ -61,8 +61,12 @@ class AlarmHistoryRepositoryImpl @Inject constructor(
         alarmHistoryDao.updateStatus(
             id = id,
             status = status.name,
-            isRead = status != AlarmHistoryStatus.MISSED,
+            isRead = status != AlarmHistoryStatus.MISSED && status != AlarmHistoryStatus.RINGING,
         )
+    }
+
+    override suspend fun reconcileStaleRingingAlarms(activeHistoryId: Long) {
+        alarmHistoryDao.reconcileStaleRingingAlarms(activeHistoryId)
     }
 
     override suspend fun hasRecordForTaskOnDay(taskId: Long, epochDay: Long): Boolean {

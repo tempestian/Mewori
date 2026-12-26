@@ -15,6 +15,7 @@ interface AlarmHistoryRepository {
         triggeredAtMillis: Long = System.currentTimeMillis(),
     ): Long
     suspend fun updateStatus(id: Long, status: AlarmHistoryStatus)
+    suspend fun reconcileStaleRingingAlarms(activeHistoryId: Long = -1L)
     suspend fun hasRecordForTaskOnDay(taskId: Long, epochDay: Long): Boolean
     suspend fun markAllAsRead()
     suspend fun deleteItem(id: Long)

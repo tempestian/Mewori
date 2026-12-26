@@ -206,7 +206,7 @@ class AlarmPlaybackService : Service() {
                     }
                     val pending = pendingEarlyStatus.getAndSet(null)
                     if (pending != null || isDestroyed) {
-                        return@withContext pending to false
+                        return@withContext (pending ?: AlarmHistoryStatus.MISSED) to false
                     }
                     currentHistoryId = historyId
                     val updatedNotification = buildAlarmNotification(
@@ -258,7 +258,15 @@ class AlarmPlaybackService : Service() {
     override fun onDestroy() {
         isDestroyed = true
         isRunning = false
+        val orphanedHistoryId = currentHistoryId
         currentHistoryId = -1L
+        if (orphanedHistoryId > 0L) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                runCatching {
+                    alarmHistoryRepository.updateStatus(orphanedHistoryId, AlarmHistoryStatus.MISSED)
+                }
+            }
+        }
         timeoutHandler.removeCallbacks(autoStopRunnable)
         stopAlarmSound()
         stopVibration()

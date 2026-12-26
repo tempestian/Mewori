@@ -207,6 +207,11 @@ private fun NotificationHistoryCard(
     }
 
     val (statusTextRes, badgeBackground, badgeTextColor) = when (item.status) {
+        AlarmHistoryStatus.RINGING -> Triple(
+            R.string.notification_status_ringing,
+            colors.sakuraDeep,
+            colors.paperElevated,
+        )
         AlarmHistoryStatus.MISSED -> Triple(
             R.string.notification_status_missed,
             colors.sakuraSoft,
