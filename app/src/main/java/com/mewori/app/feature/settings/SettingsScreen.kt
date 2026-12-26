@@ -178,6 +178,7 @@ fun SettingsScreen(
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(com.mewori.app.core.util.BackupManager.BACKUP_MIME_TYPE),
     ) { uri ->
+        AutoBackupSyncManager.endManualBackupPicker()
         val requiresEncryption = pendingExportRequiresEncryption
         pendingExportRequiresEncryption = false
         if (uri == null) {
@@ -190,6 +191,7 @@ fun SettingsScreen(
     val importBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
+        AutoBackupSyncManager.endManualBackupPicker()
         if (uri != null) {
             viewModel.onSelectBackupForImport(uri)
         }
@@ -1363,8 +1365,11 @@ fun SettingsScreen(
                         }
                         OutlinedButton(
                             onClick = {
+                                AutoBackupSyncManager.beginManualBackupPicker()
                                 runCatching {
                                     importBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                                }.onFailure {
+                                    AutoBackupSyncManager.endManualBackupPicker()
                                 }
                             },
                             enabled = !isBackupLocked,
@@ -1748,9 +1753,11 @@ fun SettingsScreen(
                         pendingExportRequiresEncryption = sanitizedPassword != null
                         showExportPasswordDialog = false
                         val fileName = "mewori_backup_${LocalDate.now()}.${com.mewori.app.core.util.BackupManager.BACKUP_EXTENSION}"
+                        AutoBackupSyncManager.beginManualBackupPicker()
                         runCatching {
                             exportBackupLauncher.launch(fileName)
                         }.onFailure {
+                            AutoBackupSyncManager.endManualBackupPicker()
                             pendingExportRequiresEncryption = false
                             viewModel.clearPendingExportPassword()
                         }

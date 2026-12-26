@@ -1079,4 +1079,81 @@ class BackupManagerTest {
             BackupManager.isDatabaseDowngradeDetected(dbFile),
         )
     }
+
+    @Test
+    fun extractAndVerifyArchive_rejectsSqliteWalOrJournalSidecarEntries() {
+        val db = createFakeSqliteDb("wal_sidecar.db")
+        val manifest = MeworiBackupManifest(
+            formatVersion = BackupManager.FORMAT_VERSION_V1,
+            dbSchemaVersion = BackupManager.CURRENT_DB_SCHEMA_VERSION,
+            dbSha256 = BackupManager.sha256Hex(db),
+        )
+        val manifestBytes = """{"formatVersion":${manifest.formatVersion},"dbSchemaVersion":${manifest.dbSchemaVersion},"dbSha256":"${manifest.dbSha256}"}"""
+            .toByteArray(Charsets.UTF_8)
+
+        listOf("db/mewori.db-wal", "db/mewori.db-shm", "db/mewori.db-journal", "media/unknown/x.jpg", "media/note_media/nested/x.jpg")
+            .forEachIndexed { idx, rogueEntry ->
+                val out = ByteArrayOutputStream()
+                out.write(BackupManager.MAGIC_HEADER)
+                ZipOutputStream(out).use { zip ->
+                    zip.putNextEntry(ZipEntry(BackupManager.MANIFEST_ENTRY))
+                    zip.write(manifestBytes)
+                    zip.closeEntry()
+                    zip.putNextEntry(ZipEntry(BackupManager.DB_ENTRY))
+                    zip.write(db.readBytes())
+                    zip.closeEntry()
+                    zip.putNextEntry(ZipEntry(rogueEntry))
+                    zip.write("tampered-sidecar".toByteArray(Charsets.UTF_8))
+                    zip.closeEntry()
+                }
+                val staging = tempFolder.newFolder("extract_rogue_$idx")
+                assertEquals(
+                    "Expected rogue entry $rogueEntry to be rejected",
+                    BackupImportError.INVALID_ARCHIVE,
+                    BackupManager.extractAndVerifyArchiveWithStatus(
+                        inputStream = ByteArrayInputStream(out.toByteArray()),
+                        stagingDir = staging,
+                    ),
+                )
+            }
+    }
+
+    @Test
+    fun mergeLocalAutoBackupPrefs_manualRestoreClearsLastExportedAtSoAutoSyncUploadsRestoredDb() = runBlocking {
+        val restoredFile = tempFolder.newFile("manual_restored_prefs.preferences_pb")
+        val existingFile = tempFolder.newFile("manual_existing_prefs.preferences_pb")
+
+        val folderKey = stringPreferencesKey("auto_backup_folder_uri")
+        val enabledKey = booleanPreferencesKey("auto_backup_enabled")
+        val lastSyncSigKey = stringPreferencesKey("auto_backup_last_sync_signature")
+        val lastExportedKey = longPreferencesKey("auto_backup_last_exported_at_millis")
+
+        val restoredPrefs = mutablePreferencesOf(
+            lastExportedKey to 123_456L,
+            lastSyncSigKey to "other-device-sig",
+        )
+        FileOutputStream(restoredFile).use { PreferencesFileSerializer.writeTo(restoredPrefs, it) }
+
+        val existingPrefs = mutablePreferencesOf(
+            folderKey to "content://this-device/tree/primary%3AMeworiSync",
+            enabledKey to true,
+            lastSyncSigKey to "current-remote-sig",
+            lastExportedKey to System.currentTimeMillis(),
+        )
+        FileOutputStream(existingFile).use { PreferencesFileSerializer.writeTo(existingPrefs, it) }
+
+        val ok = BackupManager.mergeLocalAutoBackupPrefs(
+            restoredPrefsFile = restoredFile,
+            existingLocalPrefsFile = existingFile,
+            acknowledgedSyncSignature = null,
+            acknowledgedExportedAtMillis = null,
+        )
+        assertTrue(ok)
+
+        val merged = restoredFile.inputStream().use { PreferencesFileSerializer.readFrom(it) }
+        assertEquals("content://this-device/tree/primary%3AMeworiSync", merged[folderKey])
+        assertEquals(true, merged[enabledKey])
+        assertEquals("current-remote-sig", merged[lastSyncSigKey])
+        assertNull(merged[lastExportedKey])
+    }
 }

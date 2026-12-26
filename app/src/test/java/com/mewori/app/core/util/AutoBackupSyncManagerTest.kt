@@ -75,4 +75,27 @@ class AutoBackupSyncManagerTest {
             ),
         )
     }
+
+    @Test
+    fun `manual backup picker suppression tracks balanced begin end and clear`() {
+        AutoBackupSyncManager.clearManualBackupPicker()
+        assertFalse(AutoBackupSyncManager.isManualBackupPickerActive)
+
+        AutoBackupSyncManager.beginManualBackupPicker()
+        assertTrue(AutoBackupSyncManager.isManualBackupPickerActive)
+
+        AutoBackupSyncManager.beginManualBackupPicker()
+        AutoBackupSyncManager.endManualBackupPicker()
+        assertTrue(AutoBackupSyncManager.isManualBackupPickerActive)
+
+        AutoBackupSyncManager.endManualBackupPicker()
+        assertFalse(AutoBackupSyncManager.isManualBackupPickerActive)
+
+        AutoBackupSyncManager.endManualBackupPicker()
+        assertFalse(AutoBackupSyncManager.isManualBackupPickerActive)
+
+        AutoBackupSyncManager.beginManualBackupPicker()
+        AutoBackupSyncManager.clearManualBackupPicker()
+        assertFalse(AutoBackupSyncManager.isManualBackupPickerActive)
+    }
 }

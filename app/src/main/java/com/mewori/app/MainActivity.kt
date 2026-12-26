@@ -112,7 +112,6 @@ class MainActivity : ComponentActivity() {
     private var isDeviceSecure by mutableStateOf(false)
     private var pendingWidgetRequest by mutableStateOf<WidgetNavRequest?>(null)
     private var authCancellationSignal: CancellationSignal? = null
-    private var pendingAutoImportBackup by mutableStateOf<RemoteSyncBackupInfo?>(null)
     private var detectedDowngradeSchemaVersion by mutableStateOf<Int?>(null)
     private var emergencyBackupStatusRes by mutableStateOf<Int?>(null)
     private var emergencyBackupBusy by mutableStateOf(false)
@@ -159,6 +158,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        AutoBackupSyncManager.clearManualBackupPicker()
         isDeviceSecure = AppLockHelper.isDeviceSecure(this)
         if (detectedDowngradeSchemaVersion != null) return
         MeworiWidgetRouter.requestUpdateAll(this)
@@ -174,7 +174,9 @@ class MainActivity : ComponentActivity() {
             AppIconManager.applyIcon(this, ThemePrefsCache.read(this).resolvedAppIconVariant)
             if (detectedDowngradeSchemaVersion == null) {
                 MeworiWidgetRouter.requestUpdateAll(this)
-                triggerAutoBackupExportIfNeeded()
+                if (!AutoBackupSyncManager.isManualBackupPickerActive) {
+                    triggerAutoBackupExportIfNeeded()
+                }
             }
         }
     }
@@ -316,6 +318,7 @@ class MainActivity : ComponentActivity() {
 
             val autoImportBusy by autoImportBusyFlow.collectAsStateWithLifecycle()
             val autoImportErrorRes by autoImportErrorResFlow.collectAsStateWithLifecycle()
+            val pendingAutoImportBackup by pendingAutoImportBackupFlow.collectAsStateWithLifecycle()
 
             LaunchedEffect(
                 needsLock,
@@ -339,7 +342,7 @@ class MainActivity : ComponentActivity() {
                         lastSyncSignature = prefs.autoBackupLastSyncSignature,
                     )
                     if (newer != null) {
-                        pendingAutoImportBackup = newer
+                        pendingAutoImportBackupFlow.value = newer
                     }
                 }
             }
@@ -412,7 +415,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         AlertDialog(
-                            onDismissRequest = { pendingAutoImportBackup = null },
+                            onDismissRequest = { pendingAutoImportBackupFlow.value = null },
                             containerColor = dialogColors.paperSurface,
                             title = {
                                 Text(
@@ -430,7 +433,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(
                                     onClick = {
                                         if (autoImportBusyFlow.value || BackupManager.isOperationInFlight) return@TextButton
-                                        pendingAutoImportBackup = null
+                                        pendingAutoImportBackupFlow.value = null
                                         autoImportBusyFlow.value = true
                                         autoImportErrorResFlow.value = null
                                         val appContext = applicationContext
@@ -474,7 +477,7 @@ class MainActivity : ComponentActivity() {
                             dismissButton = {
                                 TextButton(
                                     onClick = {
-                                        pendingAutoImportBackup = null
+                                        pendingAutoImportBackupFlow.value = null
                                         lifecycleScope.launch {
                                             userPreferencesDataStore.acknowledgeAutoImportSignature(remoteBackup.signature)
                                         }
@@ -562,6 +565,7 @@ class MainActivity : ComponentActivity() {
         private val autoImportScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private val autoImportBusyFlow = MutableStateFlow(false)
         private val autoImportErrorResFlow = MutableStateFlow<Int?>(null)
+        private val pendingAutoImportBackupFlow = MutableStateFlow<RemoteSyncBackupInfo?>(null)
         private val autoImportCheckedSession = AtomicBoolean(false)
         private const val STATE_IS_UNLOCKED = "mewori_is_unlocked"
         private const val STATE_WIDGET_DESTINATION = "mewori_widget_dest"

@@ -201,6 +201,9 @@ object BackupManager {
         destinationUri: Uri,
     ): BackupExportResult = withContext(Dispatchers.IO) {
         operationMutex.withLock {
+            if (restartPending.get()) {
+                return@withLock BackupExportResult(success = false, error = BackupExportError.FAILED)
+            }
             activeBackupOperations.incrementAndGet()
             val timestamp = System.currentTimeMillis()
             val tempArchiveFile = File(context.cacheDir, "mewori_emergency_export_$timestamp.$BACKUP_EXTENSION")
@@ -304,6 +307,9 @@ object BackupManager {
         password: String? = null,
     ): BackupExportResult = withContext(Dispatchers.IO) {
         operationMutex.withLock {
+            if (restartPending.get()) {
+                return@withLock BackupExportResult(success = false, error = BackupExportError.FAILED)
+            }
             val timestamp = System.currentTimeMillis()
             val tempArchiveFile = File(context.cacheDir, "mewori_export_archive_$timestamp.$BACKUP_EXTENSION")
             try {
@@ -338,6 +344,9 @@ object BackupManager {
         password: String? = null,
     ): BackupExportResult = withContext(Dispatchers.IO) {
         operationMutex.withLock {
+            if (restartPending.get()) {
+                return@withLock BackupExportResult(success = false, error = BackupExportError.FAILED)
+            }
             exportBackupToFileLocked(context, database, destinationFile, password)
         }
     }
@@ -349,6 +358,9 @@ object BackupManager {
         onArchiveReady: suspend (File) -> Boolean,
     ): BackupExportResult = withContext(Dispatchers.IO) {
         operationMutex.withLock {
+            if (restartPending.get()) {
+                return@withLock BackupExportResult(success = false, error = BackupExportError.FAILED)
+            }
             val stagedArchive = File(
                 context.cacheDir,
                 "mewori_staged_cb_${System.currentTimeMillis()}.$BACKUP_EXTENSION",
@@ -623,6 +635,13 @@ object BackupManager {
         acknowledgedExportedAtMillis: Long? = null,
     ): BackupImportResult = withContext(Dispatchers.IO) {
         operationMutex.withLock {
+            if (restartPending.get()) {
+                return@withLock BackupImportResult(
+                    success = false,
+                    requiresRestart = false,
+                    error = BackupImportError.INVALID_ARCHIVE,
+                )
+            }
             importBackupWithResultLocked(
                 context = context,
                 database = database,
@@ -674,6 +693,9 @@ object BackupManager {
             }
 
             val restoredDb = File(stagingDir, DB_ENTRY)
+            File("${restoredDb.absolutePath}-wal").delete()
+            File("${restoredDb.absolutePath}-shm").delete()
+            File("${restoredDb.absolutePath}-journal").delete()
             if (!verifyStagedSqliteDatabase(restoredDb) || !verifyStagedRoomSchema(context, restoredDb)) {
                 return BackupImportResult(
                     success = false,
@@ -710,6 +732,9 @@ object BackupManager {
             }.getOrDefault(emptyList())
             val preRestoreSpecialDayIds = runCatching {
                 database.specialDayDao().getAll().map { it.id }
+            }.getOrDefault(emptyList())
+            val preRestoreHabitIds = runCatching {
+                database.habitDao().getAll().map { it.id }
             }.getOrDefault(emptyList())
             val targetDb = context.getDatabasePath(MeworiDatabase.DATABASE_NAME)
 
@@ -785,6 +810,7 @@ object BackupManager {
                 }
                 preRestoreTaskIds.forEach { alarmScheduler.cancelTaskAlarm(it) }
                 preRestoreSpecialDayIds.forEach { alarmScheduler.cancelSpecialDayReminders(it) }
+                preRestoreHabitIds.forEach { alarmScheduler.cancelHabitAlarm(it) }
                 if (parsedRestoredPrefs != null) {
                     ThemePrefsCache.saveSync(
                         context = context,
@@ -1280,6 +1306,9 @@ object BackupManager {
                     if (!outFile.canonicalPath.startsWith(canonicalStaging + File.separator)) {
                         throw SecurityException("Invalid archive entry path")
                     }
+                    if (!isAllowedArchiveEntry(entry.name)) {
+                        return BackupImportError.INVALID_ARCHIVE
+                    }
                     outFile.parentFile?.mkdirs()
                     FileOutputStream(outFile).use { fos ->
                         while (true) {
@@ -1299,6 +1328,9 @@ object BackupManager {
         }
 
         val restoredDb = File(stagingDir, DB_ENTRY)
+        File("${restoredDb.absolutePath}-wal").delete()
+        File("${restoredDb.absolutePath}-shm").delete()
+        File("${restoredDb.absolutePath}-journal").delete()
         val headerUserVersion = readSqliteUserVersion(restoredDb) ?: return BackupImportError.INVALID_ARCHIVE
         if (headerUserVersion !in 1..CURRENT_DB_SCHEMA_VERSION) {
             return BackupImportError.INVALID_ARCHIVE
@@ -1461,14 +1493,16 @@ object BackupManager {
             val localEnabled = existing?.get(enabledKey) ?: false
             merged[enabledKey] = localEnabled && !localFolder.isNullOrBlank()
 
-            val effectiveExportedAt = maxOf(
-                acknowledgedExportedAtMillis ?: 0L,
-                existing?.get(lastExportedKey) ?: 0L,
-                System.currentTimeMillis(),
-            )
-            if (acknowledgedSyncSignature != null || existing?.get(lastExportedKey) != null) {
+            if (!acknowledgedSyncSignature.isNullOrBlank()) {
+                val effectiveExportedAt = maxOf(
+                    acknowledgedExportedAtMillis ?: 0L,
+                    existing?.get(lastExportedKey) ?: 0L,
+                    System.currentTimeMillis(),
+                )
                 merged[lastExportedKey] = effectiveExportedAt
             } else {
+                // Manual restore: clear lastExportedKey so next background exit syncs the restored DB
+                // to the configured sync folder while keeping lastSigKey to avoid re-prompting old remote files.
                 merged.remove(lastExportedKey)
             }
 
@@ -1528,6 +1562,29 @@ object BackupManager {
         val restartIntent = Intent.makeRestartActivityTask(targetComponent)
         context.startActivity(restartIntent)
         Runtime.getRuntime().exit(0)
+    }
+
+    internal fun isAllowedArchiveEntry(entryName: String): Boolean {
+        if (entryName.isBlank() || entryName.contains('\u0000') || entryName.contains('\\')) {
+            return false
+        }
+        val normalized = entryName.trimStart('/')
+        if (normalized != entryName) return false
+        if (normalized == MANIFEST_ENTRY || normalized == DB_ENTRY || normalized == PREFS_ENTRY) {
+            return true
+        }
+        if (normalized.startsWith("media/")) {
+            val parts = normalized.split('/')
+            if (parts.size == 3 &&
+                parts[1] in MEDIA_FOLDERS &&
+                parts[2].isNotBlank() &&
+                parts[2] != "." &&
+                parts[2] != ".."
+            ) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun collectMediaFiles(filesDir: File): List<Pair<String, File>> {

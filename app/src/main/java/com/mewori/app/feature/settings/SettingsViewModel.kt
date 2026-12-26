@@ -352,14 +352,22 @@ class SettingsViewModel @Inject constructor(
         destinationUri: Uri,
         password: String? = null,
     ) {
-        if (_backupStatus.value == BackupUiStatus.BUSY || BackupManager.isOperationInFlight) return
+        if (_backupStatus.value == BackupUiStatus.BUSY || BackupManager.isRestartPending) return
         _backupStatus.value = BackupUiStatus.BUSY
         viewModelScope.launch {
-            val previousLastBackup = userPreferencesDataStore.preferencesFlow.first().lastBackupAtMillis
-            userPreferencesDataStore.setLastBackupAtMillis(System.currentTimeMillis())
-            val result = BackupManager.exportBackupWithResult(appContext, database, destinationUri, password)
-            if (!result.success) {
-                userPreferencesDataStore.setLastBackupAtMillis(previousLastBackup)
+            val result = withContext(NonCancellable) {
+                val previousLastBackup = userPreferencesDataStore.preferencesFlow.first().lastBackupAtMillis
+                userPreferencesDataStore.setLastBackupAtMillis(System.currentTimeMillis())
+                val exportResult = BackupManager.exportBackupWithResult(
+                    appContext,
+                    database,
+                    destinationUri,
+                    password,
+                )
+                if (!exportResult.success) {
+                    userPreferencesDataStore.setLastBackupAtMillis(previousLastBackup)
+                }
+                exportResult
             }
             _backupStatus.value = if (result.success) {
                 BackupUiStatus.EXPORT_SUCCESS
@@ -375,7 +383,7 @@ class SettingsViewModel @Inject constructor(
         syncSignature: String? = null,
         syncExportedAtMillis: Long? = null,
     ) {
-        if (_backupStatus.value == BackupUiStatus.BUSY || BackupManager.isOperationInFlight) return
+        if (_backupStatus.value == BackupUiStatus.BUSY || BackupManager.isRestartPending) return
         _backupStatus.value = BackupUiStatus.BUSY
         pendingImportSyncSignature = syncSignature
         pendingImportSyncExportedAtMillis = syncExportedAtMillis
@@ -401,7 +409,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onConfirmEncryptedImport(password: String) {
-        if (_backupStatus.value == BackupUiStatus.BUSY || BackupManager.isOperationInFlight) return
+        if (_backupStatus.value == BackupUiStatus.BUSY || BackupManager.isRestartPending) return
         val sourceUri = _pendingEncryptedImportUri.value ?: return
         _backupStatus.value = BackupUiStatus.BUSY
         _importPasswordError.value = false

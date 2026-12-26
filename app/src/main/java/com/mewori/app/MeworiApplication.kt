@@ -6,6 +6,7 @@ import com.mewori.app.core.alarm.AlarmNotificationChannels
 import com.mewori.app.core.alarm.AlarmScheduler
 import com.mewori.app.core.util.BackupManager
 import com.mewori.app.core.util.LocalBitmapCache
+import com.mewori.app.domain.repository.HabitRepository
 import com.mewori.app.domain.repository.SpecialDayRepository
 import com.mewori.app.domain.repository.TaskRepository
 import com.mewori.app.feature.widget.MeworiWidgetRouter
@@ -27,6 +28,9 @@ class MeworiApplication : Application() {
     lateinit var specialDayRepository: SpecialDayRepository
 
     @Inject
+    lateinit var habitRepository: HabitRepository
+
+    @Inject
     lateinit var alarmScheduler: AlarmScheduler
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -43,7 +47,8 @@ class MeworiApplication : Application() {
         if (BackupManager.needsAlarmsReschedule(this)) {
             appScope.launch {
                 runCatching {
-                    val completedByTask = taskRepository.getCompletedEpochDaysMapFrom(LocalDate.now().toEpochDay())
+                    val todayEpoch = LocalDate.now().toEpochDay()
+                    val completedByTask = taskRepository.getCompletedEpochDaysMapFrom(todayEpoch)
                     taskRepository.getAllActiveAlarmTasks().forEach { task ->
                         alarmScheduler.scheduleTaskAlarm(
                             task = task,
@@ -54,6 +59,17 @@ class MeworiApplication : Application() {
                     specialDayRepository.getAllActiveReminders().forEach { specialDay ->
                         alarmScheduler.scheduleSpecialDayReminders(
                             specialDay = specialDay,
+                            cancelExistingSnooze = false,
+                        )
+                    }
+                    habitRepository.getAllActiveAlarmHabits().forEach { habit ->
+                        val completedOrSkipped = habitRepository.getCompletedOrSkippedEpochDaysFrom(
+                            habitId = habit.id,
+                            fromEpochDay = todayEpoch,
+                        )
+                        alarmScheduler.scheduleHabitAlarm(
+                            habit = habit,
+                            completedOrSkippedEpochDays = completedOrSkipped,
                             cancelExistingSnooze = false,
                         )
                     }

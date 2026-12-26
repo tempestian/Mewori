@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicInteger
 
 data class RemoteSyncBackupInfo(
     val documentUri: Uri,
@@ -40,18 +41,34 @@ object AutoBackupSyncManager {
     private const val CLOCK_SKEW_TOLERANCE_MS = 2_000L
     private val autoSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val autoSyncMutex = Mutex()
+    private val manualBackupPickerDepth = AtomicInteger(0)
+
+    fun beginManualBackupPicker() {
+        manualBackupPickerDepth.incrementAndGet()
+    }
+
+    fun endManualBackupPicker() {
+        manualBackupPickerDepth.updateAndGet { current -> (current - 1).coerceAtLeast(0) }
+    }
+
+    fun clearManualBackupPicker() {
+        manualBackupPickerDepth.set(0)
+    }
+
+    val isManualBackupPickerActive: Boolean
+        get() = manualBackupPickerDepth.get() > 0
 
     fun triggerAutoBackupIfNeeded(
         context: Context,
         database: MeworiDatabase,
         userPreferencesDataStore: UserPreferencesDataStore,
     ) {
-        if (BackupManager.isOperationInFlight) return
+        if (BackupManager.isOperationInFlight || isManualBackupPickerActive) return
         val appContext = context.applicationContext
         autoSyncScope.launch {
             if (!autoSyncMutex.tryLock()) return@launch
             try {
-                if (BackupManager.isOperationInFlight) return@launch
+                if (BackupManager.isOperationInFlight || isManualBackupPickerActive) return@launch
                 val prefs = runCatching { userPreferencesDataStore.preferencesFlow.first() }.getOrNull()
                     ?: return@launch
                 if (!prefs.autoBackupEnabled || prefs.autoBackupFolderUri.isNullOrBlank()) return@launch
@@ -233,9 +250,11 @@ object AutoBackupSyncManager {
         if (lastExportedAtMillis == null) return true
         val dbFile = context.getDatabasePath(MeworiDatabase.DATABASE_NAME)
         val walFile = java.io.File("${dbFile.absolutePath}-wal")
+        val prefsFile = java.io.File(context.filesDir, BackupManager.PREFS_ENTRY)
         val latestMod = maxOf(
             if (dbFile.exists()) dbFile.lastModified() else 0L,
             if (walFile.exists()) walFile.lastModified() else 0L,
+            if (prefsFile.exists()) prefsFile.lastModified() else 0L,
         )
         return latestMod > lastExportedAtMillis + CLOCK_SKEW_TOLERANCE_MS
     }
