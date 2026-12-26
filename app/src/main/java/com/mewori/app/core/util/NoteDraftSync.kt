@@ -53,7 +53,7 @@ internal class PendingSaveQueue<T>(
     ): Boolean {
         val normalizedIncoming = normalize(incoming)
         if (pending.isNotEmpty()) {
-            val matchIndex = pending.indexOfLast { it == normalizedIncoming }
+            val matchIndex = pending.indexOfFirst { it == normalizedIncoming }
             if (matchIndex >= 0) {
                 repeat(matchIndex + 1) { pending.removeFirst() }
             }

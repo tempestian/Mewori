@@ -454,15 +454,19 @@ class DailyPageViewModel @Inject constructor(
     fun onAddExtraPage() {
         flushPendingNotes()
         val epochDay = selectedEpochDayFlow.value
-        val nextSlot = uiState.value.extraPages.size + 1
         viewModelScope.launch {
-            val createdPageIndex = extraPageRepository.addNewPage(epochDay)
-            deletedExtraPages.remove(epochDay to createdPageIndex)
-            if (selectedEpochDayFlow.value == epochDay) {
-                resetAuthoritativeStrokes()
-                activePageSlotFlow.value = nextSlot
-                pendingPageScrollSlotFlow.value = nextSlot
-                drawingControlsFlow.update { it.copy(undoStack = emptyList(), redoStack = emptyList()) }
+            extraPageMutex.withLock {
+                val createdPageIndex = extraPageRepository.addNewPage(epochDay)
+                deletedExtraPages.remove(epochDay to createdPageIndex)
+                val updatedPages = extraPageRepository.observeExtraPages(epochDay).first()
+                val createdSlot = updatedPages.indexOfFirst { it.pageIndex == createdPageIndex }
+                    .let { idx -> if (idx >= 0) idx + 1 else updatedPages.size }
+                if (selectedEpochDayFlow.value == epochDay) {
+                    resetAuthoritativeStrokes()
+                    activePageSlotFlow.value = createdSlot
+                    pendingPageScrollSlotFlow.value = createdSlot
+                    drawingControlsFlow.update { it.copy(undoStack = emptyList(), redoStack = emptyList()) }
+                }
             }
         }
     }
@@ -474,16 +478,22 @@ class DailyPageViewModel @Inject constructor(
         val extraPage = state.extraPages.getOrNull(slot - 1) ?: return
         val epochDay = state.epochDay
         val key = epochDay to extraPage.pageIndex
+        val pageStickerIds = state.stickers
+            .filter { it.pageIndex == extraPage.pageIndex }
+            .map { it.id }
         deletedExtraPages.add(key)
+        deletedStickerIds.addAll(pageStickerIds)
+        if (pageStickerIds.isNotEmpty()) {
+            pendingStickerPreviewFlow.update { current -> current - pageStickerIds.toSet() }
+        }
         noteWriter.cancel(epochDay, extraPage.pageIndex)
         pendingStrokesFlow.update { it - key }
         val targetSlot = (slot - 1).coerceAtLeast(0)
         notePersistScope.launch {
             try {
-                extraPageRepository.deletePage(epochDay, extraPage.pageIndex)
-                stickerRepository.deleteStickersForPage(epochDay, extraPage.pageIndex)
-                mediaAttachmentRepository.deleteAttachmentsForPage(epochDay, extraPage.pageIndex)
-                voiceNoteRepository.deleteVoiceNotesForPage(epochDay, extraPage.pageIndex)
+                stickerPersistMutex.withLock {
+                    extraPageRepository.deletePage(epochDay, extraPage.pageIndex)
+                }
                 withContext(Dispatchers.Main.immediate) {
                     if (selectedEpochDayFlow.value == epochDay) {
                         resetAuthoritativeStrokes()
@@ -494,6 +504,7 @@ class DailyPageViewModel @Inject constructor(
                 }
             } finally {
                 deletedExtraPages.remove(key)
+                deletedStickerIds.removeAll(pageStickerIds.toSet())
             }
         }
     }
@@ -812,6 +823,7 @@ class DailyPageViewModel @Inject constructor(
             SupervisorJob() + Dispatchers.IO.limitedParallelism(1),
         )
         private val stickerPersistMutex = Mutex()
+        private val extraPageMutex = Mutex()
         private val deletedStickerIds = Collections.synchronizedSet(HashSet<Long>())
         private val deletedExtraPages = Collections.synchronizedSet(HashSet<Pair<Long, Int>>())
 
@@ -1034,8 +1046,12 @@ class DailyPageViewModel @Inject constructor(
         deletedStickerIds.add(id)
         pendingStickerPreviewFlow.update { it - id }
         stickerPersistScope.launch {
-            stickerPersistMutex.withLock {
-                stickerRepository.deleteSticker(id)
+            try {
+                stickerPersistMutex.withLock {
+                    stickerRepository.deleteSticker(id)
+                }
+            } finally {
+                deletedStickerIds.remove(id)
             }
         }
     }

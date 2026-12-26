@@ -100,10 +100,13 @@ fun MediaAttachmentsSection(
     contentPadding: PaddingValues = PaddingValues(start = 52.dp, end = 16.dp, top = 12.dp),
     onPeekStart: ((MediaAttachment) -> Unit)? = null,
     onPeekEnd: (() -> Unit)? = null,
+    readOnly: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
     var showCameraMenu by remember { mutableStateOf(false) }
     var captionEditingItem by remember { mutableStateOf<MediaAttachment?>(null) }
+
+    if (readOnly && attachments.isEmpty()) return
 
     Column(
         modifier = modifier
@@ -111,7 +114,8 @@ fun MediaAttachmentsSection(
             .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
+        if (!readOnly) {
+            Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -203,6 +207,7 @@ fun MediaAttachmentsSection(
                 }
             }
         }
+        }
 
         if (attachments.isNotEmpty()) {
             LazyRow(
@@ -216,25 +221,28 @@ fun MediaAttachmentsSection(
                     MediaThumbnailCard(
                         attachment = item,
                         onClick = { onOpenAttachment(item) },
-                        onEditCaption = { captionEditingItem = item },
-                        onDelete = { onDeleteAttachment(item) },
+                        onEditCaption = { if (!readOnly) captionEditingItem = item },
+                        onDelete = { if (!readOnly) onDeleteAttachment(item) },
                         onPeekStart = onPeekStart?.let { cb -> { cb(item) } },
                         onPeekEnd = onPeekEnd,
+                        readOnly = readOnly,
                     )
                 }
             }
         }
     }
 
-    captionEditingItem?.let { item ->
-        MediaCaptionDialog(
-            initialCaption = item.caption,
-            onSave = { newCaption ->
-                onUpdateCaption(item.id, newCaption)
-                captionEditingItem = null
-            },
-            onDismiss = { captionEditingItem = null },
-        )
+    if (!readOnly) {
+        captionEditingItem?.let { item ->
+            MediaCaptionDialog(
+                initialCaption = item.caption,
+                onSave = { newCaption ->
+                    onUpdateCaption(item.id, newCaption)
+                    captionEditingItem = null
+                },
+                onDismiss = { captionEditingItem = null },
+            )
+        }
     }
 }
 
@@ -246,6 +254,7 @@ private fun MediaThumbnailCard(
     onDelete: () -> Unit,
     onPeekStart: (() -> Unit)? = null,
     onPeekEnd: (() -> Unit)? = null,
+    readOnly: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
     val haptic = LocalHapticFeedback.current
@@ -360,54 +369,57 @@ private fun MediaThumbnailCard(
                         }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .size(34.dp)
-                            .clickable(onClick = onDelete),
-                        contentAlignment = Alignment.TopEnd,
-                    ) {
+                    if (!readOnly) {
                         Box(
                             modifier = Modifier
-                                .padding(4.dp)
-                                .size(20.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.6f)),
-                            contentAlignment = Alignment.Center,
+                                .align(Alignment.TopEnd)
+                                .size(34.dp)
+                                .clickable(onClick = onDelete),
+                            contentAlignment = Alignment.TopEnd,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(id = R.string.cd_delete_media),
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .padding(4.dp)
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.6f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(id = R.string.cd_delete_media),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onEditCaption)
-                        .padding(horizontal = 3.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    if (attachment.caption.isNotBlank()) {
-                        Text(
-                            text = attachment.caption,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.inkPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
+                if (!readOnly || attachment.caption.isNotBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(enabled = !readOnly, onClick = onEditCaption)
+                            .padding(horizontal = 3.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        if (attachment.caption.isNotBlank()) {
+                            Text(
+                                text = attachment.caption,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.inkPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
                             contentDescription = null,
                             tint = colors.sakuraDeep.copy(alpha = 0.75f),
                             modifier = Modifier.size(11.dp),
@@ -421,6 +433,7 @@ private fun MediaThumbnailCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
                 }
             }
         }
@@ -570,13 +583,20 @@ fun MediaViewerDialog(
 
                 MediaType.VIDEO -> {
                     val lifecycleOwner = LocalLifecycleOwner.current
-                    var videoViewRef by remember(attachment.id) { mutableStateOf<VideoView?>(null) }
+                    val videoViewRef = remember(attachment.id) { arrayOfNulls<VideoView>(1) }
                     var playbackFailed by remember(attachment.id) { mutableStateOf(false) }
+                    val videoFileExists by produceState<Boolean?>(
+                        initialValue = null,
+                        attachment.id,
+                        attachment.filePath,
+                    ) {
+                        value = withContext(Dispatchers.IO) { File(attachment.filePath).exists() }
+                    }
 
                     DisposableEffect(lifecycleOwner, attachment.id) {
                         val observer = LifecycleEventObserver { _, event ->
                             if (event == Lifecycle.Event.ON_PAUSE) {
-                                runCatching { videoViewRef?.pause() }
+                                runCatching { videoViewRef[0]?.pause() }
                             }
                         }
                         lifecycleOwner.lifecycle.addObserver(observer)
@@ -594,18 +614,18 @@ fun MediaViewerDialog(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (playbackFailed) {
+                        if (playbackFailed || videoFileExists == false) {
                             Icon(
                                 imageVector = Icons.Outlined.Videocam,
                                 contentDescription = null,
                                 tint = Color.White.copy(alpha = 0.45f),
                                 modifier = Modifier.size(56.dp),
                             )
-                        } else {
+                        } else if (videoFileExists == true) {
                             AndroidView(
                                 factory = { ctx ->
                                     VideoView(ctx).apply {
-                                        videoViewRef = this
+                                        videoViewRef[0] = this
                                         val controller = MediaController(ctx)
                                         controller.setAnchorView(this)
                                         setMediaController(controller)
@@ -617,17 +637,12 @@ fun MediaViewerDialog(
                                             mp.isLooping = false
                                             start()
                                         }
-                                        val file = File(attachment.filePath)
-                                        if (file.exists()) {
-                                            setVideoURI(Uri.fromFile(file))
-                                        } else {
-                                            playbackFailed = true
-                                        }
+                                        setVideoURI(Uri.fromFile(File(attachment.filePath)))
                                     }
                                 },
                                 onRelease = { videoView ->
-                                    if (videoViewRef === videoView) {
-                                        videoViewRef = null
+                                    if (videoViewRef[0] === videoView) {
+                                        videoViewRef[0] = null
                                     }
                                     runCatching { videoView.stopPlayback() }
                                 },

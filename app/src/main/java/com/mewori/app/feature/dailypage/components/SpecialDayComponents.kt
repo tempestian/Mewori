@@ -214,9 +214,18 @@ fun SpecialDayCountdownCard(
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
+    readOnly: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
-    val customAccent = specialDay.colorArgb?.let { Color(it) }
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
+    val customAccent = specialDay.colorArgb?.let {
+        ensureLegibleAccent(
+            accent = Color(it),
+            surface = colors.paperSurface,
+            elevated = colors.paperElevated,
+            isDarkTheme = isDarkTheme,
+        )
+    }
     val cardAccent = customAccent ?: colors.sakuraDeep
     val cardBg = customAccent?.copy(alpha = 0.14f) ?: colors.sakuraSoft.copy(alpha = 0.72f)
     val cardBorder = customAccent?.copy(alpha = 0.55f) ?: colors.sakuraPink
@@ -258,7 +267,7 @@ fun SpecialDayCountdownCard(
         border = BorderStroke(1.dp, cardBorder),
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onEditClick),
+            .clickable(enabled = !readOnly, onClick = onEditClick),
     ) {
         Row(
             modifier = Modifier
@@ -340,13 +349,15 @@ fun SpecialDayCountdownCard(
                 }
             }
 
-            IconButton(onClick = onDeleteClick) {
-                Icon(
-                    imageVector = Icons.Outlined.DeleteOutline,
-                    contentDescription = stringResource(id = R.string.action_delete),
-                    tint = colors.inkMuted,
-                    modifier = Modifier.size(18.dp),
-                )
+            if (!readOnly) {
+                IconButton(onClick = onDeleteClick) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = stringResource(id = R.string.action_delete),
+                        tint = colors.inkMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }

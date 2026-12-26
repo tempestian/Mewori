@@ -70,6 +70,7 @@ internal fun DiaryReferencesSection(
     onOpenLinkedDay: (Long) -> Unit,
     onDeleteReference: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    readOnly: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
     val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
@@ -112,25 +113,27 @@ internal fun DiaryReferencesSection(
                     )
                 }
 
-                OutlinedButton(
-                    onClick = onAddReferenceClick,
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, colors.sakuraPink),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AddLink,
-                        contentDescription = null,
-                        tint = colors.sakuraDeep,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.size(4.dp))
-                    Text(
-                        text = stringResource(id = R.string.diary_references_add),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.sakuraDeep,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                if (!readOnly) {
+                    OutlinedButton(
+                        onClick = onAddReferenceClick,
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(1.dp, colors.sakuraPink),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AddLink,
+                            contentDescription = null,
+                            tint = colors.sakuraDeep,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.size(4.dp))
+                        Text(
+                            text = stringResource(id = R.string.diary_references_add),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.sakuraDeep,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
             }
 
@@ -155,7 +158,7 @@ internal fun DiaryReferencesSection(
                                 calendarSystem,
                                 currentLocale,
                             ),
-                            canDelete = true,
+                            canDelete = !readOnly,
                             onOpen = { onOpenLinkedDay(ref.linkedEpochDay) },
                             onDelete = { onDeleteReference(ref.id) },
                         )

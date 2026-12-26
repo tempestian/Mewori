@@ -108,6 +108,7 @@ fun HabitRowItem(
     canMoveDown: Boolean = false,
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
+    readOnly: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
     val isDarkTheme = MeworiThemeTokens.isDarkTheme
@@ -168,7 +169,7 @@ fun HabitRowItem(
                 isSkipped = isSkipped,
                 accentColor = effectiveAccent,
                 accentSoftColor = effectiveSoft,
-                onToggle = onToggleYesNo,
+                onToggle = { if (!readOnly) onToggleYesNo() },
             )
             Spacer(modifier = Modifier.width(4.dp))
         } else {
@@ -185,6 +186,7 @@ fun HabitRowItem(
                     )
                     .toggleable(
                         value = isDone,
+                        enabled = !readOnly,
                         role = Role.Checkbox,
                         onValueChange = {
                             if (isDone) {
@@ -248,7 +250,7 @@ fun HabitRowItem(
                         border = BorderStroke(1.dp, colors.paperLine),
                         modifier = Modifier
                             .size(34.dp)
-                            .clickable(enabled = entry.currentValue > 0.0) {
+                            .clickable(enabled = !readOnly && entry.currentValue > 0.0) {
                                 onAdjustCount(-habit.effectiveStepValue)
                             },
                     ) {
@@ -277,7 +279,7 @@ fun HabitRowItem(
                                 else -> colors.paperLine
                             },
                         ),
-                        modifier = Modifier.clickable { showValueDialog = true },
+                        modifier = Modifier.clickable(enabled = !readOnly) { showValueDialog = true },
                     ) {
                         val valueLabel = buildString {
                             append(HabitItem.formatValue(entry.currentValue))
@@ -307,7 +309,7 @@ fun HabitRowItem(
                         border = BorderStroke(1.dp, effectiveAccent.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .size(34.dp)
-                            .clickable { onAdjustCount(habit.effectiveStepValue) },
+                            .clickable(enabled = !readOnly) { onAdjustCount(habit.effectiveStepValue) },
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -494,8 +496,9 @@ fun HabitRowItem(
             }
         }
 
-        Box {
-            IconButton(onClick = { showMenu = true }) {
+        if (!readOnly) {
+            Box {
+                IconButton(onClick = { showMenu = true }) {
                 Icon(
                     imageVector = Icons.Outlined.MoreVert,
                     contentDescription = stringResource(id = R.string.cd_habit_actions),
@@ -642,9 +645,10 @@ fun HabitRowItem(
                 )
             }
         }
+        }
     }
 
-    if (showValueDialog) {
+    if (!readOnly && showValueDialog) {
         HabitValueInputDialog(
             habitTitle = habit.title,
             currentValue = entry.currentValue,

@@ -120,6 +120,44 @@ class NoteDraftSyncTest {
     }
 
     @Test
+    fun pendingSaveQueue_revisitedSnapshotMatchesEarliestEntryAndDoesNotApplyIntermediateStaleValue() {
+        val queue = PendingSaveQueue<String>()
+        queue.enqueue("a")
+        queue.enqueue("ab")
+        queue.enqueue("a")
+
+        // Flush #1 ("a") arrives first: must only pop index 0, keeping ["ab", "a"] pending
+        assertFalse(
+            queue.shouldApplyIncoming(
+                incoming = "a",
+                hasLocalEdits = false,
+                isDraftDirty = false,
+            ),
+        )
+        assertFalse(queue.isEmpty)
+
+        // Flush #2 ("ab") arrives next: must be ignored (not overwrite local "a")
+        assertFalse(
+            queue.shouldApplyIncoming(
+                incoming = "ab",
+                hasLocalEdits = false,
+                isDraftDirty = false,
+            ),
+        )
+        assertFalse(queue.isEmpty)
+
+        // Flush #3 ("a") arrives last: drains queue cleanly
+        assertFalse(
+            queue.shouldApplyIncoming(
+                incoming = "a",
+                hasLocalEdits = false,
+                isDraftDirty = false,
+            ),
+        )
+        assertTrue(queue.isEmpty)
+    }
+
+    @Test
     fun pendingSaveQueue_blocksExternalApplyWhileLocalEditsDirty() {
         val queue = PendingSaveQueue<String>()
         assertFalse(

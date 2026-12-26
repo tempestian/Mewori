@@ -96,6 +96,7 @@ data class DiaryEntryUiState(
     val linkPreviewsEnabled: Boolean = true,
     val recentStickerIds: List<String> = emptyList(),
     val isLoading: Boolean = true,
+    val mainPersistVersion: Long = 0L,
 ) {
     val totalPages: Int get() = 1 + extraPages.size
 
@@ -169,6 +170,7 @@ class DiaryEntryViewModel @Inject constructor(
     private val initialEpochDay = epochDayFlow.value
     private val activePageSlotFlow = restorePageSlotFlow(savedStateHandle)
     private val isReferencePickerOpenFlow = MutableStateFlow(false)
+    private val mainPersistVersionFlow = MutableStateFlow(0L)
     private val pendingStickerPreviewFlow = MutableStateFlow<Map<Long, Pair<Long, PlacedSticker>>>(emptyMap())
     private val stickerWriteSeq = AtomicLong(0L)
 
@@ -258,7 +260,7 @@ class DiaryEntryViewModel @Inject constructor(
                 }
             }
 
-            combine(coreFlow, refsFlow) { core, refs ->
+            combine(coreFlow, refsFlow, mainPersistVersionFlow) { core, refs, mainPersistVersion ->
                 val entriesByDay = if (refs.allEntries.isEmpty()) {
                     emptyMap()
                 } else {
@@ -361,6 +363,7 @@ class DiaryEntryViewModel @Inject constructor(
                     linkPreviewsEnabled = core.linkPreviewsEnabled,
                     recentStickerIds = core.recentStickerIds,
                     isLoading = false,
+                    mainPersistVersion = mainPersistVersion,
                 )
             }
         }
@@ -435,18 +438,26 @@ class DiaryEntryViewModel @Inject constructor(
         val extra = state.activeExtraPage() ?: return
         val epochDay = state.epochDay
         val stickerPageIndex = state.stickerPageIndexForSlot(state.activePageSlot)
+        val pageStickerIds = state.stickers
+            .filter { it.pageIndex == stickerPageIndex }
+            .map { it.id }
+        deletedStickerIds.addAll(pageStickerIds)
+        if (pageStickerIds.isNotEmpty()) {
+            pendingStickerPreviewFlow.update { current -> current - pageStickerIds.toSet() }
+        }
         val targetSlot = (state.activePageSlot - 1).coerceAtLeast(0)
         if (epochDayFlow.value == epochDay) {
             activePageSlotFlow.value = targetSlot
         }
         diaryPersistScope.launch {
-            diaryPersistMutex.withLock {
-                diaryRepository.deleteExtraPage(epochDay, extra.pageIndex)
-                stickerRepository.deleteStickersForPage(
-                    epochDay = epochDay,
-                    pageIndex = stickerPageIndex,
-                    surfaceType = StickerSurfaceType.DIARY,
-                )
+            try {
+                diaryPersistMutex.withLock {
+                    stickerPersistMutex.withLock {
+                        diaryRepository.deleteExtraPage(epochDay, extra.pageIndex)
+                    }
+                }
+            } finally {
+                deletedStickerIds.removeAll(pageStickerIds.toSet())
             }
         }
     }
@@ -486,33 +497,31 @@ class DiaryEntryViewModel @Inject constructor(
                     ),
                 )
             }
+            mainPersistVersionFlow.update { it + 1L }
             MeworiWidgetProvider.requestUpdate(appContext)
         }
     }
 
     fun onDeleteEntry() {
+        val state = uiState.value
         val epochDay = epochDayFlow.value
-        val extraPages = uiState.value.extraPages
+        val dayStickerIds = state.stickers.map { it.id }
+        deletedStickerIds.addAll(dayStickerIds)
+        if (dayStickerIds.isNotEmpty()) {
+            pendingStickerPreviewFlow.update { current -> current - dayStickerIds.toSet() }
+        }
         if (epochDayFlow.value == epochDay) {
             activePageSlotFlow.value = 0
         }
         diaryPersistScope.launch {
-            diaryPersistMutex.withLock {
-                diaryRepository.deleteEntry(epochDay)
-                mediaAttachmentRepository.deleteAttachmentsForPage(epochDay, DIARY_MEDIA_PAGE_INDEX)
-                stickerRepository.deleteStickersForPage(
-                    epochDay = epochDay,
-                    pageIndex = DIARY_MEDIA_PAGE_INDEX,
-                    surfaceType = StickerSurfaceType.DIARY,
-                )
-                extraPages.forEach { extra ->
-                    stickerRepository.deleteStickersForPage(
-                        epochDay = epochDay,
-                        pageIndex = -(1 + extra.pageIndex),
-                        surfaceType = StickerSurfaceType.DIARY,
-                    )
+            try {
+                diaryPersistMutex.withLock {
+                    stickerPersistMutex.withLock {
+                        diaryRepository.deleteEntry(epochDay)
+                    }
                 }
-                voiceNoteRepository.deleteVoiceNotesForPage(epochDay, DIARY_MEDIA_PAGE_INDEX)
+            } finally {
+                deletedStickerIds.removeAll(dayStickerIds.toSet())
             }
             MeworiWidgetProvider.requestUpdate(appContext)
         }
@@ -770,8 +779,12 @@ class DiaryEntryViewModel @Inject constructor(
         deletedStickerIds.add(id)
         pendingStickerPreviewFlow.update { it - id }
         stickerPersistScope.launch {
-            stickerPersistMutex.withLock {
-                stickerRepository.deleteSticker(id)
+            try {
+                stickerPersistMutex.withLock {
+                    stickerRepository.deleteSticker(id)
+                }
+            } finally {
+                deletedStickerIds.remove(id)
             }
         }
     }

@@ -77,6 +77,7 @@ fun TaskRowItem(
     onMoveDown: (() -> Unit)? = null,
     onMoveToTomorrow: (() -> Unit)? = null,
     moveToNextDayLabel: Boolean = false,
+    readOnly: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
     var showActionsMenu by remember { mutableStateOf(false) }
@@ -97,7 +98,7 @@ fun TaskRowItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onEditClick)
+            .clickable(enabled = !readOnly, onClick = onEditClick)
             .padding(start = startPadding, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -117,7 +118,7 @@ fun TaskRowItem(
                 checked = isDone,
                 accentColor = effectiveAccent,
                 accentSoftColor = effectiveSoft,
-                onToggle = onToggleCompleted,
+                onToggle = { if (!readOnly) onToggleCompleted() },
             )
         } else {
             Box(
@@ -229,8 +230,9 @@ fun TaskRowItem(
             }
         }
 
-        Box {
-            IconButton(onClick = { showActionsMenu = true }) {
+        if (!readOnly) {
+            Box {
+                IconButton(onClick = { showActionsMenu = true }) {
                 Icon(
                     imageVector = Icons.Outlined.MoreVert,
                     contentDescription = stringResource(id = R.string.cd_task_actions),
@@ -318,6 +320,7 @@ fun TaskRowItem(
                     },
                 )
             }
+        }
         }
     }
 }

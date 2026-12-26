@@ -72,9 +72,12 @@ fun VoiceNotesSection(
     contentPadding: PaddingValues = PaddingValues(start = 48.dp, end = 16.dp, top = 8.dp),
     onPeekStart: ((VoiceNoteItem) -> Unit)? = null,
     onPeekEnd: (() -> Unit)? = null,
+    readOnly: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
     val haptic = LocalHapticFeedback.current
+
+    if (readOnly && voiceNotes.isEmpty() && !isRecording) return
 
     Column(
         modifier = modifier
@@ -82,7 +85,8 @@ fun VoiceNotesSection(
             .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FlowRow(
+        if (!readOnly || isRecording) {
+            FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -112,26 +116,29 @@ fun VoiceNotesSection(
                 )
             }
 
-            OutlinedButton(
-                onClick = onAttachAudioFile,
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, colors.paperLine),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.AudioFile,
-                    contentDescription = null,
-                    tint = colors.sakuraDeep,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(id = R.string.voice_note_attach_audio),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkPrimary,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+            if (!readOnly) {
+                OutlinedButton(
+                    onClick = onAttachAudioFile,
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, colors.paperLine),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AudioFile,
+                        contentDescription = null,
+                        tint = colors.sakuraDeep,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(id = R.string.voice_note_attach_audio),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
+        }
         }
 
         voiceNotes.forEach { item ->
@@ -149,6 +156,7 @@ fun VoiceNotesSection(
                     }
                 },
                 onPeekEnd = onPeekEnd,
+                readOnly = readOnly,
             )
         }
     }
@@ -166,6 +174,7 @@ fun VoiceNotePlayerCard(
     trailingAction: (@Composable () -> Unit)? = null,
     onPeekStart: (() -> Unit)? = null,
     onPeekEnd: (() -> Unit)? = null,
+    readOnly: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
     var resolvedDurationMs by remember(item.id, item.durationMillis) {
@@ -326,13 +335,15 @@ fun VoiceNotePlayerCard(
 
                 trailingAction?.invoke()
 
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = stringResource(id = R.string.action_delete),
-                        tint = colors.inkMuted,
-                        modifier = Modifier.size(18.dp),
-                    )
+                if (!readOnly) {
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = stringResource(id = R.string.action_delete),
+                            tint = colors.inkMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
 

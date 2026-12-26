@@ -309,12 +309,18 @@ fun DiaryEntryScreen(
     val pendingMainSaves = remember(pageKey) {
         PendingSaveQueue<DiaryPersistedSnapshot>(normalize = { it.normalizedForPersistence() })
     }
-    var debouncedPreviewText by remember(pageKey) { mutableStateOf(uiState.entry.content) }
     val diaryBringIntoViewRequester = remember { BringIntoViewRequester() }
     var diaryBringIntoViewJob by remember(pageKey) { mutableStateOf<Job?>(null) }
     var diaryPendingEditScroll by remember(pageKey) { mutableStateOf(false) }
 
-    LaunchedEffect(pageKey, uiState.entry.title, uiState.entry.content, uiState.entry.mood, uiState.isLoading) {
+    LaunchedEffect(
+        pageKey,
+        uiState.entry.title,
+        uiState.entry.content,
+        uiState.entry.mood,
+        uiState.isLoading,
+        uiState.mainPersistVersion,
+    ) {
         if (uiState.isLoading) return@LaunchedEffect
         val incoming = DiaryPersistedSnapshot(
             title = uiState.entry.title,
@@ -337,7 +343,6 @@ fun DiaryEntryScreen(
             )
             hasHydratedPage = true
             localMood = uiState.entry.mood
-            debouncedPreviewText = uiState.entry.content
             draftHolder.title = uiState.entry.title
             draftHolder.content = uiState.entry.content
             draftHolder.mood = uiState.entry.mood
@@ -372,12 +377,6 @@ fun DiaryEntryScreen(
             draftHolder.flushIfDirty()
         }
         hasLocalEdits = false
-    }
-
-    LaunchedEffect(pageKey, localContent) {
-        if (localContent == debouncedPreviewText) return@LaunchedEffect
-        delay(600L)
-        debouncedPreviewText = localContent
     }
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
@@ -475,6 +474,14 @@ fun DiaryEntryScreen(
         }
     }
 
+    val activePreviewSource = if (activeExtraPage != null) extraContentValue.text else localContent
+    var debouncedPreviewText by remember(pageKey, extraPageKey) { mutableStateOf(activePreviewSource) }
+    LaunchedEffect(pageKey, extraPageKey, activePreviewSource) {
+        if (activePreviewSource == debouncedPreviewText) return@LaunchedEffect
+        delay(600L)
+        debouncedPreviewText = activePreviewSource
+    }
+
     val wordCount = remember(localContent) {
         localContent.trim().split(DIARY_WHITESPACE_REGEX).count { it.isNotBlank() }
     }
@@ -538,7 +545,7 @@ fun DiaryEntryScreen(
                             tint = colors.inkPrimary,
                         )
                     }
-                    if (uiState.hasPersistedEntry) {
+                    if (uiState.hasPersistedEntry && !isEditingLocked) {
                         IconButton(
                             onClick = { showDeleteEntryDialog = true },
                         ) {
@@ -674,12 +681,13 @@ fun DiaryEntryScreen(
                         draftHolder.mood = mood
                         draftHolder.dirty = false
                         hasLocalEdits = false
-                        pendingMainSaves.enqueue(
-                            DiaryPersistedSnapshot(
+                        pendingMainSaves.enqueueIfChanged(
+                            snapshot = DiaryPersistedSnapshot(
                                 title = localTitle,
                                 content = localContent,
                                 mood = mood,
                             ),
+                            currentPersisted = latestPersistedMainSnapshot,
                         )
                         viewModel.onSaveEntry(localTitle, localContent, mood, targetEpochDay = pageKey)
                     },
@@ -878,7 +886,7 @@ fun DiaryEntryScreen(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
+                                    .clickable(enabled = !isEditingLocked) {
                                         if (uiState.pageTurnSoundEnabled) soundPlayer.playSoftPop()
                                         viewModel.onDiaryPaperStyleChange(nextDiaryPaperStyle)
                                     },
@@ -1231,6 +1239,7 @@ fun DiaryEntryScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         onPeekStart = { peekingItem = PeekPreviewItem.Media(it) },
                         onPeekEnd = { peekingItem = null },
+                        readOnly = isEditingLocked,
                     )
 
                     VoiceNotesSection(
@@ -1279,6 +1288,7 @@ fun DiaryEntryScreen(
                             }
                         },
                         onDeleteVoiceNote = { item -> pendingDeleteVoice = item },
+                        readOnly = isEditingLocked,
                     )
                 }
             }
@@ -1292,6 +1302,7 @@ fun DiaryEntryScreen(
                     viewModel.onNavigateToDay(targetEpochDay)
                 },
                 onDeleteReference = { id -> pendingDeleteReferenceId = id },
+                readOnly = isEditingLocked,
             )
 
             Row(
@@ -1417,6 +1428,11 @@ fun DiaryEntryScreen(
                 androidx.compose.material3.TextButton(
                     onClick = {
                         showDeleteEntryDialog = false
+                        if (playingVoiceNoteId != null && uiState.voiceNotes.any { it.id == playingVoiceNoteId }) {
+                            VoicePlaybackService.stop(context)
+                        }
+                        selectedDiaryStickerId = null
+                        viewingMedia = null
                         pendingMainSaves.clear()
                         extraPendingSaves.clear()
                         hasLocalEdits = false

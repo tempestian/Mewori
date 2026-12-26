@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mewori.app.domain.model.PageTemplate
 import com.mewori.app.ui.theme.MeworiThemeTokens
@@ -118,6 +119,11 @@ fun NotebookPaperSurface(
 
                     when (template) {
                         PageTemplate.CREAM_LINED -> {
+                            val resolvedMarginX = if (layoutDirection == LayoutDirection.Rtl) {
+                                size.width - marginX
+                            } else {
+                                marginX
+                            }
                             if (drawPaperPattern) {
                                 var y = lineSpacingPx
                                 while (y < size.height) {
@@ -132,8 +138,8 @@ fun NotebookPaperSurface(
                             }
                             drawLine(
                                 color = colors.notebookMargin,
-                                start = Offset(marginX, 0f),
-                                end = Offset(marginX, size.height),
+                                start = Offset(resolvedMarginX, 0f),
+                                end = Offset(resolvedMarginX, size.height),
                                 strokeWidth = 1.4.dp.toPx(),
                             )
                         }
@@ -226,6 +232,11 @@ fun NotebookPaperSurface(
                         }
 
                         PageTemplate.LAVENDER_LINED -> {
+                            val resolvedMarginX = if (layoutDirection == LayoutDirection.Rtl) {
+                                size.width - marginX
+                            } else {
+                                marginX
+                            }
                             if (drawPaperPattern) {
                                 val lavenderLine = colors.softLavender
                                 var y = lineSpacingPx
@@ -241,8 +252,8 @@ fun NotebookPaperSurface(
                             }
                             drawLine(
                                 color = colors.templateLavenderMargin,
-                                start = Offset(marginX, 0f),
-                                end = Offset(marginX, size.height),
+                                start = Offset(resolvedMarginX, 0f),
+                                end = Offset(resolvedMarginX, size.height),
                                 strokeWidth = 1.4.dp.toPx(),
                             )
                         }

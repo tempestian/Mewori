@@ -127,6 +127,7 @@ import com.mewori.app.feature.habit.components.HabitRowItem
 import com.mewori.app.domain.model.VoiceNoteItem
 import com.mewori.app.ui.components.CameraCaptureMode
 import com.mewori.app.ui.components.ConfirmDeleteDialog
+import com.mewori.app.ui.components.ObserveMidnightDateChange
 import com.mewori.app.ui.components.RepeatingTaskDeleteDialog
 import com.mewori.app.ui.components.rememberCameraCaptureController
 import com.mewori.app.ui.theme.MeworiThemeTokens
@@ -165,6 +166,8 @@ fun DailyPageScreen(
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
         viewModel.onRefreshToday()
     }
+
+    ObserveMidnightDateChange(onDateChanged = viewModel::onRefreshToday)
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
         peekingItem = null
@@ -459,12 +462,14 @@ fun DailyPageScreen(
                             )
                         }
                     }
-                    IconButton(onClick = { showStyleSheet = true }) {
-                        Icon(
-                            imageVector = Icons.Outlined.Palette,
-                            contentDescription = stringResource(id = R.string.cd_page_style),
-                            tint = colors.inkPrimary,
-                        )
+                    if (!isEditingLocked) {
+                        IconButton(onClick = { showStyleSheet = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Palette,
+                                contentDescription = stringResource(id = R.string.cd_page_style),
+                                tint = colors.inkPrimary,
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -581,7 +586,7 @@ fun DailyPageScreen(
                 Spacer(modifier = Modifier.weight(1f))
 
                 var showDeleteExtraPageDialog by remember { mutableStateOf(false) }
-                if (uiState.activePageSlot > 0) {
+                if (uiState.activePageSlot > 0 && !isEditingLocked) {
                     IconButton(
                         onClick = { showDeleteExtraPageDialog = true },
                     ) {
@@ -635,15 +640,17 @@ fun DailyPageScreen(
                     )
                 }
 
-                IconButton(
-                    onClick = viewModel::onAddExtraPage,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.NoteAdd,
-                        contentDescription = stringResource(id = R.string.cd_add_page),
-                        tint = colors.sakuraDeep,
-                        modifier = Modifier.size(20.dp),
-                    )
+                if (!isEditingLocked) {
+                    IconButton(
+                        onClick = viewModel::onAddExtraPage,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.NoteAdd,
+                            contentDescription = stringResource(id = R.string.cd_add_page),
+                            tint = colors.sakuraDeep,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
 
@@ -1072,14 +1079,18 @@ fun DailyPageScreen(
         },
         onAlarmTimeChange = viewModel::onEditorAlarmTimeChange,
         onPickSystemRingtone = {
-            ringtonePickerLauncher.launch(
-                AlarmSoundPickerHelper.buildRingtonePickerIntent(context, uiState.editorState.soundUri),
-            )
+            runCatching {
+                ringtonePickerLauncher.launch(
+                    AlarmSoundPickerHelper.buildRingtonePickerIntent(context, uiState.editorState.soundUri),
+                )
+            }
         },
         onPickDeviceAudio = {
-            safAudioPickerLauncher.launch(
-                AlarmSoundPickerHelper.buildSafAudioPickerIntent(),
-            )
+            runCatching {
+                safAudioPickerLauncher.launch(
+                    AlarmSoundPickerHelper.buildSafAudioPickerIntent(),
+                )
+            }
         },
         onResetSound = {
             viewModel.onEditorSoundSelected(null, null)
@@ -1376,6 +1387,7 @@ private fun MainDailyPageContent(
                         onEditClick = { onEditSpecialDay(specialDay) },
                         onDeleteClick = { onDeleteSpecialDay(specialDay.id) },
                         modifier = Modifier.padding(start = metrics.contentStartPadding, end = 16.dp, top = 10.dp),
+                        readOnly = isEditingLocked,
                     )
                 }
 
@@ -1419,6 +1431,7 @@ private fun MainDailyPageContent(
                             onMoveToTomorrow = { onMoveTaskToTomorrow(task) },
                             moveToNextDayLabel = moveToNextDayLabel,
                             startPadding = metrics.contentStartPadding,
+                            readOnly = isEditingLocked,
                         )
                     }
                     uiState.habits.forEach { entry ->
@@ -1433,6 +1446,7 @@ private fun MainDailyPageContent(
                             onArchiveClick = { onArchiveHabit(entry) },
                             onDeleteClick = { onDeleteHabit(entry) },
                             startPadding = metrics.contentStartPadding,
+                            readOnly = isEditingLocked,
                         )
                     }
                 }
@@ -1449,6 +1463,7 @@ private fun MainDailyPageContent(
                     contentPadding = PaddingValues(start = metrics.contentStartPadding, end = 16.dp, top = 8.dp),
                     onPeekStart = onPeekVoiceStart,
                     onPeekEnd = onPeekEnd,
+                    readOnly = isEditingLocked,
                 )
 
                 MediaAttachmentsSection(
@@ -1463,6 +1478,7 @@ private fun MainDailyPageContent(
                     contentPadding = PaddingValues(start = metrics.contentStartPadding, end = 16.dp, top = 12.dp),
                     onPeekStart = onPeekMediaStart,
                     onPeekEnd = onPeekEnd,
+                    readOnly = isEditingLocked,
                 )
 
                 NotebookNoteEditor(
@@ -1585,6 +1601,7 @@ private fun ExtraDailyPageContent(
                     contentPadding = PaddingValues(start = metrics.contentStartPadding, end = 16.dp, top = 12.dp),
                     onPeekStart = onPeekMediaStart,
                     onPeekEnd = onPeekEnd,
+                    readOnly = isEditingLocked,
                 )
 
                 NotebookNoteEditor(

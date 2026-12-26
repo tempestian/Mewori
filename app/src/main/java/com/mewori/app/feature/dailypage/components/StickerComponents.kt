@@ -71,6 +71,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -290,6 +291,7 @@ fun StickerCanvasLayer(
     val isDarkTheme = MeworiThemeTokens.isDarkTheme
 
     BoxWithConstraints(
+        contentAlignment = AbsoluteAlignment.TopLeft,
         modifier = modifier
             .fillMaxSize()
             .then(
