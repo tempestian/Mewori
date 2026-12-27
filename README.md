@@ -4,21 +4,39 @@
 
 <h1 align="center">Mewori</h1>
 
-<p align="center">
-  <strong>English</strong> · <a href="README.tr.md">Türkçe</a> · <a href="README.de.md">Deutsch</a>
-</p>
+<details align="center">
+  <summary>🌐 <strong>Languages (13)</strong> — English · Türkçe · Deutsch · Español · Français · +8</summary>
+  <br />
+  <p align="center">
+    <strong>English</strong> ·
+    <a href="docs/i18n/README.tr.md">Türkçe</a> ·
+    <a href="docs/i18n/README.de.md">Deutsch</a> ·
+    <a href="docs/i18n/README.es.md">Español</a> ·
+    <a href="docs/i18n/README.fr.md">Français</a> ·
+    <a href="docs/i18n/README.it.md">Italiano</a> ·
+    <a href="docs/i18n/README.pt-BR.md">Português (Brasil)</a><br />
+    <a href="docs/i18n/README.id.md">Bahasa Indonesia</a> ·
+    <a href="docs/i18n/README.ru.md">Русский</a> ·
+    <a href="docs/i18n/README.ar.md">العربية</a> ·
+    <a href="docs/i18n/README.ja.md">日本語</a> ·
+    <a href="docs/i18n/README.ko.md">한국어</a> ·
+    <a href="docs/i18n/README.zh-CN.md">简体中文</a>
+  </p>
+</details>
+
+<br />
 
 <p align="center">
   <a href="https://github.com/tempestian/Mewori/releases/latest"><img src="https://img.shields.io/github/v/release/tempestian/Mewori?style=flat-square&color=D67A95&label=Release" alt="Latest Release" /></a>
   <a href="https://github.com/tempestian/Mewori/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tempestian/Mewori/ci.yml?branch=main&style=flat-square&label=Android%20CI" alt="Android CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-7CB69D?style=flat-square" alt="Apache 2.0 License" /></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026–36)-7BA9D9?style=flat-square" alt="Android 8.0+" />
-  <img src="https://img.shields.io/badge/Languages-EN%20%C2%B7%20TR%20%C2%B7%20DE-9C89C9?style=flat-square" alt="Languages: EN, TR, DE" />
+  <img src="https://img.shields.io/badge/Languages-13-9C89C9?style=flat-square" alt="13 Languages" />
 </p>
 
 <p align="center">
-  A local-first Android <strong>daily planner, reminder app, and personal memory diary</strong> with a warm Material 3 design.<br />
-  No accounts, no ads, no cloud sync, no tracking — your plans, reminders, alarms, and memories stay strictly on your device.
+  A local-first Android <strong>daily planner, habit tracker, reminder app, and personal memory diary</strong> with a warm Material 3 design.<br />
+  No accounts, no ads, no cloud sync, no tracking — your plans, habits, alarms, and memories stay strictly on your device.
 </p>
 
 <p align="center">
@@ -34,31 +52,32 @@
 
 <table>
   <tr>
-    <td align="center"><img src="docs/assets/screenshots/en/01_calendar.png" alt="Calendar" width="250" /><br /><sub><b>Calendar</b></sub></td>
-    <td align="center"><img src="docs/assets/screenshots/en/02_daily_planner.png" alt="Daily Planner" width="250" /><br /><sub><b>Daily Planner</b></sub></td>
-    <td align="center"><img src="docs/assets/screenshots/en/03_diary_entry.png" alt="Personal Diary" width="250" /><br /><sub><b>Personal Diary</b></sub></td>
+    <td align="center"><img src="docs/assets/screenshots/en/01_calendar.webp" alt="Calendar" width="250" /><br /><sub><b>Calendar</b></sub></td>
+    <td align="center"><img src="docs/assets/screenshots/en/02_daily_planner.webp" alt="Daily Planner" width="250" /><br /><sub><b>Daily Planner</b></sub></td>
+    <td align="center"><img src="docs/assets/screenshots/en/03_diary_entry.webp" alt="Personal Diary" width="250" /><br /><sub><b>Personal Diary</b></sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/assets/screenshots/en/04_planned_upcoming.png" alt="Planned & Reminders" width="250" /><br /><sub><b>Planned &amp; Reminders</b></sub></td>
-    <td align="center"><img src="docs/assets/screenshots/en/05_sticker_picker.png" alt="Sticker Packs" width="250" /><br /><sub><b>7 Packs · 140 Stickers</b></sub></td>
-    <td align="center"><img src="docs/assets/screenshots/en/06_amoled_dark.png" alt="AMOLED Dark Mode" width="250" /><br /><sub><b>AMOLED Dark Mode</b></sub></td>
+    <td align="center"><img src="docs/assets/screenshots/en/04_planned_upcoming.webp" alt="Planned & Reminders" width="250" /><br /><sub><b>Planned &amp; Habits</b></sub></td>
+    <td align="center"><img src="docs/assets/screenshots/en/05_sticker_picker.webp" alt="Sticker Packs" width="250" /><br /><sub><b>7 Packs · 140 Stickers</b></sub></td>
+    <td align="center"><img src="docs/assets/screenshots/en/06_amoled_dark.webp" alt="AMOLED Dark Mode" width="250" /><br /><sub><b>AMOLED Dark Mode</b></sub></td>
   </tr>
 </table>
 
 ## Features
 
-- **Unified Planning & Reminder Engine:** Keep your **Calendar**, **Daily Planner**, **Planned Hub**, and **Home-Screen Widgets** seamlessly in sync with three clear item types:
+- **Unified Planning, Habits & Reminder Engine:** Keep your **Calendar**, **Daily Planner**, **Planned Hub**, and **5 Home-Screen Widgets** seamlessly in sync:
+  - **Habit Tracking & Analytics:** Yes/No and Countable (`≥` / `≤` targets with units) habits, fixed or flexible weekly/monthly goals, custom daily states, per-day notes, archiving, streak tracking, 30-day statistics, interactive 8-week heatmaps, 6-month and weekday consistency charts, plus one-tap **Loop Habit Tracker** import (`.db`, `.zip`, `.csv`).
   - **Tasks:** Always checkable (`✓`), with exact alarms (`setAlarmClock`), full-screen alerts, custom default or per-task alarm sounds (system ringtone or local audio), and flexible repeating rules (daily, weekdays, weekends, custom weekly days, monthly, yearly) with independent per-day completion.
-  - **Reminders:** Built for bills, rent, appointments, and routines — optionally checkable once paid/handled, or pure alert-only reminders, with automatic rescheduling and alarm history tracking.
-  - **Special Days & Cycle Tracking:** Birthdays, anniversaries, and custom milestones with countdowns (*"in X days"*) and advance reminders, plus optional period/cycle tracking with phase predictions.
+  - **Reminders:** Built for bills, rent, appointments, and routines — optionally checkable once paid/handled, or pure alert-only reminders, with automatic rescheduling and live ringing/dismissed/missed alarm history.
+  - **Special Days & Cycle Tracking:** Birthdays, anniversaries, and custom milestones with countdowns (*"in X days"*) and advance reminders, plus optional period/cycle tracking with phase predictions and multi-entry Cycle History.
 - **Two Distinct Multi-Page Notebooks:**
   - **Daily Planner (`Ajanda`):** Multi-page daily agenda with ruled, dotted, grid, lavender, and sakura paper templates, baseline-aligned writing, drawing canvas (pen, pencil, highlighter, pixel & whole-stroke eraser, undo/redo), voice notes, Polaroid media cards with hold-to-peek preview, optional link previews, and 3D page flip or vertical scroll.
   - **Personal Diary (`Hatıra Defteri`):** Calm chronological memory feed with 6 moods, mood filtering, *On This Day* flashbacks, multi-page diary entries, lined/dotted/plain diary paper, stickers, media & voice attachments, and **bidirectional backlinks** connecting related days.
-- **Calendar Systems & Time Formatting:** Switch freely between **Gregorian**, **Solar Hijri (Jalali)**, and **Lunar Hijri** calendars, configurable week start (Monday/Sunday), and 12-hour or 24-hour time formatting.
-- **7 Sticker Packs · 140 Custom Vector Stickers:** Decorate both your Daily Planner and Diary with 140 crisp, die-cut vector stickers designed for both Light and AMOLED Dark paper (*Mewori Cats, Memories & Mood, Planner & Washi, Seasonal & Sakura, Cafe & Cups, Cookie Buddies, Cake Faces*) — with drag, resize, rotate, flip, recent stickers, and editing lock mode.
-- **Themes, Paper Tones, Icons & Widgets:** Choose between **Classic Notebook Paper** (default) or **Theme-Matched Paper** across 7 handcrafted palettes + Android 12+ Dynamic Wallpaper color in Light, Dark, and pure-black AMOLED modes, with selectable corner cat stickers, 14 adaptive app icons, and 4 theme-aware home-screen widgets (**Today**, **Planned**, **Diary & Weekly Mood**, and **Cycle Tracker**).
-- **Privacy, Search & Verified Backups:** Instant search across tasks, reminders, diary entries, captions, voice notes, and `#tags`; optional biometric/PIN app lock with recents screenshot protection; local storage & temporary cache cleanup; and local `.mewori` backup & restore with SHA-256 integrity validation, optional **AES-256-GCM** encryption (600,000 PBKDF2 iterations), **Auto-Backup Sync Folder** support, and database downgrade recovery (backwards-compatible with `.zip`).
-- **Multilingual:** Full in-app support for **English**, **Turkish**, and **German**.
+- **Calendar Systems & Time Formatting:** Switch freely between **Gregorian**, **Solar Hijri (Jalali)**, and **Lunar Hijri** calendars, configurable week start (Monday/Sunday), native CJK date formatting, and 12-hour or 24-hour time formatting.
+- **7 Sticker Packs · 140 Custom Vector Stickers:** Decorate both your Daily Planner and Diary with 140 crisp, die-cut vector stickers designed for both Light and AMOLED Dark paper (*Mewori Cats, Memories & Mood, Planner & Washi, Seasonal & Sakura, Cafe & Cups, Cookie Buddies, Cake Faces*) — with drag, resize, rotate, flip, recent stickers, and strict read-only editing lock mode.
+- **Themes, Paper Tones, Icons & 5 Widgets:** Choose between **Classic Notebook Paper** (default) or **Theme-Matched Paper** across 7 handcrafted palettes + Android 12+ Dynamic Wallpaper color in Light, Dark, and pure-black AMOLED modes, with selectable corner cat stickers, 14 adaptive app icons, and **5 theme-aware home-screen widgets** (**Today**, **Planned**, **Habits**, **Diary & Weekly Mood**, and **Cycle Tracker**).
+- **Privacy, Search & Verified Backups:** Instant search across tasks, habits, reminders, diary entries, captions, voice notes, and `#tags`; optional biometric/PIN app lock with recents screenshot protection and locked widget privacy; local storage & temporary cache cleanup; and local `.mewori` backup & restore with SHA-256 integrity validation, optional **AES-256-GCM** encryption (600,000 PBKDF2 iterations), **Auto-Backup Sync Folder** support, and database downgrade recovery (backwards-compatible with `.zip`).
+- **13 Languages & Full RTL Support:** Built-in per-app language picker supporting **English**, **Türkçe**, **Deutsch**, **Español**, **Français**, **Italiano**, **Português (Brasil)**, **Bahasa Indonesia**, **Русский**, **العربية** (full RTL), **日本語**, **한국어**, and **简体中文**.
 
 ## Installation
 
@@ -67,7 +86,7 @@ Download the latest signed APK from [GitHub Releases](https://github.com/tempest
 ## Technical Details
 
 - **Package ID:** `com.tempestian.mewori`
-- **Stack:** Kotlin, Jetpack Compose, Material 3, Hilt, Room (`v18`), DataStore, Coroutines/Flow — 100% open-source AndroidX dependencies, zero proprietary SDKs or analytics.
+- **Stack:** Kotlin, Jetpack Compose, Material 3, Hilt, Room (`v19`), DataStore, Coroutines/Flow — 100% open-source AndroidX dependencies, zero proprietary SDKs or analytics.
 - **Compatibility:** Android 8.0+ (`minSdk 26`, `targetSdk 36`).
 - **Architecture:** See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -98,7 +117,7 @@ Run unit tests and lint:
 Build an unsigned, F-Droid-friendly release APK (with `dependenciesInfo` and `vcsInfo` disabled for reproducible builds):
 
 ```bash
-./gradlew assembleRelease -PmeworiVersionName=0.6.1 -PmeworiVersionCode=31
+./gradlew assembleRelease -PmeworiVersionName=0.6.2 -PmeworiVersionCode=32
 ```
 
 > **Note on Reproducible Builds & SHA-256:** Local files such as `local.properties` or signing keystores are never part of the source build inputs (`local.properties` only tells Gradle where the Android SDK lives). Official GitHub Release APKs are signed with the project's private release key, so raw file hashes differ from unsigned local builds; to verify bit-for-bit reproducibility against an official Release APK, compare unsigned builds or copy the release signature onto your freshly built unsigned APK with `apksigcopier` (the same method F-Droid Reproducible Builds uses).
