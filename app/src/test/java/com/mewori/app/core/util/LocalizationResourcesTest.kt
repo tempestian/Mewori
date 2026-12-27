@@ -427,5 +427,27 @@ class LocalizationResourcesTest {
                 assertTrue(MeworiDateFormatter.formatWeekdayShort(dow, locale).isNotBlank())
             }
         }
+
+        // Verify native CJK Gregorian date ordering (YYYY年M月D日 / YYYY년 M월 D일)
+        assertEquals(
+            "2026年12月",
+            MeworiDateFormatter.formatMonthYear(sampleDate, CalendarSystem.GREGORIAN, Locale.JAPANESE),
+        )
+        assertEquals(
+            "2026年12月26日",
+            MeworiDateFormatter.formatFullDate(sampleDate, CalendarSystem.GREGORIAN, Locale.SIMPLIFIED_CHINESE),
+        )
+        assertEquals(
+            "2026년 12월 26일",
+            MeworiDateFormatter.formatFullDate(sampleDate, CalendarSystem.GREGORIAN, Locale.KOREAN),
+        )
+        assertEquals(
+            "12月26日",
+            MeworiDateFormatter.formatShortDayMonth(sampleDate, CalendarSystem.GREGORIAN, Locale.JAPANESE),
+        )
+        assertEquals(
+            "12월 26일",
+            MeworiDateFormatter.formatShortDayMonth(sampleDate, CalendarSystem.GREGORIAN, Locale.KOREAN),
+        )
     }
 }

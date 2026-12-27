@@ -525,9 +525,15 @@ object MeworiDateFormatter {
         return when (monthKey.calendarSystem) {
             CalendarSystem.GREGORIAN -> {
                 val ym = YearMonth.of(monthKey.year, monthKey.month)
-                val monthName = ym.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
-                    .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
-                "$monthName ${ym.year}"
+                when (locale.language.lowercase(Locale.ROOT)) {
+                    "ja", "zh" -> "${ym.year}年${ym.monthValue}月"
+                    "ko" -> "${ym.year}년 ${ym.monthValue}월"
+                    else -> {
+                        val monthName = ym.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
+                            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+                        "$monthName ${ym.year}"
+                    }
+                }
             }
             CalendarSystem.SOLAR_HIJRI -> {
                 val monthName = SolarHijriDate.monthName(monthKey.month, locale, short = false)
@@ -552,7 +558,11 @@ object MeworiDateFormatter {
         locale: Locale,
     ): String {
         return when (calendarSystem) {
-            CalendarSystem.GREGORIAN -> date.format(DateTimeFormatter.ofPattern("d MMM yyyy", locale))
+            CalendarSystem.GREGORIAN -> when (locale.language.lowercase(Locale.ROOT)) {
+                "ja", "zh" -> "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
+                "ko" -> "${date.year}년 ${date.monthValue}월 ${date.dayOfMonth}일"
+                else -> date.format(DateTimeFormatter.ofPattern("d MMM yyyy", locale))
+            }
             CalendarSystem.SOLAR_HIJRI -> {
                 val sh = SolarHijriDate.fromLocalDate(date)
                 "${sh.day} ${SolarHijriDate.monthName(sh.month, locale, short = false)} ${sh.year}"
@@ -570,7 +580,15 @@ object MeworiDateFormatter {
         locale: Locale,
     ): String {
         return when (calendarSystem) {
-            CalendarSystem.GREGORIAN -> date.format(DateTimeFormatter.ofPattern("d MMM yyyy, EEE", locale))
+            CalendarSystem.GREGORIAN -> {
+                val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+                when (locale.language.lowercase(Locale.ROOT)) {
+                    "ja" -> "${date.year}年${date.monthValue}月${date.dayOfMonth}日 ($weekday)"
+                    "zh" -> "${date.year}年${date.monthValue}月${date.dayOfMonth}日 $weekday"
+                    "ko" -> "${date.year}년 ${date.monthValue}월 ${date.dayOfMonth}일 ($weekday)"
+                    else -> date.format(DateTimeFormatter.ofPattern("d MMM yyyy, EEE", locale))
+                }
+            }
             CalendarSystem.SOLAR_HIJRI -> {
                 val sh = SolarHijriDate.fromLocalDate(date)
                 val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
@@ -590,7 +608,11 @@ object MeworiDateFormatter {
         locale: Locale,
     ): String {
         return when (calendarSystem) {
-            CalendarSystem.GREGORIAN -> date.format(DateTimeFormatter.ofPattern("d MMM", locale))
+            CalendarSystem.GREGORIAN -> when (locale.language.lowercase(Locale.ROOT)) {
+                "ja", "zh" -> "${date.monthValue}月${date.dayOfMonth}日"
+                "ko" -> "${date.monthValue}월 ${date.dayOfMonth}일"
+                else -> date.format(DateTimeFormatter.ofPattern("d MMM", locale))
+            }
             CalendarSystem.SOLAR_HIJRI -> {
                 val sh = SolarHijriDate.fromLocalDate(date)
                 "${sh.day} ${SolarHijriDate.monthName(sh.month, locale, short = false)}"
@@ -608,7 +630,15 @@ object MeworiDateFormatter {
         locale: Locale,
     ): String {
         return when (calendarSystem) {
-            CalendarSystem.GREGORIAN -> date.format(DateTimeFormatter.ofPattern("d MMM, EEE", locale))
+            CalendarSystem.GREGORIAN -> {
+                val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+                when (locale.language.lowercase(Locale.ROOT)) {
+                    "ja" -> "${date.monthValue}月${date.dayOfMonth}日 ($weekday)"
+                    "zh" -> "${date.monthValue}月${date.dayOfMonth}日 $weekday"
+                    "ko" -> "${date.monthValue}월 ${date.dayOfMonth}일 ($weekday)"
+                    else -> date.format(DateTimeFormatter.ofPattern("d MMM, EEE", locale))
+                }
+            }
             CalendarSystem.SOLAR_HIJRI -> {
                 val sh = SolarHijriDate.fromLocalDate(date)
                 val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)

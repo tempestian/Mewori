@@ -1964,11 +1964,13 @@ private fun LanguagePickerBottomSheet(
                 )
             }
 
+            HorizontalDivider(color = colors.paperLine.copy(alpha = 0.6f))
+
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .selectableGroup(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(
