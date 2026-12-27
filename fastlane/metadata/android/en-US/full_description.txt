@@ -1,7 +1,8 @@
 Mewori is a warm, local-first daily planner, reminder manager, and personal memory diary built with Material 3. No accounts, no ads, no cloud sync, and no tracking — your plans, alarms, and memories stay strictly on your device.
 
 Planning & Reminders
-- Unified sync across Calendar, Daily Planner, Planned Hub, and 4 home-screen widgets
+- Unified sync across Calendar, Daily Planner, Planned Hub, and 5 home-screen widgets
+- Habit Tracking: Yes/No & Countable (≥/≤) habits, streaks, 30-day stats, interactive 8-week heatmaps, 6-month & weekday charts, and Loop Habit Tracker import (.db, .zip, .csv)
 - Tasks with exact alarms (setAlarmClock), configurable snooze, alarm sound preview, full-screen alerts, and flexible repeating rules (daily, weekdays, weekends, custom weekly days, monthly, yearly) with independent per-day completion
 - Reminders for bills, rent, appointments, and routines — optionally checkable once handled, or pure alert-only reminders
 - Special Days (birthdays, anniversaries, milestones) with countdowns and advance reminders, plus optional period/cycle tracking with multi-entry Cycle History and average length calculation
@@ -15,9 +16,9 @@ Two Distinct Notebooks
 
 Themes, Widgets & Privacy
 - Classic Notebook Paper (default) or Theme-Matched Paper across 7 handcrafted palettes + Android 12+ Dynamic Wallpaper color in Light, Dark, and pure-black AMOLED modes
-- 4 theme-aware home-screen widgets with localized previews: Today, Planned, Diary & Weekly Mood, and Cycle Tracker
-- Instant local search across tasks, reminders, diary entries, captions, voice notes, and #tags
+- 5 theme-aware home-screen widgets with localized previews: Today, Planned, Habits, Diary & Weekly Mood, and Cycle Tracker
+- Instant local search across tasks, habits, reminders, diary entries, captions, voice notes, and #tags
 - Optional biometric/PIN app lock, local storage/cache management, and verified .mewori backup & restore with SHA-256 integrity checks and optional AES-256-GCM encryption
-- Full in-app support for English, Turkish, and German
+- Full in-app support for 13 languages including full RTL and native CJK date formatting
 
 Permissions note: Internet permission is used solely for optional link preview cards when you paste URLs into notes (can be disabled in Settings).

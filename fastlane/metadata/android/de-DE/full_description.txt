@@ -1,7 +1,8 @@
 Mewori ist ein lokaler Tagesplaner, Erinnerungs-Manager und persönliches Erinnerungstagebuch im warmen Material-3-Design. Keine Konten, keine Werbung, keine Cloud und kein Tracking — deine Pläne, Alarme und Erinnerungen bleiben ausschließlich auf deinem Gerät.
 
 Planung & Erinnerungen
-- Synchronisation zwischen Kalender, Tagesplaner, Geplant-Übersicht und 4 Startbildschirm-Widgets
+- Synchronisation zwischen Kalender, Tagesplaner, Geplant-Übersicht und 5 Startbildschirm-Widgets
+- Gewohnheits-Tracker: Ja/Nein- & zählbare (≥/≤) Gewohnheiten, Serien, 30-Tage-Statistiken, interaktive 8-Wochen-Heatmap, 6-Monats- & Wochentagsdiagramme sowie Loop Habit Tracker-Import (.db, .zip, .csv)
 - Aufgaben mit exakten Alarmen, einstellbarer Schlummerdauer, Alarmton-Vorschau, Vollbild-Benachrichtigungen und flexiblen Wiederholungen (täglich, werktags, am Wochenende, wöchentliche Wunschtage, monatlich, jährlich) inkl. tagesgenauem Abhaken
 - Erinnerungen für Miete, Rechnungen, Termine und Routinen — optional abhakbar oder als reine Alarm-Erinnerung
 - Besondere Tage (Geburtstage, Jahrestage, Meilensteine) mit Countdown und Vorab-Erinnerung sowie optionalem Zyklus-Tracker inkl. Zyklus-Verlauf und Durchschnittslänge
@@ -15,8 +16,9 @@ Zwei eigenständige Bücher
 
 Themes, Widgets & Datenschutz
 - Klassisches Notizbuchpapier (Standard) oder Theme-angepasstes Papier in 7 Farbpaletten + Android-12+-Dynamikfarben (Hell, Dunkel, AMOLED-Schwarz)
-- 4 passende Widgets mit lokalisierten Vorschauen: Heute, Geplant, Tagebuch & Wochenstimmung sowie Zyklus-Tracker
-- Lokale Sofortsuche über Aufgaben, Erinnerungen, Tagebucheinträge, Sprachnotizen und #Tags
+- 5 passende Widgets mit lokalisierten Vorschauen: Heute, Geplant, Gewohnheiten, Tagebuch & Wochenstimmung sowie Zyklus-Tracker
+- Lokale Sofortsuche über Aufgaben, Gewohnheiten, Erinnerungen, Tagebucheinträge, Sprachnotizen und #Tags
 - Optionale Biometrie-/PIN-Sperre, Speicher-/Cache-Verwaltung sowie lokale .mewori-Sicherung mit SHA-256-Prüfung und optionaler AES-256-GCM-Verschlüsselung
+- Vollständige Unterstützung für 13 Sprachen inklusive RTL und nativer CJK-Datumsformatierung
 
 Berechtigungshinweis: Die Internetberechtigung wird ausschließlich für optionale Link-Vorschaukarten in Notizen genutzt (in den Einstellungen abschaltbar).

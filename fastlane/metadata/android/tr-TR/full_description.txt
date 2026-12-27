@@ -1,7 +1,8 @@
 Mewori, sıcak Material 3 tasarımına sahip, tamamen cihaz içi çalışan kişisel bir planlayıcı, hatırlatıcı ve hatıra defteridir. Hesap yok, reklam yok, bulut yok, takip yok — tüm planların, alarmların ve anıların yalnızca kendi cihazında kalır.
 
 Planlama ve Hatırlatmalar
-- Takvim, Günlük Ajanda, Planlananlar ve 4 ana ekran widget'ı arasında tam iki yönlü senkronizasyon
+- Takvim, Günlük Ajanda, Planlananlar ve 5 ana ekran widget'ı arasında tam iki yönlü senkronizasyon
+- Alışkanlık Takibi: Evet/Hayır ve Sayılabilir (≥/≤) alışkanlıklar, seri ve 30 günlük istatistikler, etkileşimli 8 haftalık ısı haritası, 6 aylık & haftalık grafikler ve Loop Habit Tracker içe aktarma (.db, .zip, .csv)
 - Görevler: Kesin alarmlar, ayarlanabilir erteleme süresi, zil sesi önizlemesi, tam ekran alarm uyarısı ve esnek tekrar kuralları (günlük, hafta içi, hafta sonu, özel haftalık günler, aylık, yıllık) ile gün bazlı bağımsız tamamlama
 - Hatırlatmalar: Kira, fatura, randevu ve rutinler için isteğe bağlı tiklenebilir veya yalnızca alarm amaçlı hatırlatmalar
 - Özel Günler ve Döngü Takibi: Doğum günü, yıldönümü ve önemli tarihler için geri sayım ve önceden hatırlatma; çoklu kayıtlı Döngü Geçmişi ve ortalama döngü hesabıyla isteğe bağlı regl/döngü takibi
@@ -15,8 +16,9 @@ Ayrıştırılmış Çift Defter
 
 Temalar, Widget'lar ve Gizlilik
 - Varsayılan Klasik Defter Kağıdı veya Temaya Uyumlu Kağıt; 7 el yapımı tema + Android 12+ Duvar Kağıdı rengi (Açık, Koyu ve saf siyah AMOLED)
-- Yerelleştirilmiş önizlemeli 4 tema uyumlu ana ekran widget'ı: Bugün, Planlananlar, Günlük & Haftalık Ruh Hali ve Döngü Takibi
-- Görev, hatırlatma, günlük, medya açıklaması, sesli not ve #etiket içinde anlık yerel arama
+- Yerelleştirilmiş önizlemeli 5 tema uyumlu ana ekran widget'ı: Bugün, Planlananlar, Alışkanlıklar, Günlük & Haftalık Ruh Hali ve Döngü Takibi
+- Görev, alışkanlık, hatırlatma, günlük, medya açıklaması, sesli not ve #etiket içinde anlık yerel arama
 - İsteğe bağlı biyometrik/PIN uygulama kilidi, yerel depolama/önbellek yönetimi ve SHA-256 doğrulamalı, isteğe bağlı AES-256-GCM şifreli .mewori yedekleme/geri yükleme
+- Tam RTL ve yerel CJK tarih desteğiyle 13 dilde eksiksiz uygulama içi kullanım
 
 İzin notu: İnternet izni yalnızca notlara yapıştırılan bağlantıların isteğe bağlı önizleme kartını göstermek için kullanılır (Ayarlar'dan kapatılabilir).
