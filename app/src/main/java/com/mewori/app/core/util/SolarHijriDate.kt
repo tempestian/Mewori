@@ -335,6 +335,36 @@ data class LunarHijriDate(
             "ذو الحجة",
         )
 
+        private val MONTH_NAMES_ID = listOf(
+            "Muharam",
+            "Safar",
+            "Rabiulawal",
+            "Rabiulakhir",
+            "Jumadilawal",
+            "Jumadilakhir",
+            "Rajab",
+            "Syakban",
+            "Ramadan",
+            "Syawal",
+            "Zulkaidah",
+            "Zulhijah",
+        )
+
+        private val MONTH_NAMES_SHORT_ID = listOf(
+            "Muh",
+            "Saf",
+            "Rab I",
+            "Rab II",
+            "Jum I",
+            "Jum II",
+            "Raj",
+            "Sya",
+            "Ram",
+            "Syaw",
+            "Zulk",
+            "Zulh",
+        )
+
         fun fromLocalDate(date: LocalDate): LunarHijriDate {
             runCatching { HijrahDate.from(date) }
                 .getOrNull()
@@ -370,6 +400,7 @@ data class LunarHijriDate(
                 "tr" -> if (short) MONTH_NAMES_SHORT_TR[idx] else MONTH_NAMES_TR[idx]
                 "ar" -> MONTH_NAMES_AR[idx]
                 "de" -> if (short) MONTH_NAMES_SHORT_EN[idx] else MONTH_NAMES_DE[idx]
+                "id", "in" -> if (short) MONTH_NAMES_SHORT_ID[idx] else MONTH_NAMES_ID[idx]
                 else -> if (short) MONTH_NAMES_SHORT_EN[idx] else MONTH_NAMES_EN[idx]
             }
         }

@@ -1,0 +1,24 @@
+Mewori adalah agenda harian lokal yang hangat, pelacak kebiasaan, pengelola pengingat, dan diari kenangan pribadi yang dibangun dengan Material 3. Tanpa akun, tanpa iklan, tanpa sinkronisasi cloud, dan tanpa pelacakan — rencana, alarm, kebiasaan, dan kenanganmu tersimpan sepenuhnya di perangkatmu.
+
+Perencanaan, Kebiasaan & Pengingat
+- Sinkronisasi lokal terpadu di Kalender (mendukung kalender Masehi, Hijriah Qamariah, dan Hijriah Syamsiah), Halaman Harian, pusat Terjadwal, serta widget layar utama
+- Tugas dengan alarm tepat waktu, durasi tunda yang bisa diatur, pratinjau suara alarm, peringatan layar penuh, dan aturan pengulangan fleksibel (harian, hari kerja, akhir pekan, hari tertentu, bulanan, tahunan) dengan status selesai per hari
+- Pelacak kebiasaan fleksibel (Ya/Tidak dan terhitung), target mingguan atau bulanan, status kustom, statistik 6 bulan, serta impor langsung dari Loop Habit Tracker
+- Pengingat untuk tagihan, sewa, janji temu, dan rutinitas — bisa dicentang selesai atau hanya sebagai pengingat murni
+- Hari Spesial (ulang tahun, hari jadi, momen penting) dengan hitungan mundur dan pengingat awal, ditambah pelacakan siklus haid opsional beserta Riwayat Haid dan rata-rata panjang siklus
+
+Dua Buku Catatan Berbeda
+- Agenda Harian: Buku multi-halaman dengan templat kertas bergaris, bertitik, kotak, lavender, dan Sakura, teks sejajar garis, kanvas gambar (pena, pensil, stabilo, penghapus satu goresan, urungkan/ulangi), urutan tugas, pindah ke besok, catatan suara, media Polaroid, serta balik halaman 3D atau gulir vertikal
+- Diari Pribadi: Linimasa kenangan yang tenang dengan fitur "Pada Hari Ini" tahunan, 6 suasana hati, filter mood, kertas bergaris/bertitik/polos, lampiran media, dan tautan dua arah antarhari yang saling terhubung
+
+7 Paket Stiker (140 Stiker Vektor Kustom)
+- Hiasi Agenda Harian dan Diarimu dengan 140 stiker vektor die-cut (dilengkapi riwayat Stiker Terbaru) yang dirancang untuk kertas Terang, Gelap, dan AMOLED: Kucing Mewori, Kenangan & Mood, Agenda & Washi, Musiman & Sakura, Kafe & Cangkir, Sobat Kukis, dan Wajah Kue — lengkap dengan geser, ubah ukuran, putar, balik, dan mode kunci
+
+Tema, Widget & Privasi
+- Kertas Buku Klasik (bawaan) atau Kertas Sesuai Tema dalam 7 palet warna pilihan + warna Wallpaper Dinamis Android 12+ untuk mode Terang, Gelap, dan AMOLED hitam pekat
+- Widget layar utama adaptif terhadap tema dengan pratinjau terlokalisasi: Hari Ini, Kebiasaan, Terjadwal, Diari & Mood Mingguan, dan Pelacak Siklus
+- Pencarian lokal instan di seluruh tugas, pengingat, entri diari, keterangan foto, catatan suara, dan #tag
+- Kunci aplikasi biometrik/PIN opsional, pengelolaan penyimpanan & cache lokal, serta cadangan & pemulihan .mewori (juga mendukung arsip ZIP lama) yang terverifikasi dengan pemeriksaan integritas SHA-256 dan enkripsi opsional AES-256-GCM
+- Dukungan multibahasa lengkap di dalam aplikasi
+
+Catatan izin: Izin internet hanya digunakan untuk kartu pratinjau tautan opsional saat kamu menempelkan URL ke dalam catatan (dapat dinonaktifkan di Pengaturan).

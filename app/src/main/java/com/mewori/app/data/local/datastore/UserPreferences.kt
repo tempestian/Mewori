@@ -213,7 +213,13 @@ enum class AppLanguage(
     SPANISH(tag = "es", nativeLabel = "Español"),
     FRENCH(tag = "fr", nativeLabel = "Français"),
     ITALIAN(tag = "it", nativeLabel = "Italiano"),
-    PORTUGUESE_BR(tag = "pt-BR", nativeLabel = "Português (Brasil)");
+    PORTUGUESE_BR(tag = "pt-BR", nativeLabel = "Português (Brasil)"),
+    INDONESIAN(tag = "id", nativeLabel = "Bahasa Indonesia", resourceDirOverride = "values-in"),
+    RUSSIAN(tag = "ru", nativeLabel = "Русский"),
+    ARABIC(tag = "ar", nativeLabel = "العربية"),
+    JAPANESE(tag = "ja", nativeLabel = "日本語"),
+    KOREAN(tag = "ko", nativeLabel = "한국어"),
+    CHINESE_SIMPLIFIED(tag = "zh-CN", nativeLabel = "简体中文");
 
     val androidResDirName: String?
         get() {
