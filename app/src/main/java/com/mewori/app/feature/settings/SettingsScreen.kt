@@ -23,12 +23,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -68,14 +71,13 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.text.KeyboardOptions
@@ -83,7 +85,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -91,7 +92,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -104,12 +104,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -141,8 +147,6 @@ import com.mewori.app.ui.theme.MeworiThemeTokens
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -160,9 +164,9 @@ fun SettingsScreen(
     val cacheClearStatus by viewModel.cacheClearStatus.collectAsStateWithLifecycle()
     val pendingEncryptedImportUri by viewModel.pendingEncryptedImportUri.collectAsStateWithLifecycle()
     val importPasswordError by viewModel.importPasswordError.collectAsStateWithLifecycle()
-    val loopHabitImportOutcome by viewModel.loopHabitImportOutcome.collectAsStateWithLifecycle()
     val colors = MeworiThemeTokens.colors
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var showPeriodDatePicker by remember { mutableStateOf(false) }
@@ -203,14 +207,6 @@ fun SettingsScreen(
         AutoBackupSyncManager.endManualBackupPicker()
         if (uri != null) {
             viewModel.onSelectBackupForImport(uri)
-        }
-    }
-
-    val importLoopHabitsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            viewModel.onImportLoopHabits(uri)
         }
     }
 
@@ -327,13 +323,10 @@ fun SettingsScreen(
     val availableFonts = remember(context) { AssetFontLoader.availableFonts(context) }
     val selectedTemplate = PageTemplate.fromId(prefs.defaultTemplateId)
     val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
-    val dateFormatter = remember(currentLocale) {
-        DateTimeFormatter.ofPattern("d MMM yyyy", currentLocale)
-    }
 
     val chipColors = FilterChipDefaults.filterChipColors(
         selectedContainerColor = colors.sakuraSoft,
-        selectedLabelColor = colors.sakuraDeep,
+        selectedLabelColor = colors.inkPrimary,
     )
 
     val isBackupLocked = backupStatus == BackupUiStatus.BUSY ||
@@ -351,6 +344,8 @@ fun SettingsScreen(
                         text = stringResource(id = R.string.settings_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -459,7 +454,7 @@ fun SettingsScreen(
                                         Icon(
                                             imageVector = Icons.Outlined.AutoAwesome,
                                             contentDescription = null,
-                                            tint = if (isSelected) colors.sakuraDeep else colors.inkSecondary,
+                                            tint = if (isSelected) colors.inkPrimary else colors.inkSecondary,
                                             modifier = Modifier.size(16.dp),
                                         )
                                     } else {
@@ -509,7 +504,7 @@ fun SettingsScreen(
                             val previewVariant = AppIconVariant.resolve(prefs.colorTheme, showCat)
                             val isSelected = prefs.appIconShowCat == showCat
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = MaterialTheme.shapes.medium,
                                 color = if (isSelected) colors.sakuraSoft.copy(alpha = 0.45f) else colors.paperElevated,
                                 border = BorderStroke(
                                     width = if (isSelected) 2.dp else 1.dp,
@@ -517,17 +512,19 @@ fun SettingsScreen(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(MaterialTheme.shapes.medium)
                                     .selectable(
                                         selected = isSelected,
                                         role = Role.RadioButton,
                                         onClick = { viewModel.onAppIconShowCatChange(showCat) },
                                     ),
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     AppIconPreview(
                                         variant = previewVariant,
@@ -538,8 +535,9 @@ fun SettingsScreen(
                                     Text(
                                         text = stringResource(id = labelRes),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = if (isSelected) colors.sakuraDeep else colors.inkPrimary,
+                                        color = colors.inkPrimary,
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        textAlign = TextAlign.Center,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -586,13 +584,14 @@ fun SettingsScreen(
                         )
                         LazyRow(
                             state = catRowState,
+                            modifier = Modifier.selectableGroup(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(vertical = 2.dp),
                         ) {
                             items(catStickers, key = { it.id }) { catSticker ->
                                 val selected = prefs.cornerCatStickerId == catSticker.id
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = MaterialTheme.shapes.small,
                                     color = if (selected) colors.sakuraSoft.copy(alpha = 0.55f) else colors.paperElevated,
                                     border = BorderStroke(
                                         width = if (selected) 2.dp else 1.dp,
@@ -600,8 +599,12 @@ fun SettingsScreen(
                                     ),
                                     modifier = Modifier
                                         .size(62.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable { viewModel.onCornerCatStickerChange(catSticker.id) },
+                                        .clip(MaterialTheme.shapes.small)
+                                        .selectable(
+                                            selected = selected,
+                                            role = Role.RadioButton,
+                                            onClick = { viewModel.onCornerCatStickerChange(catSticker.id) },
+                                        ),
                                 ) {
                                     Image(
                                         painter = painterResource(id = catSticker.resolveDrawableRes(isDarkTheme)),
@@ -664,7 +667,7 @@ fun SettingsScreen(
                         .heightIn(min = 52.dp)
                         .clip(MaterialTheme.shapes.medium)
                         .clickable(role = Role.Button) { showLanguagePicker = true }
-                        .padding(vertical = 4.dp),
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -678,7 +681,7 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.Outlined.Language,
                             contentDescription = null,
-                            tint = colors.sakuraDeep,
+                            tint = colors.inkPrimary,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -702,7 +705,7 @@ fun SettingsScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = colors.inkMuted,
+                        tint = colors.inkSecondary,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -869,17 +872,22 @@ fun SettingsScreen(
                         }
                     }
 
+                    val cycleLengthLabel = pluralStringResource(
+                        R.plurals.cycle_length_label,
+                        prefs.cycleLengthDays,
+                        prefs.cycleLengthDays,
+                    )
+                    val canDecreaseCycle = prefs.cycleLengthDays > com.mewori.app.core.util.CycleCalculator.MIN_CYCLE_LENGTH_DAYS
+                    val canIncreaseCycle = prefs.cycleLengthDays < com.mewori.app.core.util.CycleCalculator.MAX_CYCLE_LENGTH_DAYS
+                    val decreaseLabel = stringResource(id = R.string.cd_decrease)
+                    val increaseLabel = stringResource(id = R.string.cd_increase)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = pluralStringResource(
-                                R.plurals.cycle_length_label,
-                                prefs.cycleLengthDays,
-                                prefs.cycleLengthDays,
-                            ),
+                            text = cycleLengthLabel,
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.inkPrimary,
                             modifier = Modifier
@@ -888,41 +896,50 @@ fun SettingsScreen(
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
-                                onClick = { viewModel.onCycleLengthChange(prefs.cycleLengthDays - 1) },
-                                enabled = prefs.cycleLengthDays > com.mewori.app.core.util.CycleCalculator.MIN_CYCLE_LENGTH_DAYS,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.onCycleLengthChange(prefs.cycleLengthDays - 1)
+                                },
+                                enabled = canDecreaseCycle,
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Remove,
-                                    contentDescription = stringResource(id = R.string.cd_decrease),
-                                    tint = colors.inkPrimary,
+                                    contentDescription = "$cycleLengthLabel, $decreaseLabel",
+                                    tint = if (canDecreaseCycle) colors.inkPrimary else colors.inkPrimary.copy(alpha = 0.38f),
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
                             IconButton(
-                                onClick = { viewModel.onCycleLengthChange(prefs.cycleLengthDays + 1) },
-                                enabled = prefs.cycleLengthDays < com.mewori.app.core.util.CycleCalculator.MAX_CYCLE_LENGTH_DAYS,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.onCycleLengthChange(prefs.cycleLengthDays + 1)
+                                },
+                                enabled = canIncreaseCycle,
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
-                                    contentDescription = stringResource(id = R.string.cd_increase),
-                                    tint = colors.inkPrimary,
+                                    contentDescription = "$cycleLengthLabel, $increaseLabel",
+                                    tint = if (canIncreaseCycle) colors.inkPrimary else colors.inkPrimary.copy(alpha = 0.38f),
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
                     }
 
+                    val periodDurationLabel = pluralStringResource(
+                        R.plurals.cycle_duration_label,
+                        prefs.periodDurationDays,
+                        prefs.periodDurationDays,
+                    )
+                    val canDecreasePeriod = prefs.periodDurationDays > 2
+                    val canIncreasePeriod = prefs.periodDurationDays < 10
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = pluralStringResource(
-                                R.plurals.cycle_duration_label,
-                                prefs.periodDurationDays,
-                                prefs.periodDurationDays,
-                            ),
+                            text = periodDurationLabel,
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.inkPrimary,
                             modifier = Modifier
@@ -931,22 +948,30 @@ fun SettingsScreen(
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
-                                onClick = { viewModel.onPeriodDurationChange(prefs.periodDurationDays - 1) },
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.onPeriodDurationChange(prefs.periodDurationDays - 1)
+                                },
+                                enabled = canDecreasePeriod,
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Remove,
-                                    contentDescription = stringResource(id = R.string.cd_decrease),
-                                    tint = colors.inkPrimary,
+                                    contentDescription = "$periodDurationLabel, $decreaseLabel",
+                                    tint = if (canDecreasePeriod) colors.inkPrimary else colors.inkPrimary.copy(alpha = 0.38f),
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
                             IconButton(
-                                onClick = { viewModel.onPeriodDurationChange(prefs.periodDurationDays + 1) },
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.onPeriodDurationChange(prefs.periodDurationDays + 1)
+                                },
+                                enabled = canIncreasePeriod,
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
-                                    contentDescription = stringResource(id = R.string.cd_increase),
-                                    tint = colors.inkPrimary,
+                                    contentDescription = "$periodDurationLabel, $increaseLabel",
+                                    tint = if (canIncreasePeriod) colors.inkPrimary else colors.inkPrimary.copy(alpha = 0.38f),
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
@@ -958,8 +983,9 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .clickable { pickingColorTarget = "cycle" }
-                            .padding(vertical = 4.dp),
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(role = Role.Button) { pickingColorTarget = "cycle" }
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -970,7 +996,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = stringResource(id = R.string.settings_cycle_color_title),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyLarge,
                                 color = colors.inkPrimary,
                             )
                             Text(
@@ -979,39 +1005,62 @@ fun SettingsScreen(
                                 color = colors.inkSecondary,
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(Color(prefs.cycleColorArgb))
-                                .border(1.5.dp, colors.paperLine, CircleShape),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(prefs.cycleColorArgb))
+                                    .border(1.5.dp, colors.paperLine, CircleShape),
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = colors.inkSecondary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
                     }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .clickable { pickingColorTarget = "fertile" }
-                            .padding(vertical = 4.dp),
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(role = Role.Button) { pickingColorTarget = "fertile" }
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = stringResource(id = R.string.settings_fertile_color_title),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = colors.inkPrimary,
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(end = 12.dp),
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(Color(prefs.fertileColorArgb))
-                                .border(1.5.dp, colors.paperLine, CircleShape),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(prefs.fertileColorArgb))
+                                    .border(1.5.dp, colors.paperLine, CircleShape),
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = colors.inkSecondary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1145,10 +1194,7 @@ fun SettingsScreen(
                                     ),
                                 )
                             },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colors.sakuraSoft,
-                                selectedLabelColor = colors.sakuraDeep,
-                            ),
+                            colors = chipColors,
                         )
                     }
                 }
@@ -1215,7 +1261,7 @@ fun SettingsScreen(
                                 Text(
                                     text = stringResource(id = R.string.task_editor_sound_reset),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = colors.inkMuted,
+                                    color = colors.inkSecondary,
                                 )
                             }
                         }
@@ -1254,6 +1300,8 @@ fun SettingsScreen(
                                 text = stringResource(id = R.string.task_editor_pick_ringtone),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         OutlinedButton(
@@ -1283,10 +1331,14 @@ fun SettingsScreen(
                                 text = stringResource(id = R.string.task_editor_pick_song),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
+
+                HorizontalDivider(color = colors.paperLine)
 
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -1312,6 +1364,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = stringResource(id = R.string.settings_open_app_info),
+                                style = MaterialTheme.typography.labelMedium,
                                 color = colors.sakuraDeep,
                             )
                         }
@@ -1330,6 +1383,7 @@ fun SettingsScreen(
                         },
                     ),
                     checked = prefs.appLockEnabled && deviceSecure,
+                    enabled = deviceSecure,
                     onCheckedChange = { enabled ->
                         if (!deviceSecure) return@ToggleSettingRow
                         if (enabled) {
@@ -1367,13 +1421,12 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkSecondary,
                     )
-                    val backupDateLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
                     val lastBackupText = prefs.lastBackupAtMillis?.let { millis ->
                         val formatted = MeworiDateFormatter.formatDateTime(
                             instant = Instant.ofEpochMilli(millis),
                             zoneId = ZoneId.systemDefault(),
                             calendarSystem = prefs.calendarSystem,
-                            locale = backupDateLocale,
+                            locale = currentLocale,
                             use24Hour = prefs.use24HourTime,
                         )
                         stringResource(id = R.string.settings_backup_last_date, formatted)
@@ -1381,7 +1434,7 @@ fun SettingsScreen(
                     Text(
                         text = lastBackupText,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (prefs.lastBackupAtMillis != null) colors.sakuraDeep else colors.inkMuted,
+                        color = if (prefs.lastBackupAtMillis != null) colors.sakuraDeep else colors.inkSecondary,
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1395,7 +1448,7 @@ fun SettingsScreen(
                             shape = MaterialTheme.shapes.small,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.sakuraDeep,
-                                contentColor = colors.paperElevated,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         ) {
                             Text(
@@ -1422,49 +1475,15 @@ fun SettingsScreen(
                                 color = colors.sakuraDeep,
                             )
                         }
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    importLoopHabitsLauncher.launch(arrayOf("*/*"))
-                                }
-                            },
-                            enabled = !isBackupLocked,
-                            shape = MaterialTheme.shapes.small,
-                            border = BorderStroke(1.dp, colors.sakuraPink),
-                        ) {
-                            Text(
-                                text = stringResource(id = R.string.settings_import_loop_habits),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.sakuraDeep,
-                            )
-                        }
                     }
 
-                    loopHabitImportOutcome?.let { outcome ->
-                        val loopStatusText = when (outcome) {
-                            is com.mewori.app.core.util.LoopHabitImportOutcome.Success ->
-                                androidx.compose.ui.res.pluralStringResource(
-                                    id = R.plurals.habit_import_loop_success,
-                                    count = outcome.importedHabits,
-                                    outcome.importedHabits,
-                                    outcome.importedLogs,
-                                )
-                            com.mewori.app.core.util.LoopHabitImportOutcome.Empty ->
-                                stringResource(id = R.string.habit_import_loop_empty)
-                            com.mewori.app.core.util.LoopHabitImportOutcome.TooLarge ->
-                                stringResource(id = R.string.settings_backup_too_large)
-                            com.mewori.app.core.util.LoopHabitImportOutcome.InvalidFormat ->
-                                stringResource(id = R.string.habit_import_loop_failed)
-                        }
-                        Text(
-                            text = loopStatusText,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (outcome is com.mewori.app.core.util.LoopHabitImportOutcome.Success) {
-                                colors.sakuraDeep
-                            } else {
-                                colors.alarmCoral
-                            },
-                            modifier = Modifier.clickable { viewModel.onClearLoopHabitImportOutcome() },
+                    if (isBackupLocked) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.extraSmall),
+                            color = colors.sakuraDeep,
+                            trackColor = colors.sakuraSoft,
                         )
                     }
 
@@ -1506,6 +1525,7 @@ fun SettingsScreen(
                         title = stringResource(id = R.string.settings_auto_backup_title),
                         description = stringResource(id = R.string.settings_auto_backup_desc),
                         checked = prefs.autoBackupEnabled && prefs.autoBackupFolderUri != null,
+                        enabled = !isBackupLocked,
                         onCheckedChange = { enabled ->
                             if (enabled && prefs.autoBackupFolderUri == null) {
                                 runCatching { autoBackupFolderLauncher.launch(null) }
@@ -1524,7 +1544,7 @@ fun SettingsScreen(
                             stringResource(id = R.string.settings_auto_backup_folder_none)
                         },
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (prefs.autoBackupFolderUri != null) colors.sakuraDeep else colors.inkMuted,
+                        color = if (prefs.autoBackupFolderUri != null) colors.sakuraDeep else colors.inkSecondary,
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1618,6 +1638,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedButton(
                         onClick = { viewModel.onClearTemporaryCache() },
@@ -1705,14 +1726,17 @@ fun SettingsScreen(
     }
 
     if (!isAppLocked && showExportPasswordDialog) {
-        var password by remember { mutableStateOf("") }
-        var confirmPassword by remember { mutableStateOf("") }
-        var mismatchError by remember { mutableStateOf(false) }
-        var tooShortError by remember { mutableStateOf(false) }
+        var password by rememberSaveable { mutableStateOf("") }
+        var confirmPassword by rememberSaveable { mutableStateOf("") }
+        var mismatchError by rememberSaveable { mutableStateOf(false) }
+        var tooShortError by rememberSaveable { mutableStateOf(false) }
+        var showPassword by rememberSaveable { mutableStateOf(false) }
+        var showConfirmPassword by rememberSaveable { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { showExportPasswordDialog = false },
             containerColor = colors.paperSurface,
+            shape = MaterialTheme.shapes.large,
             title = {
                 Text(
                     text = stringResource(id = R.string.settings_backup_password_export_title),
@@ -1741,12 +1765,30 @@ fun SettingsScreen(
                         } else {
                             null
                         },
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (showPassword) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    imageVector = if (showPassword) {
+                                        Icons.Outlined.VisibilityOff
+                                    } else {
+                                        Icons.Outlined.Visibility
+                                    },
+                                    contentDescription = stringResource(id = R.string.settings_backup_password_label),
+                                    tint = colors.inkSecondary,
+                                )
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = colors.sakuraDeep,
                             unfocusedBorderColor = colors.paperLine,
+                            errorBorderColor = colors.alarmCoral,
                         ),
                     )
                     if (password.isNotEmpty()) {
@@ -1766,12 +1808,30 @@ fun SettingsScreen(
                             } else {
                                 null
                             },
-                            visualTransformation = PasswordVisualTransformation(),
+                            visualTransformation = if (showConfirmPassword) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { showConfirmPassword = !showConfirmPassword }) {
+                                    Icon(
+                                        imageVector = if (showConfirmPassword) {
+                                            Icons.Outlined.VisibilityOff
+                                        } else {
+                                            Icons.Outlined.Visibility
+                                        },
+                                        contentDescription = stringResource(id = R.string.settings_backup_password_confirm_label),
+                                        tint = colors.inkSecondary,
+                                    )
+                                }
+                            },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = colors.sakuraDeep,
                                 unfocusedBorderColor = colors.paperLine,
+                                errorBorderColor = colors.alarmCoral,
                             ),
                         )
                     }
@@ -1804,7 +1864,7 @@ fun SettingsScreen(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.sakuraDeep,
-                        contentColor = colors.paperElevated,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
                     Text(text = stringResource(id = R.string.settings_backup_continue))
@@ -1824,6 +1884,7 @@ fun SettingsScreen(
     if (!isAppLocked) {
         pendingEncryptedImportUri?.let {
             var unlockPassword by remember(it) { mutableStateOf("") }
+            var showUnlockPassword by remember(it) { mutableStateOf(false) }
 
             AlertDialog(
                 onDismissRequest = {
@@ -1832,6 +1893,7 @@ fun SettingsScreen(
                     }
                 },
                 containerColor = colors.paperSurface,
+                shape = MaterialTheme.shapes.large,
                 title = {
                     Text(
                         text = stringResource(id = R.string.settings_backup_password_import_title),
@@ -1861,12 +1923,30 @@ fun SettingsScreen(
                             } else {
                                 null
                             },
-                            visualTransformation = PasswordVisualTransformation(),
+                            visualTransformation = if (showUnlockPassword) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { showUnlockPassword = !showUnlockPassword }) {
+                                    Icon(
+                                        imageVector = if (showUnlockPassword) {
+                                            Icons.Outlined.VisibilityOff
+                                        } else {
+                                            Icons.Outlined.Visibility
+                                        },
+                                        contentDescription = stringResource(id = R.string.settings_backup_password_label),
+                                        tint = colors.inkSecondary,
+                                    )
+                                }
+                            },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = colors.sakuraDeep,
                                 unfocusedBorderColor = colors.paperLine,
+                                errorBorderColor = colors.alarmCoral,
                             ),
                         )
                     }
@@ -1877,7 +1957,7 @@ fun SettingsScreen(
                         enabled = unlockPassword.isNotEmpty() && backupStatus != BackupUiStatus.BUSY,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.sakuraDeep,
-                            contentColor = colors.paperElevated,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
                         Text(text = stringResource(id = R.string.settings_backup_unlock))
@@ -1938,6 +2018,7 @@ private fun LanguagePickerBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = colors.paperSurface,
     ) {
         Column(
@@ -1993,7 +2074,7 @@ private fun LanguagePickerBottomSheet(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = MaterialTheme.shapes.small,
                         color = if (isSelected) colors.sakuraSoft else colors.paperElevated,
                         border = BorderStroke(
                             width = if (isSelected) 1.5.dp else 1.dp,
@@ -2002,7 +2083,7 @@ private fun LanguagePickerBottomSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .selectable(
                                 selected = isSelected,
                                 role = Role.RadioButton,
@@ -2027,7 +2108,7 @@ private fun LanguagePickerBottomSheet(
                                     style = MaterialTheme.typography.bodyLarge.copy(
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     ),
-                                    color = if (isSelected) colors.sakuraDeep else colors.inkPrimary,
+                                    color = colors.inkPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -2045,7 +2126,7 @@ private fun LanguagePickerBottomSheet(
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = null,
-                                    tint = colors.sakuraDeep,
+                                    tint = colors.inkPrimary,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -2077,6 +2158,7 @@ private fun SettingsSectionCard(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.inkPrimary,
+                modifier = Modifier.semantics { heading() },
             )
             content()
         }
@@ -2089,10 +2171,25 @@ private fun ToggleSettingRow(
     description: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     val colors = MeworiThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(MaterialTheme.shapes.small)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = { newValue ->
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onCheckedChange(newValue)
+                },
+            )
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -2104,20 +2201,24 @@ private fun ToggleSettingRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = colors.inkPrimary,
+                color = if (enabled) colors.inkPrimary else colors.inkPrimary.copy(alpha = 0.5f),
             )
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
-                color = colors.inkSecondary,
+                color = if (enabled) colors.inkSecondary else colors.inkSecondary.copy(alpha = 0.5f),
             )
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
+            enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.paperElevated,
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                 checkedTrackColor = colors.sakuraDeep,
+                uncheckedThumbColor = colors.inkSecondary,
+                uncheckedTrackColor = colors.paperElevated,
+                uncheckedBorderColor = colors.paperLine,
             ),
         )
     }
@@ -2148,11 +2249,11 @@ private fun StatusSettingRow(
                     id = if (isOk) R.string.settings_status_active else R.string.settings_status_needed,
                 ),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (isOk) colors.inkSecondary else colors.alarmCoral,
+                color = if (isOk) colors.inkSecondary else colors.inkPrimary,
                 modifier = Modifier
                     .padding(top = 4.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
-                    .background(if (isOk) colors.softMint else colors.sakuraSoft)
+                    .background(if (isOk) colors.softMint else colors.alarmCoral.copy(alpha = 0.18f))
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             )
         }
@@ -2163,7 +2264,7 @@ private fun StatusSettingRow(
                 shape = MaterialTheme.shapes.small,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.sakuraDeep,
-                    contentColor = colors.paperElevated,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
                 Text(text = actionLabel, style = MaterialTheme.typography.labelMedium)
