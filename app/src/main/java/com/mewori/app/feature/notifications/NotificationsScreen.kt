@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,7 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -56,10 +64,9 @@ import com.mewori.app.ui.components.ConfirmDeleteDialog
 import com.mewori.app.ui.theme.MeworiThemeTokens
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NotificationsScreen(
     onBackClick: () -> Unit,
@@ -69,8 +76,16 @@ fun NotificationsScreen(
 ) {
     val items by viewModel.historyItems.collectAsStateWithLifecycle()
     val colors = MeworiThemeTokens.colors
+    val haptic = LocalHapticFeedback.current
     var pendingDeleteId by remember { mutableStateOf<Long?>(null) }
     var showClearAllConfirm by remember { mutableStateOf(false) }
+    var initialUnreadIds by remember { mutableStateOf<Set<Long>?>(null) }
+
+    LaunchedEffect(items) {
+        if (initialUnreadIds == null && items.isNotEmpty()) {
+            initialUnreadIds = items.filter { !it.isRead }.map { it.id }.toSet()
+        }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val isAppLocked = LocalIsAppLocked.current
@@ -92,6 +107,8 @@ fun NotificationsScreen(
                         text = stringResource(id = R.string.notifications_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -124,15 +141,37 @@ fun NotificationsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.Top,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    text = stringResource(id = R.string.notifications_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.inkSecondary,
-                )
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = colors.paperSurface,
+                    border = BorderStroke(1.dp, colors.paperLine),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.NotificationsNone,
+                            contentDescription = null,
+                            tint = colors.sakuraDeep,
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Text(
+                            text = stringResource(id = R.string.notifications_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
         } else {
             val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
@@ -149,8 +188,10 @@ fun NotificationsScreen(
                     items = items,
                     key = { it.id },
                 ) { entry ->
+                    val wasInitiallyUnread = initialUnreadIds?.contains(entry.id) == true
                     NotificationHistoryCard(
                         item = entry,
+                        wasInitiallyUnread = wasInitiallyUnread,
                         calendarSystem = calendarSystem,
                         use24HourTime = use24HourTime,
                         locale = currentLocale,
@@ -166,6 +207,7 @@ fun NotificationsScreen(
         ConfirmDeleteDialog(
             message = stringResource(id = R.string.confirm_delete_notification_message),
             onConfirm = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 viewModel.onDeleteItem(id)
                 pendingDeleteId = null
             },
@@ -178,6 +220,7 @@ fun NotificationsScreen(
             message = stringResource(id = R.string.confirm_clear_all_notifications_message),
             confirmLabel = stringResource(id = R.string.notifications_clear_all),
             onConfirm = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 viewModel.onClearAll()
                 showClearAllConfirm = false
             },
@@ -186,16 +229,19 @@ fun NotificationsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NotificationHistoryCard(
     item: AlarmHistoryItem,
+    wasInitiallyUnread: Boolean,
     calendarSystem: CalendarSystem,
     use24HourTime: Boolean,
-    locale: java.util.Locale,
+    locale: Locale,
     onOpenDay: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
+    val openDayLabel = stringResource(id = R.string.gallery_open_day)
     val formattedTimestamp = remember(item.triggeredAtMillis, calendarSystem, use24HourTime, locale) {
         MeworiDateFormatter.formatDateTime(
             instant = Instant.ofEpochMilli(item.triggeredAtMillis),
@@ -210,17 +256,17 @@ private fun NotificationHistoryCard(
         AlarmHistoryStatus.RINGING -> Triple(
             R.string.notification_status_ringing,
             colors.sakuraDeep,
-            colors.paperElevated,
+            MaterialTheme.colorScheme.onPrimary,
         )
         AlarmHistoryStatus.MISSED -> Triple(
             R.string.notification_status_missed,
-            colors.sakuraSoft,
-            colors.alarmCoral,
+            colors.alarmCoral.copy(alpha = 0.18f),
+            colors.inkPrimary,
         )
         AlarmHistoryStatus.DISMISSED -> Triple(
             R.string.notification_status_dismissed,
             colors.softMint,
-            colors.inkSecondary,
+            colors.inkPrimary,
         )
         AlarmHistoryStatus.SNOOZED -> Triple(
             R.string.notification_status_snoozed,
@@ -229,13 +275,25 @@ private fun NotificationHistoryCard(
         )
     }
 
+    val cardBorder = when {
+        item.status == AlarmHistoryStatus.RINGING -> BorderStroke(1.4.dp, colors.sakuraDeep.copy(alpha = 0.7f))
+        item.status == AlarmHistoryStatus.MISSED -> BorderStroke(1.4.dp, colors.alarmCoral.copy(alpha = 0.55f))
+        wasInitiallyUnread -> BorderStroke(1.2.dp, colors.sakuraPink.copy(alpha = 0.65f))
+        else -> BorderStroke(1.dp, colors.paperLine)
+    }
+
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = colors.paperSurface,
-        border = BorderStroke(1.dp, colors.paperLine),
+        color = if (wasInitiallyUnread) colors.sakuraSoft.copy(alpha = 0.22f) else colors.paperSurface,
+        border = cardBorder,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpenDay),
+            .clip(MaterialTheme.shapes.large)
+            .clickable(
+                onClickLabel = openDayLabel,
+                role = Role.Button,
+                onClick = onOpenDay,
+            ),
     ) {
         Row(
             modifier = Modifier
@@ -244,14 +302,18 @@ private fun NotificationHistoryCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = stringResource(id = statusTextRes),
                         style = MaterialTheme.typography.labelSmall,
                         color = badgeTextColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .clip(MaterialTheme.shapes.extraSmall)
                             .background(badgeBackground)
@@ -260,7 +322,9 @@ private fun NotificationHistoryCard(
                     Text(
                         text = formattedTimestamp,
                         style = MaterialTheme.typography.labelSmall,
-                        color = colors.inkMuted,
+                        color = colors.inkSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
 
@@ -270,6 +334,8 @@ private fun NotificationHistoryCard(
                     text = item.title,
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.inkPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 if (item.notes.isNotBlank()) {
@@ -278,6 +344,8 @@ private fun NotificationHistoryCard(
                         text = item.notes,
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkSecondary,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -286,7 +354,7 @@ private fun NotificationHistoryCard(
                 Icon(
                     imageVector = Icons.Outlined.DeleteOutline,
                     contentDescription = stringResource(id = R.string.action_delete),
-                    tint = colors.inkMuted,
+                    tint = colors.inkSecondary,
                     modifier = Modifier.size(20.dp),
                 )
             }

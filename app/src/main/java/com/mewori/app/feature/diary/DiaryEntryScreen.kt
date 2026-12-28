@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -74,13 +73,19 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -88,6 +93,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -131,6 +137,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -143,6 +150,8 @@ fun DiaryEntryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = MeworiThemeTokens.colors
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
+    val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -485,6 +494,9 @@ fun DiaryEntryScreen(
     val wordCount = remember(localContent) {
         localContent.trim().split(DIARY_WHITESPACE_REGEX).count { it.isNotBlank() }
     }
+    val extraWordCount = remember(extraContentValue.text) {
+        extraContentValue.text.trim().split(DIARY_WHITESPACE_REGEX).count { it.isNotBlank() }
+    }
 
     val scrollState = androidx.compose.runtime.key(uiState.epochDay) { rememberScrollState() }
 
@@ -513,7 +525,12 @@ fun DiaryEntryScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { isEditingLocked = !isEditingLocked }) {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            isEditingLocked = !isEditingLocked
+                        },
+                    ) {
                         Icon(
                             imageVector = if (isEditingLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
                             contentDescription = stringResource(
@@ -531,20 +548,6 @@ fun DiaryEntryScreen(
                             )
                         }
                     }
-                    IconButton(onClick = viewModel::onPreviousDay) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                            contentDescription = stringResource(id = R.string.cd_previous_day),
-                            tint = colors.inkPrimary,
-                        )
-                    }
-                    IconButton(onClick = viewModel::onNextDay) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = stringResource(id = R.string.cd_next_day),
-                            tint = colors.inkPrimary,
-                        )
-                    }
                     if (uiState.hasPersistedEntry && !isEditingLocked) {
                         IconButton(
                             onClick = { showDeleteEntryDialog = true },
@@ -552,7 +555,7 @@ fun DiaryEntryScreen(
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
                                 contentDescription = stringResource(id = R.string.action_delete),
-                                tint = colors.inkMuted,
+                                tint = colors.inkSecondary,
                             )
                         }
                     }
@@ -597,12 +600,50 @@ fun DiaryEntryScreen(
                 .padding(bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            AnimatedVisibility(
+                visible = isEditingLocked,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = colors.sakuraSoft,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Lock,
+                            contentDescription = null,
+                            tint = colors.inkPrimary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = stringResource(id = R.string.editing_locked_banner),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
                 color = colors.paperSurface,
                 border = BorderStroke(
                     width = 1.2.dp,
-                    color = localMood?.let { Color(it.colorArgb).copy(alpha = 0.7f) } ?: colors.paperLine,
+                    color = localMood?.let {
+                        Color(it.colorArgb).copy(alpha = if (isDarkTheme) 0.45f else 0.7f)
+                    } ?: colors.paperLine,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -611,56 +652,104 @@ fun DiaryEntryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                        .padding(horizontal = 4.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.onPreviousDay()
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            contentDescription = stringResource(id = R.string.cd_previous_day),
+                            tint = colors.inkPrimary,
+                        )
+                    }
+
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(end = 8.dp),
+                            .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            text = dayNumberText,
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = colors.sakuraDeep,
-                        )
-                        Column {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                                .semantics(mergeDescendants = true) {},
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
                             Text(
-                                text = monthYearText,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = colors.inkPrimary,
+                                text = dayNumberText,
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = colors.sakuraDeep,
+                                maxLines = 1,
+                                softWrap = false,
                             )
-                            Text(
-                                text = weekdayText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkSecondary,
-                            )
+                            Column {
+                                Text(
+                                    text = monthYearText,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = weekdayText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.inkSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        localMood?.let { mood ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .clip(MaterialTheme.shapes.small)
+                                    .background(
+                                        Color(mood.colorArgb).copy(
+                                            alpha = if (isDarkTheme) 0.22f else 0.3f,
+                                        ),
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                            ) {
+                                Text(
+                                    text = mood.emoji,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.clearAndSetSemantics {},
+                                )
+                                Text(
+                                    text = stringResource(id = mood.labelRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
 
-                    localMood?.let { mood ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(mood.colorArgb).copy(alpha = 0.3f))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                        ) {
-                            Text(text = mood.emoji, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                text = stringResource(id = mood.labelRes),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.inkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.onNextDay()
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = stringResource(id = R.string.cd_next_day),
+                            tint = colors.inkPrimary,
+                        )
                     }
                 }
             }
@@ -674,6 +763,7 @@ fun DiaryEntryScreen(
                 )
                 MoodSelectorBar(
                     selectedMoodId = localMood?.id,
+                    enabled = !isEditingLocked,
                     onSelectMood = { mood ->
                         if (uiState.isLoading || isEditingLocked) return@MoodSelectorBar
                         if (uiState.pageTurnSoundEnabled) soundPlayer.playSoftPop()
@@ -774,7 +864,7 @@ fun DiaryEntryScreen(
                                 },
                                 colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.sakuraSoft,
-                                    selectedLabelColor = colors.sakuraDeep,
+                                    selectedLabelColor = colors.inkPrimary,
                                 ),
                             )
                         }
@@ -848,14 +938,21 @@ fun DiaryEntryScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(modifier = Modifier.weight(1f)) {
+                            val titleHint = stringResource(id = R.string.diary_title_hint)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
                                 if (localTitle.isEmpty()) {
                                     Text(
-                                        text = stringResource(id = R.string.diary_title_hint),
+                                        text = titleHint,
                                         style = MaterialTheme.typography.titleMedium.copy(
                                             fontFamily = activeFontFamily,
                                         ),
                                         color = colors.inkMuted,
+                                        modifier = Modifier.clearAndSetSemantics {},
                                     )
                                 }
                                 key(pageKey) {
@@ -877,7 +974,13 @@ fun DiaryEntryScreen(
                                             color = colors.inkPrimary,
                                         ),
                                         cursorBrush = SolidColor(colors.sakuraDeep),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .semantics {
+                                                if (localTitle.isEmpty()) {
+                                                    contentDescription = titleHint
+                                                }
+                                            },
                                     )
                                 }
                             }
@@ -885,23 +988,37 @@ fun DiaryEntryScreen(
                             Box(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable(enabled = !isEditingLocked) {
+                                    .clip(MaterialTheme.shapes.small)
+                                    .clickable(
+                                        enabled = !isEditingLocked,
+                                        role = Role.Button,
+                                    ) {
                                         if (uiState.pageTurnSoundEnabled) soundPlayer.playSoftPop()
                                         viewModel.onDiaryPaperStyleChange(nextDiaryPaperStyle)
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = colors.sakuraSoft.copy(alpha = 0.72f),
+                                    shape = MaterialTheme.shapes.small,
+                                    color = if (isEditingLocked) {
+                                        colors.paperElevated
+                                    } else {
+                                        colors.sakuraSoft.copy(alpha = 0.85f)
+                                    },
+                                    border = if (isEditingLocked) {
+                                        BorderStroke(1.dp, colors.paperLine)
+                                    } else {
+                                        null
+                                    },
                                 ) {
                                     Text(
                                         text = diaryPaperStyleLabel,
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Medium,
                                         ),
-                                        color = colors.sakuraDeep,
+                                        color = if (isEditingLocked) colors.inkSecondary else colors.inkPrimary,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                     )
                                 }
@@ -1011,6 +1128,7 @@ fun DiaryEntryScreen(
                                     text = currentHintText,
                                     style = diaryAlignedStyle.copy(color = colors.inkMuted),
                                     onTextLayout = { diaryHintLayout = it },
+                                    modifier = Modifier.clearAndSetSemantics {},
                                 )
                             }
                             key(pageKey, extraPageKey) {
@@ -1085,7 +1203,12 @@ fun DiaryEntryScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 238.dp)
-                                        .bringIntoViewRequester(diaryBringIntoViewRequester),
+                                        .bringIntoViewRequester(diaryBringIntoViewRequester)
+                                        .semantics {
+                                            if (currentFieldValue.text.isEmpty()) {
+                                                contentDescription = currentHintText
+                                            }
+                                        },
                                 )
                             }
                         }
@@ -1101,25 +1224,27 @@ fun DiaryEntryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 val displayedWordCount = if (activeExtraPage != null) {
-                                    extraContentValue.text.trim().split(DIARY_WHITESPACE_REGEX).count { it.isNotBlank() }
+                                    extraWordCount
                                 } else {
                                     wordCount
                                 }
                                 Text(
                                     text = pluralStringResource(R.plurals.diary_word_count, displayedWordCount, displayedWordCount),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = colors.inkMuted,
+                                    color = colors.inkSecondary,
                                 )
 
                                 if (!isEditingLocked && uiState.extraPages.isEmpty()) {
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable {
+                                            .heightIn(min = 48.dp)
+                                            .clip(MaterialTheme.shapes.small)
+                                            .clickable(role = Role.Button) {
                                                 if (uiState.pageTurnSoundEnabled) soundPlayer.playSoftPop()
                                                 viewModel.onAddExtraPage()
                                             }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                            .padding(horizontal = 8.dp),
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
                                             text = stringResource(id = R.string.diary_add_page),
@@ -1130,16 +1255,6 @@ fun DiaryEntryScreen(
                                         )
                                     }
                                 }
-                            }
-
-                            if (isEditingLocked) {
-                                Text(
-                                    text = stringResource(id = R.string.editing_locked_banner),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.sakuraDeep,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
                             }
                         }
                     }
@@ -1335,6 +1450,7 @@ fun DiaryEntryScreen(
                     Text(
                         text = stringResource(id = R.string.diary_open_planner_day),
                         color = colors.sakuraDeep,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
@@ -1351,6 +1467,12 @@ fun DiaryEntryScreen(
             onUpdateCaption = { caption -> viewModel.onUpdateMediaCaption(latest.id, caption) },
             onDismiss = { viewingMedia = null },
             readOnly = isEditingLocked,
+            dateLabel = MeworiDateFormatter.formatFullDate(
+                LocalDate.ofEpochDay(latest.epochDay),
+                calendarSystem,
+                currentLocale,
+            ),
+            sourceLabel = stringResource(id = R.string.gallery_source_diary),
         )
     }
 
@@ -1418,59 +1540,32 @@ fun DiaryEntryScreen(
     }
 
     if (showDeleteEntryDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showDeleteEntryDialog = false },
-            containerColor = colors.paperSurface,
-            title = {
-                Text(
-                    text = stringResource(id = R.string.diary_delete_confirm_title),
-                    color = colors.inkPrimary,
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(id = R.string.diary_delete_confirm_message),
-                    color = colors.inkSecondary,
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(
-                    onClick = {
-                        showDeleteEntryDialog = false
-                        if (playingVoiceNoteId != null && uiState.voiceNotes.any { it.id == playingVoiceNoteId }) {
-                            VoicePlaybackService.stop(context)
-                        }
-                        selectedDiaryStickerId = null
-                        viewingMedia = null
-                        pendingMainSaves.clear()
-                        extraPendingSaves.clear()
-                        hasLocalEdits = false
-                        extraHasLocalEdits = false
-                        localTitle = ""
-                        localContentValue = TextFieldValue("")
-                        localMood = null
-                        draftHolder.title = ""
-                        draftHolder.content = ""
-                        draftHolder.mood = null
-                        draftHolder.dirty = false
-                        extraDraftHolder?.dirty = false
-                        viewModel.onDeleteEntry()
-                    },
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.action_delete),
-                        color = colors.alarmCoral,
-                    )
+        ConfirmDeleteDialog(
+            title = stringResource(id = R.string.diary_delete_confirm_title),
+            message = stringResource(id = R.string.diary_delete_confirm_message),
+            onConfirm = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                showDeleteEntryDialog = false
+                if (playingVoiceNoteId != null && uiState.voiceNotes.any { it.id == playingVoiceNoteId }) {
+                    VoicePlaybackService.stop(context)
                 }
+                selectedDiaryStickerId = null
+                viewingMedia = null
+                pendingMainSaves.clear()
+                extraPendingSaves.clear()
+                hasLocalEdits = false
+                extraHasLocalEdits = false
+                localTitle = ""
+                localContentValue = TextFieldValue("")
+                localMood = null
+                draftHolder.title = ""
+                draftHolder.content = ""
+                draftHolder.mood = null
+                draftHolder.dirty = false
+                extraDraftHolder?.dirty = false
+                viewModel.onDeleteEntry()
             },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showDeleteEntryDialog = false }) {
-                    Text(
-                        text = stringResource(id = R.string.action_cancel),
-                        color = colors.inkSecondary,
-                    )
-                }
-            },
+            onDismiss = { showDeleteEntryDialog = false },
         )
     }
 

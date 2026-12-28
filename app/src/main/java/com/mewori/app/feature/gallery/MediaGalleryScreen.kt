@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +14,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -28,15 +27,14 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Videocam
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircleFilled
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,6 +56,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -80,8 +79,6 @@ import com.mewori.app.feature.dailypage.components.detectTapOrHoldPeek
 import com.mewori.app.ui.components.ConfirmDeleteDialog
 import com.mewori.app.ui.theme.MeworiThemeTokens
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,6 +120,8 @@ fun MediaGalleryScreen(
                             text = stringResource(id = R.string.gallery_title),
                             style = MaterialTheme.typography.titleLarge,
                             color = colors.inkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     navigationIcon = {
@@ -154,38 +153,42 @@ fun MediaGalleryScreen(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(
-                        items = MediaGalleryFilter.entries,
-                        key = { it.name },
-                    ) { filter ->
-                        val count = when (filter) {
-                            MediaGalleryFilter.ALL -> uiState.photoCount + uiState.videoCount + uiState.audioCount
-                            MediaGalleryFilter.PHOTOS -> uiState.photoCount
-                            MediaGalleryFilter.VIDEOS -> uiState.videoCount
-                            MediaGalleryFilter.AUDIO -> uiState.audioCount
+                val totalMediaCount = uiState.photoCount + uiState.videoCount + uiState.audioCount
+                if (totalMediaCount > 0) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(
+                            items = MediaGalleryFilter.entries,
+                            key = { it.name },
+                        ) { filter ->
+                            val count = when (filter) {
+                                MediaGalleryFilter.ALL -> totalMediaCount
+                                MediaGalleryFilter.PHOTOS -> uiState.photoCount
+                                MediaGalleryFilter.VIDEOS -> uiState.videoCount
+                                MediaGalleryFilter.AUDIO -> uiState.audioCount
+                            }
+                            val label = if (count > 0) {
+                                "${stringResource(id = filter.labelRes)} ($count)"
+                            } else {
+                                stringResource(id = filter.labelRes)
+                            }
+                            FilterChip(
+                                selected = uiState.selectedFilter == filter,
+                                onClick = { viewModel.onSelectFilter(filter) },
+                                label = { Text(text = label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = colors.sakuraSoft,
+                                    selectedLabelColor = colors.inkPrimary,
+                                ),
+                            )
                         }
-                        val label = if (count > 0) {
-                            "${stringResource(id = filter.labelRes)} ($count)"
-                        } else {
-                            stringResource(id = filter.labelRes)
-                        }
-                        FilterChip(
-                            selected = uiState.selectedFilter == filter,
-                            onClick = { viewModel.onSelectFilter(filter) },
-                            label = { Text(text = label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colors.sakuraSoft,
-                                selectedLabelColor = colors.sakuraDeep,
-                            ),
-                        )
                     }
                 }
 
                 if (uiState.isEmpty) {
+                    val isFilteredEmpty = uiState.selectedFilter != MediaGalleryFilter.ALL && totalMediaCount > 0
                     Surface(
                         shape = MaterialTheme.shapes.large,
                         color = colors.paperSurface,
@@ -195,19 +198,45 @@ fun MediaGalleryScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoLibrary,
+                                contentDescription = null,
+                                tint = colors.sakuraDeep,
+                                modifier = Modifier.size(32.dp),
+                            )
                             Text(
                                 text = stringResource(id = R.string.gallery_empty_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.inkPrimary,
+                                textAlign = TextAlign.Center,
                             )
                             Text(
                                 text = stringResource(id = R.string.gallery_empty_desc),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.inkSecondary,
+                                textAlign = TextAlign.Center,
                             )
+                            if (isFilteredEmpty) {
+                                OutlinedButton(
+                                    onClick = { viewModel.onSelectFilter(MediaGalleryFilter.ALL) },
+                                    shape = MaterialTheme.shapes.medium,
+                                    border = BorderStroke(1.dp, colors.sakuraPink),
+                                    modifier = Modifier
+                                        .padding(top = 4.dp)
+                                        .heightIn(min = 48.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(id = R.string.search_filter_all),
+                                        color = colors.sakuraDeep,
+                                    )
+                                }
+                            }
                         }
                     }
                 } else {
@@ -224,7 +253,7 @@ fun MediaGalleryScreen(
                             Text(
                                 text = stringResource(id = R.string.peek_hold_hint),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.inkMuted,
+                                color = colors.inkSecondary,
                             )
                         }
 
@@ -272,13 +301,15 @@ fun MediaGalleryScreen(
                         }
 
                         if (uiState.voiceNotes.isNotEmpty()) {
-                            item(key = "section_audio") {
-                                Text(
-                                    text = stringResource(id = R.string.gallery_section_voice_notes),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.inkPrimary,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
+                            if (uiState.selectedFilter == MediaGalleryFilter.ALL) {
+                                item(key = "section_audio") {
+                                    Text(
+                                        text = stringResource(id = R.string.gallery_section_voice_notes),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.inkPrimary,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    )
+                                }
                             }
                             items(
                                 items = uiState.voiceNotes,
@@ -341,6 +372,18 @@ fun MediaGalleryScreen(
                 }
             },
             onDelete = { viewModel.onDeleteMedia(latest) },
+            dateLabel = MeworiDateFormatter.formatFullDate(
+                LocalDate.ofEpochDay(latest.epochDay),
+                calendarSystem,
+                currentLocale,
+            ),
+            sourceLabel = stringResource(
+                id = if (latest.pageIndex < 0) {
+                    R.string.gallery_source_diary
+                } else {
+                    R.string.gallery_source_notebook
+                },
+            ),
         )
     }
 
@@ -348,6 +391,7 @@ fun MediaGalleryScreen(
         ConfirmDeleteDialog(
             message = stringResource(id = R.string.confirm_delete_voice_note_message),
             onConfirm = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 if (playingVoiceNoteId == voice.id) {
                     VoicePlaybackService.stop(context)
                 }
@@ -359,41 +403,17 @@ fun MediaGalleryScreen(
     }
 
     pendingDeleteMedia?.let { media ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { pendingDeleteMedia = null },
-            containerColor = colors.paperSurface,
-            title = {
-                Text(
-                    text = stringResource(id = R.string.cd_delete_media),
-                    color = colors.inkPrimary,
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(
-                    onClick = {
-                        if (viewingMedia?.id == media.id) {
-                            viewingMedia = null
-                        }
-                        viewModel.onDeleteMedia(media)
-                        pendingDeleteMedia = null
-                    },
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.action_delete),
-                        color = colors.alarmCoral,
-                    )
+        ConfirmDeleteDialog(
+            message = stringResource(id = R.string.confirm_delete_media_message),
+            onConfirm = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (viewingMedia?.id == media.id) {
+                    viewingMedia = null
                 }
+                viewModel.onDeleteMedia(media)
+                pendingDeleteMedia = null
             },
-            dismissButton = {
-                androidx.compose.material3.TextButton(
-                    onClick = { pendingDeleteMedia = null },
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.action_cancel),
-                        color = colors.inkSecondary,
-                    )
-                }
-            },
+            onDismiss = { pendingDeleteMedia = null },
         )
     }
 }
@@ -422,6 +442,15 @@ private fun GalleryMediaCard(
         }
     }
 
+    val mediaTypeLabel = stringResource(
+        id = if (attachment.type == MediaType.VIDEO) {
+            R.string.search_media_video_label
+        } else {
+            R.string.search_media_photo_label
+        },
+    )
+    val mediaContentDescription = attachment.caption.ifBlank { "$mediaTypeLabel, $dateLabel" }
+
     Surface(
         shape = MaterialTheme.shapes.large,
         color = colors.paperSurface,
@@ -439,7 +468,7 @@ private fun GalleryMediaCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(colors.sakuraSoft.copy(alpha = 0.4f)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -447,7 +476,7 @@ private fun GalleryMediaCard(
                 if (loaded != null) {
                     Image(
                         bitmap = loaded.asImageBitmap(),
-                        contentDescription = null,
+                        contentDescription = mediaContentDescription,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -458,7 +487,7 @@ private fun GalleryMediaCard(
                         } else {
                             Icons.Outlined.PhotoLibrary
                         },
-                        contentDescription = null,
+                        contentDescription = mediaContentDescription,
                         tint = colors.sakuraDeep,
                         modifier = Modifier.size(32.dp),
                     )
@@ -468,7 +497,7 @@ private fun GalleryMediaCard(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.22f)),
+                            .background(Color.Black.copy(alpha = 0.28f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -490,16 +519,18 @@ private fun GalleryMediaCard(
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.Black.copy(alpha = 0.55f))
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .background(Color.Black.copy(alpha = 0.65f))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -512,17 +543,16 @@ private fun GalleryMediaCard(
                     color = colors.sakuraDeep,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 2.dp),
                 )
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(28.dp),
-                ) {
+                IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = stringResource(id = R.string.cd_delete_media),
-                        tint = colors.inkMuted,
-                        modifier = Modifier.size(16.dp),
+                        tint = colors.inkSecondary,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }

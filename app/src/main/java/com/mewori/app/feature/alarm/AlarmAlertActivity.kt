@@ -32,10 +32,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material3.Button
@@ -52,9 +55,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mewori.app.R
 import com.mewori.app.core.alarm.AlarmExtras
@@ -74,6 +86,7 @@ import com.mewori.app.ui.theme.MeworiThemeTokens
 import dagger.hilt.android.AndroidEntryPoint
 import java.time.LocalTime
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 
 @AndroidEntryPoint
 class AlarmAlertActivity : ComponentActivity() {
@@ -326,8 +339,15 @@ private fun AlarmAlertScreen(
         // Require explicit Dismiss or Snooze while alarm is ringing.
     }
     val colors = MeworiThemeTokens.colors
-    val currentTime = remember(use24HourTime) {
-        MeworiDateFormatter.formatTime(LocalTime.now(), use24HourTime)
+    val haptic = LocalHapticFeedback.current
+    var currentTime by remember(use24HourTime) {
+        mutableStateOf(MeworiDateFormatter.formatTime(LocalTime.now(), use24HourTime))
+    }
+    LaunchedEffect(use24HourTime) {
+        while (true) {
+            currentTime = MeworiDateFormatter.formatTime(LocalTime.now(), use24HourTime)
+            delay(5_000L)
+        }
     }
 
     Box(
@@ -335,16 +355,21 @@ private fun AlarmAlertScreen(
             .fillMaxSize()
             .background(colors.paperCream)
             .systemBarsPadding()
-            .padding(24.dp),
+            .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(vertical = 32.dp),
+            modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+            ) {
                 Box(
                     modifier = Modifier
                         .size(72.dp)
@@ -355,20 +380,25 @@ private fun AlarmAlertScreen(
                     Icon(
                         imageVector = Icons.Outlined.Alarm,
                         contentDescription = null,
-                        tint = colors.sakuraDeep,
+                        tint = colors.inkPrimary,
                         modifier = Modifier.size(36.dp),
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
                 Text(
                     text = currentTime,
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
                     color = colors.sakuraDeep,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        heading()
+                    },
                 )
-
-                Spacer(modifier = Modifier.height(16.dp))
 
                 Surface(
                     shape = MaterialTheme.shapes.large,
@@ -397,51 +427,65 @@ private fun AlarmAlertScreen(
                         }
                     }
                 }
+
+                if (showCornerCat) {
+                    BlackCatCornerSticker(stickerId = cornerCatStickerId)
+                } else {
+                    AppIconPreview(
+                        variant = appIconVariant,
+                        size = 76.dp,
+                        cornerRadius = 20.dp,
+                    )
+                }
             }
 
-            if (showCornerCat) {
-                BlackCatCornerSticker(stickerId = cornerCatStickerId)
-            } else {
-                AppIconPreview(
-                    variant = appIconVariant,
-                    size = 76.dp,
-                    cornerRadius = 20.dp,
-                )
-            }
+            Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(
-                    onClick = onSnooze,
+                Button(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onDismiss()
+                    },
                     modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp),
+                        .fillMaxWidth()
+                        .heightIn(min = 58.dp),
+                    shape = MaterialTheme.shapes.large,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.sakuraDeep,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.alarm_action_dismiss),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSnooze()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.large,
                     border = BorderStroke(1.5.dp, colors.sakuraPink),
                 ) {
                     Text(
                         text = stringResource(id = R.string.alarm_action_snooze, snoozeMinutes),
                         style = MaterialTheme.typography.labelLarge,
-                        color = colors.sakuraDeep,
-                    )
-                }
-
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp),
-                    shape = MaterialTheme.shapes.large,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.sakuraDeep,
-                        contentColor = colors.paperElevated,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.alarm_action_dismiss),
-                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.inkPrimary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

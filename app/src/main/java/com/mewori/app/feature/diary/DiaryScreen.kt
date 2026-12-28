@@ -2,7 +2,6 @@ package com.mewori.app.feature.diary
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,11 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Search
@@ -26,6 +26,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +42,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,7 +67,6 @@ import com.mewori.app.domain.model.DailyMood
 import com.mewori.app.domain.model.DiaryEntry
 import com.mewori.app.ui.theme.MeworiThemeTokens
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,6 +104,8 @@ fun DiaryScreen(
                         text = stringResource(id = R.string.diary_title),
                         style = MaterialTheme.typography.headlineSmall,
                         color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 actions = {
@@ -132,7 +140,7 @@ fun DiaryScreen(
                 },
                 text = { Text(text = stringResource(id = R.string.diary_write_today)) },
                 containerColor = colors.sakuraDeep,
-                contentColor = colors.paperElevated,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = MaterialTheme.shapes.large,
             )
         },
@@ -169,49 +177,56 @@ fun DiaryScreen(
                             modifier = Modifier.weight(1f),
                         )
                         DiaryStatPill(
-                            value = uiState.topMood?.emoji ?: "✨",
-                            label = uiState.topMood?.let { stringResource(id = it.labelRes) }
-                                ?: stringResource(id = R.string.diary_stat_top_mood),
+                            value = uiState.topMood?.let { "${it.emoji} ${stringResource(id = it.labelRes)}" } ?: "✨",
+                            label = stringResource(id = R.string.diary_stat_top_mood),
+                            valueStyle = if (uiState.topMood != null) {
+                                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            } else {
+                                MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                            },
+                            isValueDecorative = uiState.topMood == null,
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
-            }
 
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item(key = "all_moods") {
-                    FilterChip(
-                        selected = uiState.selectedMoodFilter == null,
-                        onClick = { viewModel.onToggleMoodFilter(null) },
-                        label = { Text(text = stringResource(id = R.string.diary_filter_all)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.sakuraSoft,
-                            selectedLabelColor = colors.sakuraDeep,
-                        ),
-                    )
-                }
-                items(
-                    items = DailyMood.entries,
-                    key = { it.id },
-                ) { mood ->
-                    val count = uiState.moodCounts[mood] ?: 0
-                    val label = if (count > 0) {
-                        "${mood.emoji} ${stringResource(id = mood.labelRes)} ($count)"
-                    } else {
-                        "${mood.emoji} ${stringResource(id = mood.labelRes)}"
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "all_moods") {
+                        FilterChip(
+                            selected = uiState.selectedMoodFilter == null,
+                            onClick = { viewModel.onToggleMoodFilter(null) },
+                            label = { Text(text = stringResource(id = R.string.diary_filter_all)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.sakuraSoft,
+                                selectedLabelColor = colors.inkPrimary,
+                            ),
+                        )
                     }
-                    FilterChip(
-                        selected = uiState.selectedMoodFilter == mood,
-                        onClick = { viewModel.onToggleMoodFilter(mood) },
-                        label = { Text(text = label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(mood.colorArgb).copy(alpha = 0.35f),
-                            selectedLabelColor = colors.inkPrimary,
-                        ),
-                    )
+                    items(
+                        items = DailyMood.entries,
+                        key = { it.id },
+                    ) { mood ->
+                        val count = uiState.moodCounts[mood] ?: 0
+                        val label = if (count > 0) {
+                            "${mood.emoji} ${stringResource(id = mood.labelRes)} ($count)"
+                        } else {
+                            "${mood.emoji} ${stringResource(id = mood.labelRes)}"
+                        }
+                        FilterChip(
+                            selected = uiState.selectedMoodFilter == mood,
+                            onClick = { viewModel.onToggleMoodFilter(mood) },
+                            label = { Text(text = label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(mood.colorArgb).copy(
+                                    alpha = if (MeworiThemeTokens.isDarkTheme) 0.22f else 0.35f,
+                                ),
+                                selectedLabelColor = colors.inkPrimary,
+                            ),
+                        )
+                    }
                 }
             }
 
@@ -226,9 +241,18 @@ fun DiaryScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Book,
+                            contentDescription = null,
+                            tint = colors.sakuraDeep,
+                            modifier = Modifier.size(32.dp),
+                        )
                         Text(
                             text = stringResource(
                                 id = if (isFilteredEmpty) {
@@ -239,6 +263,7 @@ fun DiaryScreen(
                             ),
                             style = MaterialTheme.typography.titleMedium,
                             color = colors.inkPrimary,
+                            textAlign = TextAlign.Center,
                         )
                         Text(
                             text = stringResource(
@@ -250,7 +275,23 @@ fun DiaryScreen(
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.inkSecondary,
+                            textAlign = TextAlign.Center,
                         )
+                        if (isFilteredEmpty) {
+                            OutlinedButton(
+                                onClick = { viewModel.onToggleMoodFilter(null) },
+                                shape = MaterialTheme.shapes.medium,
+                                border = BorderStroke(1.dp, colors.sakuraPink),
+                                modifier = Modifier
+                                    .padding(top = 4.dp)
+                                    .heightIn(min = 48.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(id = R.string.diary_filter_all),
+                                    color = colors.sakuraDeep,
+                                )
+                            }
+                        }
                     }
                 }
             } else {
@@ -296,18 +337,23 @@ private fun DiaryStatPill(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
+    valueStyle: TextStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+    isValueDecorative: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
     Column(
-        modifier = modifier.padding(horizontal = 4.dp),
+        modifier = modifier
+            .padding(horizontal = 4.dp)
+            .semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            style = valueStyle,
             color = colors.sakuraDeep,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = if (isValueDecorative) Modifier.clearAndSetSemantics {} else Modifier,
         )
         Text(
             text = label,
@@ -327,16 +373,20 @@ private fun DiaryFeedCard(
     onClick: () -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
     val mood = entry.mood
-    val borderTint = mood?.let { Color(it.colorArgb).copy(alpha = 0.7f) } ?: colors.paperLine
+    val borderTint = mood?.let {
+        Color(it.colorArgb).copy(alpha = if (isDarkTheme) 0.45f else 0.7f)
+    } ?: colors.paperLine
 
     Surface(
+        onClick = onClick,
         shape = MaterialTheme.shapes.large,
         color = colors.paperSurface,
         border = BorderStroke(1.2.dp, borderTint),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .semantics { role = Role.Button },
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -365,11 +415,17 @@ private fun DiaryFeedCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(mood.colorArgb).copy(alpha = 0.3f))
+                            .clip(MaterialTheme.shapes.small)
+                            .background(
+                                Color(mood.colorArgb).copy(alpha = if (isDarkTheme) 0.22f else 0.3f),
+                            )
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     ) {
-                        Text(text = mood.emoji, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            text = mood.emoji,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
                         Text(
                             text = stringResource(id = mood.labelRes),
                             style = MaterialTheme.typography.labelSmall,
@@ -427,11 +483,15 @@ private fun OnThisDayMemoriesCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(text = "✨", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "✨",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
                 Text(
                     text = stringResource(id = R.string.diary_on_this_day_title),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.sakuraDeep,
+                    color = colors.inkPrimary,
                 )
             }
 
@@ -457,14 +517,14 @@ private fun OnThisDayMemoriesCard(
                 val snippet = entry.title.trim().ifBlank { entry.content.trim() }
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    onClick = { onOpenEntry(entry.epochDay) },
+                    shape = MaterialTheme.shapes.small,
                     color = colors.paperSurface,
                     border = BorderStroke(1.dp, colors.paperLine),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onOpenEntry(entry.epochDay) },
+                        .semantics { role = Role.Button },
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -486,7 +546,12 @@ private fun OnThisDayMemoriesCard(
                                     .padding(end = 8.dp),
                             )
                             entry.mood?.let { mood ->
-                                Text(text = mood.emoji, style = MaterialTheme.typography.labelMedium)
+                                val moodLabel = stringResource(id = mood.labelRes)
+                                Text(
+                                    text = mood.emoji,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.semantics { contentDescription = moodLabel },
+                                )
                             }
                         }
                         if (snippet.isNotBlank()) {

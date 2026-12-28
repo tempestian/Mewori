@@ -1,25 +1,27 @@
 package com.mewori.app.feature.search
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Book
@@ -27,8 +29,8 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayCircleFilled
@@ -38,7 +40,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -47,16 +51,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -67,10 +82,9 @@ import com.mewori.app.core.util.LocalCalendarSystem
 import com.mewori.app.core.util.MeworiDateFormatter
 import com.mewori.app.ui.theme.MeworiThemeTokens
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     onBackClick: () -> Unit,
@@ -83,6 +97,14 @@ fun SearchScreen(
     val colors = MeworiThemeTokens.colors
     val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val calendarSystem = LocalCalendarSystem.current
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+
+    LaunchedEffect(Unit) {
+        if (uiState.query.isEmpty()) {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -94,6 +116,8 @@ fun SearchScreen(
                         text = stringResource(id = R.string.search_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -115,6 +139,7 @@ fun SearchScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -135,7 +160,7 @@ fun SearchScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = stringResource(id = R.string.action_close),
-                                tint = colors.inkMuted,
+                                tint = colors.inkSecondary,
                             )
                         }
                     }
@@ -143,15 +168,35 @@ fun SearchScreen(
                     null
                 },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                 shape = MaterialTheme.shapes.large,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = colors.sakuraDeep,
                     unfocusedBorderColor = colors.paperLine,
                     focusedContainerColor = colors.paperSurface,
                     unfocusedContainerColor = colors.paperSurface,
+                    focusedTextColor = colors.inkPrimary,
+                    unfocusedTextColor = colors.inkPrimary,
+                    focusedPlaceholderColor = colors.inkMuted,
+                    unfocusedPlaceholderColor = colors.inkMuted,
+                    cursorColor = colors.sakuraDeep,
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
             )
+
+            AnimatedVisibility(visible = uiState.isSearching) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .clip(MaterialTheme.shapes.extraSmall),
+                    color = colors.sakuraDeep,
+                    trackColor = colors.sakuraSoft,
+                )
+            }
 
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -166,7 +211,7 @@ fun SearchScreen(
                         label = { Text(text = stringResource(id = cat.labelRes)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = colors.sakuraSoft,
-                            selectedLabelColor = colors.sakuraDeep,
+                            selectedLabelColor = colors.inkPrimary,
                         ),
                     )
                 }
@@ -183,7 +228,7 @@ fun SearchScreen(
                             label = { Text(text = tag) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.sakuraSoft,
-                                selectedLabelColor = colors.sakuraDeep,
+                                selectedLabelColor = colors.inkPrimary,
                             ),
                         )
                     }
@@ -215,12 +260,32 @@ fun SearchScreen(
                     border = BorderStroke(1.dp, colors.paperLine),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = stringResource(id = R.string.search_no_results),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.inkSecondary,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalAlignment = Alignment.Start,
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.search_no_results),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkSecondary,
+                        )
+                        if (uiState.selectedCategory != SearchCategoryFilter.ALL) {
+                            OutlinedButton(
+                                onClick = { viewModel.onSelectCategory(SearchCategoryFilter.ALL) },
+                                shape = MaterialTheme.shapes.medium,
+                                border = BorderStroke(1.dp, colors.sakuraPink),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(id = R.string.search_filter_all),
+                                    color = colors.sakuraDeep,
+                                )
+                            }
+                        }
+                    }
                 }
             } else {
                 LazyColumn(
@@ -234,6 +299,8 @@ fun SearchScreen(
                     ) { item ->
                         SearchResultCard(
                             item = item,
+                            query = uiState.query,
+                            locale = currentLocale,
                             dateText = MeworiDateFormatter.formatFullDateWithWeekday(
                                 LocalDate.ofEpochDay(item.epochDay),
                                 calendarSystem,
@@ -257,6 +324,8 @@ fun SearchScreen(
 @Composable
 private fun SearchResultCard(
     item: SearchResultItem,
+    query: String,
+    locale: Locale,
     dateText: String,
     onClick: () -> Unit,
 ) {
@@ -280,6 +349,20 @@ private fun SearchResultCard(
         SearchResultType.VOICE -> colors.sakuraDeep
     }
 
+    val typeBadgeRes = when (item.type) {
+        SearchResultType.DIARY -> R.string.diary_references_source_diary
+        SearchResultType.NOTE -> R.string.search_filter_notes
+        SearchResultType.TASK -> R.string.search_filter_tasks
+        SearchResultType.HABIT -> R.string.habit_badge_label
+        SearchResultType.EVENT -> R.string.search_filter_events
+        SearchResultType.MEDIA -> if (item.openInDiary) {
+            R.string.diary_references_source_diary
+        } else {
+            R.string.diary_references_source_planner
+        }
+        SearchResultType.VOICE -> R.string.search_voice_label
+    }
+
     val displayTitle = when (item.type) {
         SearchResultType.MEDIA -> item.title.ifBlank {
             stringResource(
@@ -300,13 +383,33 @@ private fun SearchResultCard(
         item.snippet
     }
 
+    val highlightedTitle = remember(displayTitle, query, locale, colors.highlighterPink, colors.inkPrimary) {
+        buildHighlightedText(
+            text = displayTitle,
+            query = query,
+            locale = locale,
+            highlightColor = colors.highlighterPink,
+            highlightTextColor = colors.inkPrimary,
+        )
+    }
+    val highlightedSubtitle = remember(subtitleLabel, query, locale, colors.highlighterPink, colors.inkPrimary) {
+        buildHighlightedText(
+            text = subtitleLabel,
+            query = query,
+            locale = locale,
+            highlightColor = colors.highlighterPink,
+            highlightTextColor = colors.inkPrimary,
+        )
+    }
+
     Surface(
+        onClick = onClick,
         shape = MaterialTheme.shapes.large,
         color = colors.paperSurface,
         border = BorderStroke(1.dp, colors.paperLine),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .semantics { role = Role.Button },
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
@@ -320,7 +423,7 @@ private fun SearchResultCard(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(colors.sakuraSoft.copy(alpha = 0.4f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -328,7 +431,7 @@ private fun SearchResultCard(
                     if (bmp != null) {
                         Image(
                             bitmap = bmp.asImageBitmap(),
-                            contentDescription = null,
+                            contentDescription = displayTitle,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -341,12 +444,19 @@ private fun SearchResultCard(
                         )
                     }
                     if (item.isVideo) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayCircleFilled,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.28f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayCircleFilled,
+                                contentDescription = stringResource(id = R.string.cd_play_video),
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             } else {
@@ -362,13 +472,33 @@ private fun SearchResultCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = dateText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.sakuraDeep,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text(
+                        text = stringResource(id = typeBadgeRes),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(colors.sakuraSoft)
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                }
                 Text(
-                    text = dateText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.sakuraDeep,
-                )
-                Text(
-                    text = displayTitle,
+                    text = highlightedTitle,
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.inkPrimary,
                     maxLines = 1,
@@ -376,7 +506,7 @@ private fun SearchResultCard(
                 )
                 if (subtitleLabel.isNotBlank() && subtitleLabel != displayTitle) {
                     Text(
-                        text = subtitleLabel,
+                        text = highlightedSubtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkSecondary,
                         maxLines = 2,
@@ -384,6 +514,40 @@ private fun SearchResultCard(
                     )
                 }
             }
+        }
+    }
+}
+
+private fun buildHighlightedText(
+    text: String,
+    query: String,
+    locale: Locale,
+    highlightColor: Color,
+    highlightTextColor: Color,
+): AnnotatedString {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty() || text.isEmpty()) return AnnotatedString(text)
+    val haystack = text.lowercase(locale)
+    val needle = trimmed.lowercase(locale)
+    if (needle.isEmpty()) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text)
+        var startIndex = 0
+        while (startIndex < haystack.length) {
+            val found = haystack.indexOf(needle, startIndex)
+            if (found < 0) break
+            val end = (found + needle.length).coerceAtMost(text.length)
+            if (found < end) {
+                addStyle(
+                    style = SpanStyle(
+                        background = highlightColor,
+                        color = highlightTextColor,
+                    ),
+                    start = found,
+                    end = end,
+                )
+            }
+            startIndex = (found + needle.length).coerceAtLeast(found + 1)
         }
     }
 }

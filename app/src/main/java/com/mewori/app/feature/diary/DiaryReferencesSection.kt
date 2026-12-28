@@ -2,9 +2,9 @@ package com.mewori.app.feature.diary
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.AddLink
@@ -22,11 +23,10 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -34,10 +34,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +47,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,12 +63,10 @@ import com.mewori.app.core.util.LocalCalendarSystem
 import com.mewori.app.core.util.MeworiDateFormatter
 import com.mewori.app.ui.components.MeworiDatePickerDialog
 import com.mewori.app.ui.theme.MeworiThemeTokens
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DiaryReferencesSection(
     outgoingReferences: List<ResolvedDiaryReference>,
@@ -110,6 +115,7 @@ internal fun DiaryReferencesSection(
                         color = colors.inkPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
                     )
                 }
 
@@ -141,7 +147,7 @@ internal fun DiaryReferencesSection(
                 Text(
                     text = stringResource(id = R.string.diary_references_empty),
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted,
+                    color = colors.inkSecondary,
                 )
             } else {
                 if (outgoingReferences.isNotEmpty()) {
@@ -208,12 +214,14 @@ private fun DiaryReferenceCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        onClick = onOpen,
+        shape = MaterialTheme.shapes.small,
         color = colors.paperElevated,
         border = BorderStroke(1.dp, colors.paperLine),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen),
+            .heightIn(min = 48.dp)
+            .semantics { role = Role.Button },
     ) {
         Row(
             modifier = Modifier
@@ -233,9 +241,12 @@ private fun DiaryReferenceCard(
                     Text(
                         text = dateLabel,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.sakuraDeep,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .weight(1f, fill = false)
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .background(colors.sakuraSoft)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
@@ -243,6 +254,7 @@ private fun DiaryReferenceCard(
                         Text(
                             text = mood.emoji,
                             style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.clearAndSetSemantics {},
                         )
                     }
                 }
@@ -273,7 +285,7 @@ private fun DiaryReferenceCard(
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = stringResource(id = R.string.action_delete),
-                        tint = colors.inkMuted,
+                        tint = colors.inkSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -313,6 +325,7 @@ internal fun DiaryReferencePickerDialog(
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedEpochDay by remember { mutableStateOf<Long?>(null) }
+    var disallowedPickedDay by remember { mutableStateOf<Long?>(null) }
     var noteText by remember { mutableStateOf("") }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -347,8 +360,23 @@ internal fun DiaryReferencePickerDialog(
 
     var submitted by remember(currentEpochDay) { mutableStateOf(false) }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = colors.sakuraDeep,
+        unfocusedBorderColor = colors.paperLine,
+        focusedContainerColor = colors.paperElevated,
+        unfocusedContainerColor = colors.paperElevated,
+        focusedTextColor = colors.inkPrimary,
+        unfocusedTextColor = colors.inkPrimary,
+        focusedPlaceholderColor = colors.inkMuted,
+        unfocusedPlaceholderColor = colors.inkMuted,
+        focusedLabelColor = colors.sakuraDeep,
+        unfocusedLabelColor = colors.inkSecondary,
+        cursorColor = colors.sakuraDeep,
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
         containerColor = colors.paperSurface,
         title = {
             Text(
@@ -375,7 +403,21 @@ internal fun DiaryReferencePickerDialog(
                             tint = colors.sakuraDeep,
                         )
                     },
+                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(id = R.string.action_close),
+                                    tint = colors.inkSecondary,
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     shape = MaterialTheme.shapes.medium,
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -383,7 +425,9 @@ internal fun DiaryReferencePickerDialog(
                     onClick = { showDatePicker = true },
                     shape = MaterialTheme.shapes.medium,
                     border = BorderStroke(1.dp, colors.sakuraPink),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.CalendarToday,
@@ -393,33 +437,87 @@ internal fun DiaryReferencePickerDialog(
                     )
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(
-                        text = selectedEpochDay
-                            ?.takeIf { picked -> availableDays.none { it.epochDay == picked } }
-                            ?.let {
-                                MeworiDateFormatter.formatFullDateWithWeekday(
-                                    LocalDate.ofEpochDay(it),
-                                    calendarSystem,
-                                    currentLocale,
-                                )
-                            }
-                            ?: stringResource(id = R.string.diary_references_pick_date),
+                        text = stringResource(id = R.string.diary_references_pick_date),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.sakuraDeep,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                }
+
+                selectedEpochDay?.let { picked ->
+                    val summaryDate = MeworiDateFormatter.formatFullDateWithWeekday(
+                        LocalDate.ofEpochDay(picked),
+                        calendarSystem,
+                        currentLocale,
+                    )
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = colors.sakuraSoft,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CalendarToday,
+                                contentDescription = null,
+                                tint = colors.inkPrimary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = summaryDate,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = colors.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                disallowedPickedDay?.let { invalidDay ->
+                    val invalidDateText = MeworiDateFormatter.formatFullDate(
+                        LocalDate.ofEpochDay(invalidDay),
+                        calendarSystem,
+                        currentLocale,
+                    )
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = colors.alarmCoral.copy(alpha = 0.18f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                    ) {
+                        Text(
+                            text = "$invalidDateText — ${stringResource(id = R.string.diary_references_empty)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                 }
 
                 if (availableDays.isEmpty()) {
                     Text(
                         text = stringResource(id = R.string.diary_references_no_entries),
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.inkMuted,
+                        color = colors.inkSecondary,
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                 } else {
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 200.dp),
+                            .heightIn(max = 200.dp)
+                            .selectableGroup(),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         items(
@@ -444,7 +542,7 @@ internal fun DiaryReferencePickerDialog(
                             }
 
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MaterialTheme.shapes.small,
                                 color = if (isSelected) colors.sakuraSoft else colors.paperElevated,
                                 border = BorderStroke(
                                     width = if (isSelected) 1.5.dp else 1.dp,
@@ -452,13 +550,23 @@ internal fun DiaryReferencePickerDialog(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { selectedEpochDay = item.epochDay },
+                                    .heightIn(min = 48.dp)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .selectable(
+                                        selected = isSelected,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            selectedEpochDay = item.epochDay
+                                            disallowedPickedDay = null
+                                        },
+                                    ),
                             ) {
                                 Column(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     Row(
+                                        modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
@@ -467,15 +575,24 @@ internal fun DiaryReferencePickerDialog(
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontWeight = FontWeight.SemiBold,
                                             ),
-                                            color = colors.sakuraDeep,
+                                            color = if (isSelected) colors.inkPrimary else colors.sakuraDeep,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
                                         )
                                         Text(
                                             text = sourceLabel,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = colors.inkMuted,
+                                            color = if (isSelected) colors.inkPrimary else colors.inkSecondary,
+                                            maxLines = 1,
+                                            softWrap = false,
                                         )
                                         item.mood?.let { mood ->
-                                            Text(text = mood.emoji, style = MaterialTheme.typography.labelSmall)
+                                            Text(
+                                                text = mood.emoji,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.clearAndSetSemantics {},
+                                            )
                                         }
                                     }
                                     Text(
@@ -500,6 +617,7 @@ internal fun DiaryReferencePickerDialog(
                         Text(text = stringResource(id = R.string.diary_references_note_hint))
                     },
                     shape = MaterialTheme.shapes.medium,
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -518,7 +636,7 @@ internal fun DiaryReferencePickerDialog(
                     selectedEpochDay !in alreadyLinkedEpochDays,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.sakuraDeep,
-                    contentColor = colors.paperElevated,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
                 Text(text = stringResource(id = R.string.diary_references_link_action))
@@ -537,6 +655,9 @@ internal fun DiaryReferencePickerDialog(
             onConfirm = { pickedDay ->
                 if (pickedDay != currentEpochDay && pickedDay !in alreadyLinkedEpochDays) {
                     selectedEpochDay = pickedDay
+                    disallowedPickedDay = null
+                } else {
+                    disallowedPickedDay = pickedDay
                 }
                 showDatePicker = false
             },
