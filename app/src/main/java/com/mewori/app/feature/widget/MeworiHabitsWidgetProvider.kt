@@ -273,7 +273,7 @@ open class MeworiHabitsWidgetProvider : AppWidgetProvider() {
             val openAppIntent = MeworiWidgetRouter.launchPendingIntent(
                 appContext,
                 MeworiWidgetRouter.DEST_UPCOMING,
-                104,
+                105,
             )
             views.setOnClickPendingIntent(R.id.widget_habits_root, openAppIntent)
             views.setOnClickPendingIntent(R.id.widget_habits_header_row, openAppIntent)
@@ -344,6 +344,7 @@ open class MeworiHabitsWidgetProvider : AppWidgetProvider() {
                             if (row.isOverLimit) palette.errorBg else palette.pillBg,
                         )
                         views.setTextViewText(actionId, row.actionSymbol)
+                        views.setContentDescription(actionWrapId, "${row.title}: ${row.actionSymbol}")
                         views.setTextColor(
                             actionId,
                             when {

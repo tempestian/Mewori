@@ -252,7 +252,12 @@ open class MeworiWidgetProvider : AppWidgetProvider() {
 
             views.setTextViewText(R.id.widget_title, localizedContext.getString(R.string.widget_today_header))
             views.setTextViewText(R.id.widget_date, summary.dateLabel)
-            views.setTextViewText(R.id.widget_count, summary.countLabel)
+            if (summary.countLabel.isBlank()) {
+                views.setViewVisibility(R.id.widget_count, View.GONE)
+            } else {
+                views.setViewVisibility(R.id.widget_count, View.VISIBLE)
+                views.setTextViewText(R.id.widget_count, summary.countLabel)
+            }
             views.setTextViewText(R.id.widget_tasks_body, summary.tasksBody)
             if (summary.moodEmoji != null) {
                 views.setViewVisibility(R.id.widget_mood_badge, View.VISIBLE)
