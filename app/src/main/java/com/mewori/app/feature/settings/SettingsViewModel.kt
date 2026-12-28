@@ -10,10 +10,8 @@ import com.mewori.app.core.util.AutoBackupSyncManager
 import com.mewori.app.core.util.BackupExportError
 import com.mewori.app.core.util.BackupImportError
 import com.mewori.app.core.util.BackupManager
-import com.mewori.app.core.util.HabitCoordinator
 import com.mewori.app.core.util.LocalPhotoStorage
 import com.mewori.app.core.util.LocalStorageSummary
-import com.mewori.app.core.util.LoopHabitImportOutcome
 import com.mewori.app.core.util.ThemePrefsCache
 import com.mewori.app.data.local.datastore.AppColorTheme
 import com.mewori.app.data.local.datastore.AppLanguage
@@ -68,7 +66,6 @@ class SettingsViewModel @Inject constructor(
     private val database: MeworiDatabase,
     private val alarmScheduler: AlarmScheduler,
     private val cycleLogRepository: CycleLogRepository,
-    private val habitCoordinator: HabitCoordinator,
 ) : ViewModel() {
 
     val preferences: StateFlow<UserPreferences> = userPreferencesDataStore.preferencesFlow
@@ -105,9 +102,6 @@ class SettingsViewModel @Inject constructor(
 
     private val _importPasswordError = MutableStateFlow(false)
     val importPasswordError: StateFlow<Boolean> = _importPasswordError.asStateFlow()
-
-    private val _loopHabitImportOutcome = MutableStateFlow<LoopHabitImportOutcome?>(null)
-    val loopHabitImportOutcome: StateFlow<LoopHabitImportOutcome?> = _loopHabitImportOutcome.asStateFlow()
 
     private var pendingExportPassword: String? = null
     private var pendingImportSyncSignature: String? = null
@@ -588,16 +582,6 @@ class SettingsViewModel @Inject constructor(
                 syncExportedAtMillis = remote.lastModifiedMillis,
             )
         }
-    }
-
-    fun onImportLoopHabits(sourceUri: Uri) {
-        viewModelScope.launch {
-            _loopHabitImportOutcome.value = habitCoordinator.importLoopHabits(sourceUri)
-        }
-    }
-
-    fun onClearLoopHabitImportOutcome() {
-        _loopHabitImportOutcome.value = null
     }
 
     companion object {

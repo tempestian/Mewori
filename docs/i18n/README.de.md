@@ -66,7 +66,7 @@
 ## Funktionen
 
 - **Einheitliche Planungs-, Gewohnheits- & Erinnerungs-Engine:** **Kalender**, **Tagesplaner**, **Geplant-Übersicht** und **5 Startbildschirm-Widgets** bleiben nahtlos synchron:
-  - **Gewohnheitstracking & Analysen:** Ja/Nein- und zählbare Gewohnheiten (`≥`- / `≤`-Ziele mit Einheiten), feste oder flexible Wochen- und Monatsziele, individuelle Tagesstatus, Tagesnotizen, Archivierung, Serienverfolgung (Streaks), 30-Tage-Statistiken, interaktive 8-Wochen-Heatmaps, 6-Monats- und Wochentags-Beständigkeitsdiagramme sowie Ein-Tipp-Import aus **Loop Habit Tracker** (`.db`, `.zip`, `.csv`).
+  - **Gewohnheitstracking & Analysen:** Ja/Nein- und zählbare Gewohnheiten (`≥`- / `≤`-Ziele mit Einheiten), feste oder flexible Wochen- und Monatsziele, individuelle Tagesstatus, Tagesnotizen, Archivierung, Serienverfolgung (Streaks), 30-Tage-Statistiken, interaktive 8-Wochen-Heatmaps, 6-Monats- und Wochentags-Beständigkeitsdiagramme.
   - **Aufgaben:** Immer abhakbar (`✓`), mit exakten Alarmen (`setAlarmClock`), Vollbild-Alarmen, eigenem Standard- oder Einzel-Alarmton (Systemklingelton oder lokale Audiodatei) und flexiblen Wiederholungsregeln (täglich, werktags, am Wochenende, wöchentliche Wunschtage, monatlich, jährlich) mit unabhängigem tagesgenauem Abhaken.
   - **Erinnerungen:** Entwickelt für Rechnungen, Miete, Termine und Routinen — optional nach Erledigung/Zahlung abhakbar oder als reine Alarm-Erinnerung mit automatischer Neuplanung und Live-Verlauf für klingelnde, verworfene und verpasste Alarme.
   - **Besondere Tage & Zyklus-Tracking:** Geburtstage, Jahrestage und persönliche Meilensteine mit Countdown (*„in X Tagen“*) und Vorab-Erinnerungen sowie optionalem Perioden-/Zyklus-Tracker mit Phasenprognosen und mehrfachem Zyklusverlauf.

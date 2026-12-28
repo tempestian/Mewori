@@ -827,14 +827,6 @@
     <string name="habit_stat_avg_30d">Günlük ort. (30g)</string>
     <string name="habit_history_title">Son 8 hafta</string>
     <string name="habit_history_tap_hint">Düzenlemek için güne dokun</string>
-    <string name="habit_import_loop_short">Loop İçe Aktar</string>
-    <plurals name="habit_import_loop_success">
-        <item quantity="one">%1$d alışkanlık (%2$d kayıt) içe aktarıldı.</item>
-        <item quantity="other">%1$d alışkanlık (%2$d kayıt) içe aktarıldı.</item>
-    </plurals>
-    <string name="habit_import_loop_empty">Bu dosyada alışkanlık bulunamadı.</string>
-    <string name="habit_import_loop_failed">Loop Habit Tracker yedeği okunamadı (.db, .zip veya .csv).</string>
-    <string name="settings_import_loop_habits">Loop Habit Tracker\'dan içe aktar</string>
     <string name="habit_target_at_least">En az (≥)</string>
     <string name="habit_target_at_most">En fazla (≤)</string>
     <string name="habit_status_over_limit">Limit aşıldı</string>

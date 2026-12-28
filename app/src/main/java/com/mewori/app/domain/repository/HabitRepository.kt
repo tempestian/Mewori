@@ -31,5 +31,4 @@ interface HabitRepository {
     suspend fun adjustCountableHabit(habitId: Long, epochDay: Long, delta: Double)
     suspend fun setCountableHabitValue(habitId: Long, epochDay: Long, value: Double)
     suspend fun setHabitDayNote(habitId: Long, epochDay: Long, note: String)
-    suspend fun importHabitsWithLogs(items: List<Pair<HabitItem, List<HabitLog>>>): Int
 }

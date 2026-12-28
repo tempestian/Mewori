@@ -2,7 +2,7 @@ Mewori ist ein lokaler Tagesplaner, Erinnerungs-Manager und persönliches Erinne
 
 Planung & Erinnerungen
 - Synchronisation zwischen Kalender, Tagesplaner, Geplant-Übersicht und 5 Startbildschirm-Widgets
-- Gewohnheits-Tracker: Ja/Nein- & zählbare (≥/≤) Gewohnheiten, Serien, 30-Tage-Statistiken, interaktive 8-Wochen-Heatmap, 6-Monats- & Wochentagsdiagramme sowie Loop Habit Tracker-Import (.db, .zip, .csv)
+- Gewohnheits-Tracker: Ja/Nein- & zählbare (≥/≤) Gewohnheiten, Serien, 30-Tage-Statistiken, interaktive 8-Wochen-Heatmap sowie 6-Monats- & Wochentagsdiagramme
 - Aufgaben mit exakten Alarmen, einstellbarer Schlummerdauer, Alarmton-Vorschau, Vollbild-Benachrichtigungen und flexiblen Wiederholungen (täglich, werktags, am Wochenende, wöchentliche Wunschtage, monatlich, jährlich) inkl. tagesgenauem Abhaken
 - Erinnerungen für Miete, Rechnungen, Termine und Routinen — optional abhakbar oder als reine Alarm-Erinnerung
 - Besondere Tage (Geburtstage, Jahrestage, Meilensteine) mit Countdown und Vorab-Erinnerung sowie optionalem Zyklus-Tracker inkl. Zyklus-Verlauf und Durchschnittslänge

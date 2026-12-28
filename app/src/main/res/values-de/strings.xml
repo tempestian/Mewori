@@ -827,14 +827,6 @@
     <string name="habit_stat_avg_30d">Tagesdurchschnitt</string>
     <string name="habit_history_title">Letzte 8 Wochen</string>
     <string name="habit_history_tap_hint">Tag zum Bearbeiten antippen</string>
-    <string name="habit_import_loop_short">Loop importieren</string>
-    <plurals name="habit_import_loop_success">
-        <item quantity="one">%1$d Gewohnheit (%2$d Einträge) importiert.</item>
-        <item quantity="other">%1$d Gewohnheiten (%2$d Einträge) importiert.</item>
-    </plurals>
-    <string name="habit_import_loop_empty">In dieser Datei wurden keine Gewohnheiten gefunden.</string>
-    <string name="habit_import_loop_failed">Loop Habit Tracker-Export konnte nicht gelesen werden (.db, .zip oder .csv).</string>
-    <string name="settings_import_loop_habits">Aus Loop Habit Tracker importieren</string>
     <string name="habit_target_at_least">Mindestens (≥)</string>
     <string name="habit_target_at_most">Höchstens (≤)</string>
     <string name="habit_status_over_limit">Limit überschritten</string>

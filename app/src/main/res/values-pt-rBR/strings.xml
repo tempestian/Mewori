@@ -840,15 +840,6 @@
     <string name="habit_stat_avg_30d">Média diária (30d)</string>
     <string name="habit_history_title">Últimas 8 semanas</string>
     <string name="habit_history_tap_hint">Toque em um dia para editar</string>
-    <string name="habit_import_loop_short">Importar Loop</string>
-    <plurals name="habit_import_loop_success">
-        <item quantity="one">%1$d hábito importado (%2$d registros).</item>
-        <item quantity="many">%1$d hábitos importados (%2$d registros).</item>
-        <item quantity="other">%1$d hábitos importados (%2$d registros).</item>
-    </plurals>
-    <string name="habit_import_loop_empty">Nenhum hábito encontrado neste arquivo.</string>
-    <string name="habit_import_loop_failed">Não foi possível ler o arquivo exportado do Loop Habit Tracker (.db, .zip ou .csv).</string>
-    <string name="settings_import_loop_habits">Importar do Loop Habit Tracker</string>
     <string name="habit_target_at_least">Pelo menos (≥)</string>
     <string name="habit_target_at_most">No máximo (≤)</string>
     <string name="habit_status_over_limit">Acima do limite</string>

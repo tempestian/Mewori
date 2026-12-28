@@ -4,7 +4,7 @@ Organisation, rappels & habitudes
 - Synchronisation fluide entre le Calendrier, la Page du jour, l'espace Planifiés & À venir et les widgets d'écran d'accueil
 - Tâches avec alarmes exactes, durée de report configurable, aperçu sonore, alertes plein écran et répétitions flexibles (tous les jours, en semaine, week-end, jours personnalisés, chaque mois, chaque année) avec suivi indépendant par journée
 - Rappels pour factures, loyer, rendez-vous et routines — avec case à cocher facultative ou simple alerte
-- Jours spéciaux (anniversaires, fêtes, moments clés) avec compte à rebours et rappels anticipés, suivi des habitudes (avec import depuis Loop Habit Tracker) et suivi optionnel du cycle avec historique et moyenne automatique
+- Jours spéciaux (anniversaires, fêtes, moments clés) avec compte à rebours et rappels anticipés, suivi des habitudes et suivi optionnel du cycle avec historique et moyenne automatique
 
 Deux carnets bien distincts
 - Agenda du jour : carnet multipage avec papiers ligné, pointillé, quadrillé pastel, lavande et Sakura, écriture alignée sur les lignes, espace de dessin (stylo, crayon, surligneur, gomme par trait entier, annuler/rétablir), réorganisation des tâches, report au lendemain, notes vocales, photos Polaroid et feuilletage 3D ou défilement vertical

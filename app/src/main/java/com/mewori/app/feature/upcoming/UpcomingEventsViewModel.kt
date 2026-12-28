@@ -1,7 +1,6 @@
 package com.mewori.app.feature.upcoming
 
 import android.content.Context
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mewori.app.R
@@ -12,7 +11,6 @@ import com.mewori.app.core.util.CyclePeriodWindow
 import com.mewori.app.core.util.CycleStatus
 import com.mewori.app.core.util.HabitCoordinator
 import com.mewori.app.core.util.HabitSaveValidation
-import com.mewori.app.core.util.LoopHabitImportOutcome
 import com.mewori.app.data.local.datastore.UserPreferencesDataStore
 import com.mewori.app.domain.model.CycleLog
 import com.mewori.app.domain.model.HabitDayEntry
@@ -128,7 +126,6 @@ data class UpcomingEventsUiState(
     val detailHabitStats: HabitStats = HabitStats(),
     val archivedHabits: List<HabitItem> = emptyList(),
     val weekStartsOnMonday: Boolean = true,
-    val loopImportOutcome: LoopHabitImportOutcome? = null,
     val pageTurnSoundEnabled: Boolean = true,
 )
 
@@ -139,7 +136,6 @@ private data class EditorBundle(
     val habitEditorState: HabitEditorState,
     val detailHabit: HabitItem?,
     val detailHabitStats: HabitStats,
-    val loopImportOutcome: LoopHabitImportOutcome?,
 )
 
 private data class UpcomingPrefsSlice(
@@ -185,7 +181,6 @@ class UpcomingEventsViewModel @Inject constructor(
     private val editorStateFlow = MutableStateFlow(UnifiedPlannedEditorState())
     private val habitEditorFlow = MutableStateFlow(HabitEditorState())
     private val detailHabitIdFlow = MutableStateFlow<Long?>(null)
-    private val loopImportOutcomeFlow = MutableStateFlow<LoopHabitImportOutcome?>(null)
     private var isSavingEvent = false
     private val pendingImportedSoundPaths = mutableSetOf<String>()
 
@@ -220,8 +215,7 @@ class UpcomingEventsViewModel @Inject constructor(
             combine(activeFilterFlow, editorEpochDayFlow, editorStateFlow, ::Triple),
             habitEditorFlow,
             habitDetailFlow,
-            loopImportOutcomeFlow,
-        ) { (filter, epochDay, editorState), habitEditor, (detailHabit, detailStats), importOutcome ->
+        ) { (filter, epochDay, editorState), habitEditor, (detailHabit, detailStats) ->
             EditorBundle(
                 activeFilter = filter,
                 editorEpochDay = epochDay,
@@ -229,7 +223,6 @@ class UpcomingEventsViewModel @Inject constructor(
                 habitEditorState = habitEditor,
                 detailHabit = detailHabit,
                 detailHabitStats = detailStats,
-                loopImportOutcome = importOutcome,
             )
         }
 
@@ -390,7 +383,6 @@ class UpcomingEventsViewModel @Inject constructor(
                 detailHabitStats = editorBundle.detailHabitStats,
                 archivedHabits = timeline.archivedHabits,
                 weekStartsOnMonday = timeline.weekStartsOnMonday,
-                loopImportOutcome = editorBundle.loopImportOutcome,
                 pageTurnSoundEnabled = timeline.pageTurnSoundEnabled,
             )
         }
@@ -986,16 +978,6 @@ class UpcomingEventsViewModel @Inject constructor(
         viewModelScope.launch {
             habitCoordinator.reorderHabits(reorderedIds)
         }
-    }
-
-    fun onImportLoopHabits(uri: Uri) {
-        viewModelScope.launch {
-            loopImportOutcomeFlow.value = habitCoordinator.importLoopHabits(uri)
-        }
-    }
-
-    fun onClearLoopImportOutcome() {
-        loopImportOutcomeFlow.value = null
     }
 
     companion object {

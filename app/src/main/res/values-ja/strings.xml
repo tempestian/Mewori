@@ -814,13 +814,6 @@
     <string name="habit_stat_avg_30d">1日平均（30日）</string>
     <string name="habit_history_title">過去8週間</string>
     <string name="habit_history_tap_hint">日付をタップして編集</string>
-    <string name="habit_import_loop_short">Loopから読込</string>
-    <plurals name="habit_import_loop_success">
-        <item quantity="other">%1$d件の習慣（%2$d件の記録）をインポートしました。</item>
-    </plurals>
-    <string name="habit_import_loop_empty">このファイルに習慣データが見つかりませんでした。</string>
-    <string name="habit_import_loop_failed">Loop Habit Trackerのエクスポート（.db、.zip、.csv）を読み込めませんでした。</string>
-    <string name="settings_import_loop_habits">Loop Habit Trackerからインポート</string>
     <string name="habit_target_at_least">以上（≥）</string>
     <string name="habit_target_at_most">以下（≤）</string>
     <string name="habit_status_over_limit">上限超過</string>

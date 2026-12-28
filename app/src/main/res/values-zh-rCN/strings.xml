@@ -814,13 +814,6 @@
     <string name="habit_stat_avg_30d">30 天日均</string>
     <string name="habit_history_title">近 8 周记录</string>
     <string name="habit_history_tap_hint">点击某一天即可编辑</string>
-    <string name="habit_import_loop_short">导入 Loop</string>
-    <plurals name="habit_import_loop_success">
-        <item quantity="other">已导入 %1$d 项习惯（%2$d 条记录）。</item>
-    </plurals>
-    <string name="habit_import_loop_empty">此文件中未找到任何习惯。</string>
-    <string name="habit_import_loop_failed">无法读取 Loop Habit Tracker 导出文件（.db、.zip 或 .csv）。</string>
-    <string name="settings_import_loop_habits">从 Loop Habit Tracker 导入</string>
     <string name="habit_target_at_least">至少（≥）</string>
     <string name="habit_target_at_most">至多（≤）</string>
     <string name="habit_status_over_limit">已超限</string>

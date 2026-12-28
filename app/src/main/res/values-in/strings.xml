@@ -814,13 +814,6 @@
     <string name="habit_stat_avg_30d">Rata-rata harian (30h)</string>
     <string name="habit_history_title">8 minggu terakhir</string>
     <string name="habit_history_tap_hint">Ketuk hari untuk mengedit</string>
-    <string name="habit_import_loop_short">Impor Loop</string>
-    <plurals name="habit_import_loop_success">
-        <item quantity="other">Berhasil mengimpor %1$d kebiasaan (%2$d catatan).</item>
-    </plurals>
-    <string name="habit_import_loop_empty">Tidak ada kebiasaan ditemukan di file ini.</string>
-    <string name="habit_import_loop_failed">Tidak dapat membaca file ekspor Loop Habit Tracker (.db, .zip, atau .csv).</string>
-    <string name="settings_import_loop_habits">Impor dari Loop Habit Tracker</string>
     <string name="habit_target_at_least">Minimal (≥)</string>
     <string name="habit_target_at_most">Maksimal (≤)</string>
     <string name="habit_status_over_limit">Melebihi batas</string>

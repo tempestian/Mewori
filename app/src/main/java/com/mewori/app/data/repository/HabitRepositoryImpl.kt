@@ -514,62 +514,6 @@ class HabitRepositoryImpl @Inject constructor(
         )
     }
 
-    override suspend fun importHabitsWithLogs(items: List<Pair<HabitItem, List<HabitLog>>>): Int {
-        if (items.isEmpty()) return 0
-        return database.withTransaction {
-            val existingByKey = habitDao.getAll()
-                .associateBy { it.title.trim().lowercase() to it.habitType }
-                .toMutableMap()
-            var nextSort = habitDao.getMaxSortOrder() + 1
-            var processedCount = 0
-            for ((habit, logs) in items) {
-                val cleanTitle = habit.title.trim()
-                if (cleanTitle.isEmpty()) continue
-                val key = cleanTitle.lowercase() to habit.habitType.name
-                val existing = existingByKey[key]
-                val targetHabitId = if (existing != null) {
-                    val earlierStart = minOf(existing.startEpochDay, habit.startEpochDay)
-                    if (earlierStart != existing.startEpochDay) {
-                        val updated = existing.copy(startEpochDay = earlierStart)
-                        habitDao.upsert(updated)
-                        existingByKey[key] = updated
-                    }
-                    existing.id
-                } else {
-                    val entity = habit.copy(
-                        id = 0L,
-                        title = cleanTitle,
-                        sortOrder = nextSort++,
-                    ).toEntity()
-                    val insertedId = habitDao.upsert(entity)
-                    if (insertedId > 0L) {
-                        existingByKey[key] = entity.copy(id = insertedId)
-                    }
-                    insertedId
-                }
-
-                if (targetHabitId > 0L) {
-                    val logEntities = logs.map { log ->
-                        HabitLogEntity(
-                            habitId = targetHabitId,
-                            epochDay = log.epochDay,
-                            status = log.status.name,
-                            value = log.value,
-                            customStateLabel = log.customStateLabel,
-                            note = log.note,
-                            updatedAtMillis = log.updatedAtMillis,
-                        )
-                    }
-                    if (logEntities.isNotEmpty()) {
-                        habitLogDao.upsertAll(logEntities)
-                    }
-                    processedCount++
-                }
-            }
-            processedCount
-        }
-    }
-
     companion object {
         private const val STREAK_LOOKBACK_DAYS = 730L
         private val json = Json {

@@ -853,16 +853,6 @@
     <string name="habit_stat_avg_30d">Среднее (30 дн.)</string>
     <string name="habit_history_title">Последние 8 недель</string>
     <string name="habit_history_tap_hint">Нажмите на день для правки</string>
-    <string name="habit_import_loop_short">Импорт Loop</string>
-    <plurals name="habit_import_loop_success">
-        <item quantity="one">Импортирована %1$d привычка (записей: %2$d).</item>
-        <item quantity="few">Импортированы %1$d привычки (записей: %2$d).</item>
-        <item quantity="many">Импортировано %1$d привычек (записей: %2$d).</item>
-        <item quantity="other">Импортировано %1$d привычек (записей: %2$d).</item>
-    </plurals>
-    <string name="habit_import_loop_empty">В этом файле привычки не найдены.</string>
-    <string name="habit_import_loop_failed">Не удалось прочитать экспорт Loop Habit Tracker (.db, .zip или .csv).</string>
-    <string name="settings_import_loop_habits">Импорт из Loop Habit Tracker</string>
     <string name="habit_target_at_least">Не менее (≥)</string>
     <string name="habit_target_at_most">Не более (≤)</string>
     <string name="habit_status_over_limit">Сверх лимита</string>

@@ -814,13 +814,6 @@
     <string name="habit_stat_avg_30d">일평균 (30일)</string>
     <string name="habit_history_title">최근 8주</string>
     <string name="habit_history_tap_hint">날짜를 눌러 기록 편집</string>
-    <string name="habit_import_loop_short">Loop 가져오기</string>
-    <plurals name="habit_import_loop_success">
-        <item quantity="other">습관 %1$d개(기록 %2$d건)를 가져왔어요.</item>
-    </plurals>
-    <string name="habit_import_loop_empty">이 파일에서 습관을 찾지 못했어요.</string>
-    <string name="habit_import_loop_failed">Loop Habit Tracker 내보내기 파일(.db, .zip 또는 .csv)을 읽을 수 없어요.</string>
-    <string name="settings_import_loop_habits">Loop Habit Tracker에서 가져오기</string>
     <string name="habit_target_at_least">최소 (≥)</string>
     <string name="habit_target_at_most">최대 (≤)</string>
     <string name="habit_status_over_limit">한도 초과</string>

@@ -2,7 +2,7 @@ Mewori, sıcak Material 3 tasarımına sahip, tamamen cihaz içi çalışan kiş
 
 Planlama ve Hatırlatmalar
 - Takvim, Günlük Ajanda, Planlananlar ve 5 ana ekran widget'ı arasında tam iki yönlü senkronizasyon
-- Alışkanlık Takibi: Evet/Hayır ve Sayılabilir (≥/≤) alışkanlıklar, seri ve 30 günlük istatistikler, etkileşimli 8 haftalık ısı haritası, 6 aylık & haftalık grafikler ve Loop Habit Tracker içe aktarma (.db, .zip, .csv)
+- Alışkanlık Takibi: Evet/Hayır ve Sayılabilir (≥/≤) alışkanlıklar, seri ve 30 günlük istatistikler, etkileşimli 8 haftalık ısı haritası ve 6 aylık & haftalık grafikler
 - Görevler: Kesin alarmlar, ayarlanabilir erteleme süresi, zil sesi önizlemesi, tam ekran alarm uyarısı ve esnek tekrar kuralları (günlük, hafta içi, hafta sonu, özel haftalık günler, aylık, yıllık) ile gün bazlı bağımsız tamamlama
 - Hatırlatmalar: Kira, fatura, randevu ve rutinler için isteğe bağlı tiklenebilir veya yalnızca alarm amaçlı hatırlatmalar
 - Özel Günler ve Döngü Takibi: Doğum günü, yıldönümü ve önemli tarihler için geri sayım ve önceden hatırlatma; çoklu kayıtlı Döngü Geçmişi ve ortalama döngü hesabıyla isteğe bağlı regl/döngü takibi

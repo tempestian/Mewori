@@ -879,18 +879,6 @@
     <string name="habit_stat_avg_30d">المتوسط اليومي (30ي)</string>
     <string name="habit_history_title">آخر 8 أسابيع</string>
     <string name="habit_history_tap_hint">اضغط على يوم للتعديل</string>
-    <string name="habit_import_loop_short">استيراد Loop</string>
-    <plurals name="habit_import_loop_success">
-        <item quantity="zero">تم استيراد %1$d عادة (الإدخالات: %2$d).</item>
-        <item quantity="one">تم استيراد عادة واحدة (الإدخالات: %2$d).</item>
-        <item quantity="two">تم استيراد عادتين (الإدخالات: %2$d).</item>
-        <item quantity="few">تم استيراد %1$d عادات (الإدخالات: %2$d).</item>
-        <item quantity="many">تم استيراد %1$d عادة (الإدخالات: %2$d).</item>
-        <item quantity="other">تم استيراد %1$d عادة (الإدخالات: %2$d).</item>
-    </plurals>
-    <string name="habit_import_loop_empty">لم يُعثر على أي عادات في هذا الملف.</string>
-    <string name="habit_import_loop_failed">تعذّرت قراءة ملف تصدير Loop Habit Tracker (.db أو .zip أو .csv).</string>
-    <string name="settings_import_loop_habits">استيراد من Loop Habit Tracker</string>
     <string name="habit_target_at_least">على الأقل (≥)</string>
     <string name="habit_target_at_most">على الأكثر (≤)</string>
     <string name="habit_status_over_limit">تجاوز الحد</string>

@@ -2,7 +2,7 @@ Mewori is a warm, local-first daily planner, reminder manager, and personal memo
 
 Planning & Reminders
 - Unified sync across Calendar, Daily Planner, Planned Hub, and 5 home-screen widgets
-- Habit Tracking: Yes/No & Countable (≥/≤) habits, streaks, 30-day stats, interactive 8-week heatmaps, 6-month & weekday charts, and Loop Habit Tracker import (.db, .zip, .csv)
+- Habit Tracking: Yes/No & Countable (≥/≤) habits, streaks, 30-day stats, interactive 8-week heatmaps, and 6-month & weekday charts
 - Tasks with exact alarms (setAlarmClock), configurable snooze, alarm sound preview, full-screen alerts, and flexible repeating rules (daily, weekdays, weekends, custom weekly days, monthly, yearly) with independent per-day completion
 - Reminders for bills, rent, appointments, and routines — optionally checkable once handled, or pure alert-only reminders
 - Special Days (birthdays, anniversaries, milestones) with countdowns and advance reminders, plus optional period/cycle tracking with multi-entry Cycle History and average length calculation

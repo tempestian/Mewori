@@ -3,7 +3,7 @@ Mewori adalah agenda harian lokal yang hangat, pelacak kebiasaan, pengelola peng
 Perencanaan, Kebiasaan & Pengingat
 - Sinkronisasi lokal terpadu di Kalender (mendukung kalender Masehi, Hijriah Qamariah, dan Hijriah Syamsiah), Halaman Harian, pusat Terjadwal, serta widget layar utama
 - Tugas dengan alarm tepat waktu, durasi tunda yang bisa diatur, pratinjau suara alarm, peringatan layar penuh, dan aturan pengulangan fleksibel (harian, hari kerja, akhir pekan, hari tertentu, bulanan, tahunan) dengan status selesai per hari
-- Pelacak kebiasaan fleksibel (Ya/Tidak dan terhitung), target mingguan atau bulanan, status kustom, statistik 6 bulan, serta impor langsung dari Loop Habit Tracker
+- Pelacak kebiasaan fleksibel (Ya/Tidak dan terhitung), target mingguan atau bulanan, status kustom, dan statistik 6 bulan
 - Pengingat untuk tagihan, sewa, janji temu, dan rutinitas — bisa dicentang selesai atau hanya sebagai pengingat murni
 - Hari Spesial (ulang tahun, hari jadi, momen penting) dengan hitungan mundur dan pengingat awal, ditambah pelacakan siklus haid opsional beserta Riwayat Haid dan rata-rata panjang siklus
 

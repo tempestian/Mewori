@@ -1,7 +1,6 @@
 package com.mewori.app.core.util
 
 import android.content.Context
-import android.net.Uri
 import com.mewori.app.core.alarm.AlarmScheduler
 import com.mewori.app.domain.model.HabitFrequencyMode
 import com.mewori.app.domain.model.HabitItem
@@ -36,7 +35,7 @@ sealed interface HabitSaveValidation {
 
 /**
  * Shared coordinator for habit CRUD, logging, archiving, alarm synchronization,
- * widget refresh, and Loop Habit Tracker imports across ViewModels.
+ * and widget refresh across ViewModels.
  */
 @Singleton
 class HabitCoordinator @Inject constructor(
@@ -152,36 +151,6 @@ class HabitCoordinator @Inject constructor(
     suspend fun reorderHabits(orderedIds: List<Long>) {
         habitRepository.updateHabitSortOrders(orderedIds)
         MeworiWidgetProvider.requestUpdate(appContext)
-    }
-
-    suspend fun importLoopHabits(uri: Uri): LoopHabitImportOutcome {
-        val result = LoopHabitImporter.parseFromUri(appContext, uri)
-        return result.fold(
-            onSuccess = { payload ->
-                if (payload.habitsWithLogs.isEmpty()) {
-                    LoopHabitImportOutcome.Empty
-                } else {
-                    val importedHabits = habitRepository.importHabitsWithLogs(payload.habitsWithLogs)
-                    val todayEpoch = LocalDate.now().toEpochDay()
-                    habitRepository.getAllActiveAlarmHabits().forEach { h ->
-                        val doneDays = habitRepository.getCompletedOrSkippedEpochDaysFrom(h.id, todayEpoch)
-                        alarmScheduler.scheduleHabitAlarm(h, completedOrSkippedEpochDays = doneDays)
-                    }
-                    MeworiWidgetProvider.requestUpdate(appContext)
-                    LoopHabitImportOutcome.Success(
-                        importedHabits = importedHabits,
-                        importedLogs = payload.totalLogCount,
-                    )
-                }
-            },
-            onFailure = { error ->
-                if (error is IllegalStateException && error.message?.contains("size", ignoreCase = true) == true) {
-                    LoopHabitImportOutcome.TooLarge
-                } else {
-                    LoopHabitImportOutcome.InvalidFormat
-                }
-            },
-        )
     }
 
     private suspend fun rescheduleHabitAlarmIfNeeded(habitId: Long, epochDay: Long) {

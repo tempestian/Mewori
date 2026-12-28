@@ -5,7 +5,7 @@ Planejamento e lembretes
 - Tarefas com alarmes exatos (setAlarmClock), soneca configurável, prévia do som de alarme, alertas em tela cheia e regras flexíveis de repetição (diário, dias úteis, fins de semana, dias específicos da semana, mensal e anual) com conclusão independente por dia
 - Lembretes para contas, aluguel, compromissos e rotinas — com caixa de seleção opcional quando concluídos ou apenas como alerta
 - Dias especiais (aniversários, datas comemorativas e marcos) com contagem regressiva e lembretes antecipados, além de acompanhamento opcional do ciclo menstrual com histórico completo e cálculo da duração média
-- Acompanhamento de hábitos diários e contáveis com sequências, metas semanais ou mensais e importação do Loop Habit Tracker
+- Acompanhamento de hábitos diários e contáveis com sequências e metas semanais ou mensais
 
 Dois cadernos distintos
 - Agenda Diária: caderno multipáginas com modelos de papel pautado, pontilhado, quadriculado, lavanda e Sakura, escrita alinhada à pauta, tela de desenho (caneta, lápis, marca-texto, borracha de traço inteiro, desfazer/refazer), reordenação de tarefas, Mover para amanhã, notas de voz, mídia estilo Polaroid e virada de página em 3D ou rolagem vertical

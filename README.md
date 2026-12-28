@@ -66,7 +66,7 @@
 ## Features
 
 - **Unified Planning, Habits & Reminder Engine:** Keep your **Calendar**, **Daily Planner**, **Planned Hub**, and **5 Home-Screen Widgets** seamlessly in sync:
-  - **Habit Tracking & Analytics:** Yes/No and Countable (`≥` / `≤` targets with units) habits, fixed or flexible weekly/monthly goals, custom daily states, per-day notes, archiving, streak tracking, 30-day statistics, interactive 8-week heatmaps, 6-month and weekday consistency charts, plus one-tap **Loop Habit Tracker** import (`.db`, `.zip`, `.csv`).
+  - **Habit Tracking & Analytics:** Yes/No and Countable (`≥` / `≤` targets with units) habits, fixed or flexible weekly/monthly goals, custom daily states, per-day notes, archiving, streak tracking, 30-day statistics, interactive 8-week heatmaps, 6-month and weekday consistency charts.
   - **Tasks:** Always checkable (`✓`), with exact alarms (`setAlarmClock`), full-screen alerts, custom default or per-task alarm sounds (system ringtone or local audio), and flexible repeating rules (daily, weekdays, weekends, custom weekly days, monthly, yearly) with independent per-day completion.
   - **Reminders:** Built for bills, rent, appointments, and routines — optionally checkable once paid/handled, or pure alert-only reminders, with automatic rescheduling and live ringing/dismissed/missed alarm history.
   - **Special Days & Cycle Tracking:** Birthdays, anniversaries, and custom milestones with countdowns (*"in X days"*) and advance reminders, plus optional period/cycle tracking with phase predictions and multi-entry Cycle History.
