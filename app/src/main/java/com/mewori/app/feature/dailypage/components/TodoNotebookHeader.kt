@@ -2,15 +2,19 @@ package com.mewori.app.feature.dailypage.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +26,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mewori.app.R
@@ -46,6 +55,7 @@ fun TodoNotebookHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
+            modifier = Modifier.weight(1f, fill = false),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -80,6 +90,9 @@ fun TodoNotebookHeader(
                         fontWeight = FontWeight.SemiBold,
                     ),
                     color = colors.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
                 )
             }
         }
@@ -89,22 +102,42 @@ fun TodoNotebookHeader(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (onAddHabitClick != null) {
-                Text(
-                    text = "+ ${stringResource(id = R.string.habit_badge_label)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.sakuraDeep,
+                Surface(
+                    onClick = onAddHabitClick,
+                    shape = MaterialTheme.shapes.small,
+                    color = colors.sakuraSoft,
                     modifier = Modifier
-                        .clip(MaterialTheme.shapes.small)
-                        .background(colors.sakuraSoft)
-                        .clickable(onClick = onAddHabitClick)
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
-                )
+                        .minimumInteractiveComponentSize()
+                        .semantics { role = Role.Button },
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = colors.inkPrimary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(id = R.string.habit_badge_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkPrimary,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
             }
             if (totalCount > 0) {
                 Text(
                     text = "$completedCount / $totalCount",
                     style = MaterialTheme.typography.labelMedium,
-                    color = colors.sakuraDeep,
+                    color = colors.inkPrimary,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
                         .clip(MaterialTheme.shapes.small)
                         .background(colors.sakuraSoft)

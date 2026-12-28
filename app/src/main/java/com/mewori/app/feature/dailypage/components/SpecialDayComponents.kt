@@ -13,15 +13,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -43,6 +48,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -66,6 +72,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mewori.app.R
 import com.mewori.app.core.util.LocalCalendarSystem
@@ -145,7 +154,7 @@ fun SpecialDayRepeatSelector(
                     label = { Text(text = stringResource(id = repeat.labelRes)) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = colors.sakuraSoft,
-                        selectedLabelColor = colors.sakuraDeep,
+                        selectedLabelColor = colors.inkPrimary,
                     ),
                 )
             }
@@ -156,7 +165,7 @@ fun SpecialDayRepeatSelector(
                 Text(
                     text = stringResource(id = R.string.special_day_select_weekdays_hint),
                     style = MaterialTheme.typography.labelSmall,
-                    color = colors.inkMuted,
+                    color = colors.inkSecondary,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -165,40 +174,56 @@ fun SpecialDayRepeatSelector(
                 ) {
                     DayOfWeek.entries.forEach { day ->
                         val bit = SpecialDay.bitFor(day)
-                        val selected = (repeatDaysMask and bit) != 0
+                        val isDaySelected = (repeatDaysMask and bit) != 0
                         val shortLabel = remember(day, locale) {
-                            day.getDisplayName(TextStyle.SHORT, locale).take(2)
+                            MeworiDateFormatter.formatWeekdayCompact(day, locale)
                         }
                         val fullDayName = remember(day, locale) {
                             day.getDisplayName(TextStyle.FULL, locale)
                         }
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (selected) colors.sakuraDeep else colors.paperElevated,
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    color = if (selected) colors.sakuraDeep else colors.paperLine,
-                                    shape = CircleShape,
-                                )
                                 .semantics {
                                     contentDescription = fullDayName
-                                    this.selected = selected
-                                    role = Role.Checkbox
                                 }
-                                .clickable { onToggleRepeatDay(bit) },
+                                .toggleable(
+                                    value = isDaySelected,
+                                    role = Role.Checkbox,
+                                    onValueChange = { onToggleRepeatDay(bit) },
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = shortLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                ),
-                                color = if (selected) colors.paperElevated else colors.inkSecondary,
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isDaySelected) colors.sakuraDeep else colors.paperElevated,
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (isDaySelected) colors.sakuraDeep else colors.paperLine,
+                                        shape = CircleShape,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = shortLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isDaySelected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (isDaySelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        colors.inkSecondary
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -262,12 +287,12 @@ fun SpecialDayCountdownCard(
     }
 
     Surface(
+        onClick = onEditClick,
+        enabled = !readOnly,
         shape = MaterialTheme.shapes.large,
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(enabled = !readOnly, onClick = onEditClick),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
@@ -285,6 +310,7 @@ fun SpecialDayCountdownCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -292,11 +318,16 @@ fun SpecialDayCountdownCard(
                         text = specialDay.title,
                         style = MaterialTheme.typography.titleSmall,
                         color = colors.inkPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     Text(
                         text = countdownLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = cardAccent,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier
                             .clip(MaterialTheme.shapes.extraSmall)
                             .background(colors.paperElevated)
@@ -388,13 +419,22 @@ fun SpecialDayEditorDialog(
     val colors = MeworiThemeTokens.colors
     val dayOptions = listOf(0, 1, 3, 5, 7)
     var showTimePicker by remember { mutableStateOf(false) }
+    var useTimeInput by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
-    val initialTitle = remember(state.editingId, state.isVisible) { state.title }
-    val initialCategory = remember(state.editingId, state.isVisible) { state.categoryLabel }
-    val hasUnsavedText = state.title != initialTitle || state.categoryLabel != initialCategory
+    val initialSnapshot = remember(state.editingId, state.isVisible) { state }
+    val hasUnsavedChanges = state.title != initialSnapshot.title ||
+        state.categoryLabel != initialSnapshot.categoryLabel ||
+        state.endEpochDay != initialSnapshot.endEpochDay ||
+        state.repeatRule != initialSnapshot.repeatRule ||
+        state.repeatDaysMask != initialSnapshot.repeatDaysMask ||
+        state.remindMe != initialSnapshot.remindMe ||
+        state.remindDaysBefore != initialSnapshot.remindDaysBefore ||
+        state.remindHour != initialSnapshot.remindHour ||
+        state.remindMinute != initialSnapshot.remindMinute ||
+        state.colorArgb != initialSnapshot.colorArgb
     var showDiscardConfirm by remember(state.editingId, state.isVisible) { mutableStateOf(false) }
     val requestDismiss = {
-        if (hasUnsavedText) {
+        if (hasUnsavedChanges) {
             showDiscardConfirm = true
         } else {
             onDismiss()
@@ -432,6 +472,10 @@ fun SpecialDayEditorDialog(
                         null
                     },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Next,
+                    ),
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -448,6 +492,9 @@ fun SpecialDayEditorDialog(
                     label = { Text(text = stringResource(id = R.string.special_day_category_label)) },
                     placeholder = { Text(text = stringResource(id = R.string.special_day_category_hint)) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                    ),
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -482,6 +529,8 @@ fun SpecialDayEditorDialog(
                             text = endLabel,
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.inkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(start = 6.dp),
                         )
                     }
@@ -490,7 +539,7 @@ fun SpecialDayEditorDialog(
                             Text(
                                 text = stringResource(id = R.string.special_day_clear_end_date),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.inkMuted,
+                                color = colors.inkSecondary,
                             )
                         }
                     }
@@ -511,7 +560,15 @@ fun SpecialDayEditorDialog(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .toggleable(
+                            value = state.remindMe,
+                            role = Role.Switch,
+                            onValueChange = onRemindMeChange,
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -519,12 +576,13 @@ fun SpecialDayEditorDialog(
                         text = stringResource(id = R.string.special_day_remind_me_label),
                         style = MaterialTheme.typography.bodyLarge,
                         color = colors.inkPrimary,
+                        modifier = Modifier.weight(1f).padding(end = 10.dp),
                     )
                     Switch(
                         checked = state.remindMe,
-                        onCheckedChange = onRemindMeChange,
+                        onCheckedChange = null,
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.paperElevated,
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                             checkedTrackColor = colors.sakuraDeep,
                         ),
                     )
@@ -532,11 +590,12 @@ fun SpecialDayEditorDialog(
 
                 if (state.remindMe) {
                     Surface(
+                        onClick = { showTimePicker = true },
                         shape = MaterialTheme.shapes.small,
                         color = colors.sakuraSoft,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { showTimePicker = true },
+                            .heightIn(min = 48.dp),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -555,7 +614,7 @@ fun SpecialDayEditorDialog(
                                     use24Hour = use24HourTime,
                                 ),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = colors.sakuraDeep,
+                                color = colors.inkPrimary,
                             )
                         }
                     }
@@ -589,7 +648,7 @@ fun SpecialDayEditorDialog(
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.sakuraSoft,
-                                        selectedLabelColor = colors.sakuraDeep,
+                                        selectedLabelColor = colors.inkPrimary,
                                     ),
                                 )
                             }
@@ -604,7 +663,7 @@ fun SpecialDayEditorDialog(
                 shape = MaterialTheme.shapes.medium,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.sakuraDeep,
-                    contentColor = colors.paperElevated,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
                 Text(text = stringResource(id = R.string.action_save))
@@ -652,13 +711,43 @@ fun SpecialDayEditorDialog(
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
             containerColor = colors.paperSurface,
+            shape = MaterialTheme.shapes.large,
             title = {
-                Text(
-                    text = stringResource(id = R.string.task_editor_pick_time_title),
-                    color = colors.inkPrimary,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.task_editor_pick_time_title),
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { useTimeInput = !useTimeInput }) {
+                        Icon(
+                            imageVector = if (useTimeInput) Icons.Outlined.Schedule else Icons.Outlined.Keyboard,
+                            contentDescription = stringResource(id = R.string.task_editor_pick_time_title),
+                            tint = colors.sakuraDeep,
+                        )
+                    }
+                }
             },
-            text = { TimePicker(state = pickerState) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (useTimeInput) {
+                        TimeInput(state = pickerState)
+                    } else {
+                        TimePicker(state = pickerState)
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

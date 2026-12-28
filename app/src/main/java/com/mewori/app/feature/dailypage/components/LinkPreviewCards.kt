@@ -3,7 +3,6 @@ package com.mewori.app.feature.dailypage.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -80,10 +80,20 @@ private fun LinkPreviewCardItem(
         value = LinkPreviewFetcher.fetchPreview(url = url, allowNetwork = allowNetworkFetch)
     }
 
+    val openUrl: () -> Unit = {
+        CustomTabLauncher.openUrl(
+            context = context,
+            url = preview?.url ?: url,
+            toolbarColor = colors.paperSurface.toArgb(),
+            isDarkTheme = isDarkTheme,
+        )
+    }
+
     val data = preview
     if (data == null) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            onClick = openUrl,
+            shape = MaterialTheme.shapes.medium,
             color = colors.paperElevated.copy(alpha = 0.7f),
             border = BorderStroke(1.dp, colors.paperLine),
             modifier = Modifier
@@ -100,10 +110,13 @@ private fun LinkPreviewCardItem(
                 Icon(
                     imageVector = Icons.Outlined.Language,
                     contentDescription = null,
-                    tint = colors.inkMuted,
+                    tint = colors.inkSecondary,
                     modifier = Modifier.size(18.dp),
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.45f)
@@ -119,26 +132,24 @@ private fun LinkPreviewCardItem(
                             .background(colors.paperLine.copy(alpha = 0.7f)),
                     )
                 }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                    contentDescription = null,
+                    tint = colors.inkSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
             }
         }
         return
     }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        onClick = openUrl,
+        shape = MaterialTheme.shapes.medium,
         color = colors.paperElevated,
         border = BorderStroke(1.2.dp, colors.sakuraPink.copy(alpha = 0.6f)),
         shadowElevation = 2.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                CustomTabLauncher.openUrl(
-                    context = context,
-                    url = data.url,
-                    toolbarColor = colors.paperSurface.toArgb(),
-                    isDarkTheme = isDarkTheme,
-                )
-            },
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
@@ -159,6 +170,7 @@ private fun LinkPreviewCardItem(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -176,6 +188,13 @@ private fun LinkPreviewCardItem(
                         color = colors.sakuraDeep,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        tint = colors.inkSecondary,
+                        modifier = Modifier.size(14.dp),
                     )
                 }
 
@@ -209,7 +228,7 @@ private fun LinkPreviewCardItem(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(148.dp)
-                            .clip(RoundedCornerShape(12.dp)),
+                            .clip(MaterialTheme.shapes.small),
                     )
                 }
             }

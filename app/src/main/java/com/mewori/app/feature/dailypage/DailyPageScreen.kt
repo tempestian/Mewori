@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -29,7 +30,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -57,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,13 +72,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -101,6 +109,7 @@ import com.mewori.app.domain.model.DailyPageInputMode
 import com.mewori.app.domain.model.ExtraPage
 import com.mewori.app.domain.model.MediaAttachment
 import com.mewori.app.domain.model.MediaType
+import com.mewori.app.domain.model.MeworiPenPalette
 import com.mewori.app.feature.dailypage.components.BlackCatCornerSticker
 import com.mewori.app.feature.dailypage.components.DrawingCanvasLayer
 import com.mewori.app.feature.dailypage.components.DrawingToolbar
@@ -146,6 +155,9 @@ fun DailyPageScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = MeworiThemeTokens.colors
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -423,7 +435,7 @@ fun DailyPageScreen(
                             MaterialTheme.typography.titleMedium
                         },
                         color = colors.inkPrimary,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
@@ -437,7 +449,10 @@ fun DailyPageScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { isEditingLocked = !isEditingLocked }) {
+                    IconButton(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        isEditingLocked = !isEditingLocked
+                    }) {
                         Icon(
                             imageVector = if (isEditingLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
                             contentDescription = stringResource(
@@ -482,7 +497,7 @@ fun DailyPageScreen(
                 FloatingActionButton(
                     onClick = viewModel::onOpenNewTaskEditor,
                     containerColor = colors.sakuraDeep,
-                    contentColor = colors.paperElevated,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = MaterialTheme.shapes.large,
                 ) {
                     Icon(
@@ -506,40 +521,89 @@ fun DailyPageScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FilterChip(
-                    selected = !isDrawMode,
-                    onClick = { viewModel.onInputModeChange(DailyPageInputMode.TEXT) },
-                    label = { Text(text = stringResource(id = R.string.mode_text)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.TextFields,
-                            contentDescription = null,
+                if (isEditingLocked) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = colors.sakuraSoft,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = colors.inkPrimary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = stringResource(id = R.string.editing_locked_banner),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilterChip(
+                            selected = !isDrawMode,
+                            onClick = { viewModel.onInputModeChange(DailyPageInputMode.TEXT) },
+                            label = {
+                                Text(
+                                    text = stringResource(id = R.string.mode_text),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.TextFields,
+                                    contentDescription = null,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.sakuraSoft,
+                                selectedLabelColor = colors.inkPrimary,
+                                selectedLeadingIconColor = colors.inkPrimary,
+                            ),
                         )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = colors.sakuraSoft,
-                        selectedLabelColor = colors.sakuraDeep,
-                        selectedLeadingIconColor = colors.sakuraDeep,
-                    ),
-                )
-                FilterChip(
-                    selected = isDrawMode,
-                    enabled = !isEditingLocked,
-                    onClick = { viewModel.onInputModeChange(DailyPageInputMode.DRAW) },
-                    label = { Text(text = stringResource(id = R.string.mode_draw)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Brush,
-                            contentDescription = null,
+                        FilterChip(
+                            selected = isDrawMode,
+                            onClick = {
+                                if (isDarkTheme && uiState.drawingState.activeColorArgb == MeworiPenPalette.DEFAULT_PEN_COLOR) {
+                                    viewModel.onSelectPenColor(MeworiPenPalette.DEFAULT_DARK_PEN_COLOR)
+                                }
+                                viewModel.onInputModeChange(DailyPageInputMode.DRAW)
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(id = R.string.mode_draw),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Brush,
+                                    contentDescription = null,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.sakuraSoft,
+                                selectedLabelColor = colors.inkPrimary,
+                                selectedLeadingIconColor = colors.inkPrimary,
+                            ),
                         )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = colors.sakuraSoft,
-                        selectedLabelColor = colors.sakuraDeep,
-                        selectedLeadingIconColor = colors.sakuraDeep,
-                    ),
-                )
-                Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
                 IconButton(
                     onClick = viewModel::onPreviousDay,
                 ) {
@@ -565,10 +629,35 @@ fun DailyPageScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (uiState.totalPages > 1) {
+                    val canPrevPage = uiState.activePageSlot > 0
+                    val prevPageDesc = if (canPrevPage) {
+                        stringResource(
+                            id = R.string.daily_page_indicator,
+                            uiState.activePageSlot,
+                            uiState.totalPages,
+                        )
+                    } else {
+                        null
+                    }
+                    IconButton(
+                        onClick = {
+                            val target = (uiState.activePageSlot - 1).coerceAtLeast(0)
+                            scope.launch { pagerState.animateScrollToPage(target) }
+                        },
+                        enabled = canPrevPage,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            contentDescription = prevPageDesc,
+                            tint = if (canPrevPage) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.4f),
+                        )
+                    }
+                }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = colors.paperElevated,
                 ) {
                     Text(
@@ -579,13 +668,74 @@ fun DailyPageScreen(
                         ),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.inkSecondary,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
+                }
+                if (uiState.totalPages > 1) {
+                    val canNextPage = uiState.activePageSlot < uiState.totalPages - 1
+                    val nextPageDesc = if (canNextPage) {
+                        stringResource(
+                            id = R.string.daily_page_indicator,
+                            uiState.activePageSlot + 2,
+                            uiState.totalPages,
+                        )
+                    } else {
+                        null
+                    }
+                    IconButton(
+                        onClick = {
+                            val target = (uiState.activePageSlot + 1).coerceAtMost(uiState.totalPages - 1)
+                            scope.launch { pagerState.animateScrollToPage(target) }
+                        },
+                        enabled = canNextPage,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = nextPageDesc,
+                            tint = if (canNextPage) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.4f),
+                        )
+                    }
+                }
+
+                if (uiState.epochDay != uiState.today.toEpochDay()) {
+                    val todayEpoch = uiState.today.toEpochDay()
+                    val delta = todayEpoch - uiState.epochDay
+                    if (abs(delta) <= 3660L) {
+                        Surface(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                val steps = abs(delta).toInt()
+                                if (delta > 0L) {
+                                    repeat(steps) { viewModel.onNextDay() }
+                                } else {
+                                    repeat(steps) { viewModel.onPreviousDay() }
+                                }
+                            },
+                            shape = MaterialTheme.shapes.small,
+                            color = colors.sakuraSoft,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .semantics { role = Role.Button },
+                        ) {
+                            Text(
+                                text = stringResource(id = R.string.calendar_today_pill),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.inkPrimary,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                var showDeleteExtraPageDialog by remember { mutableStateOf(false) }
+                var showDeleteExtraPageDialog by remember(uiState.activePageSlot, uiState.epochDay) {
+                    mutableStateOf(false)
+                }
                 if (uiState.activePageSlot > 0 && !isEditingLocked) {
                     IconButton(
                         onClick = { showDeleteExtraPageDialog = true },
@@ -593,50 +743,20 @@ fun DailyPageScreen(
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
                             contentDescription = stringResource(id = R.string.cd_delete_page),
-                            tint = colors.inkMuted,
+                            tint = colors.inkSecondary,
                             modifier = Modifier.size(18.dp),
                         )
                     }
                 }
                 if (showDeleteExtraPageDialog) {
-                    androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { showDeleteExtraPageDialog = false },
-                        containerColor = colors.paperSurface,
-                        title = {
-                            Text(
-                                text = stringResource(id = R.string.page_delete_confirm_title),
-                                color = colors.inkPrimary,
-                            )
+                    ConfirmDeleteDialog(
+                        title = stringResource(id = R.string.page_delete_confirm_title),
+                        message = stringResource(id = R.string.page_delete_confirm_message),
+                        onConfirm = {
+                            showDeleteExtraPageDialog = false
+                            viewModel.onDeleteActiveExtraPage()
                         },
-                        text = {
-                            Text(
-                                text = stringResource(id = R.string.page_delete_confirm_message),
-                                color = colors.inkSecondary,
-                            )
-                        },
-                        confirmButton = {
-                            androidx.compose.material3.TextButton(
-                                onClick = {
-                                    showDeleteExtraPageDialog = false
-                                    viewModel.onDeleteActiveExtraPage()
-                                },
-                            ) {
-                                Text(
-                                    text = stringResource(id = R.string.action_delete),
-                                    color = colors.alarmCoral,
-                                )
-                            }
-                        },
-                        dismissButton = {
-                            androidx.compose.material3.TextButton(
-                                onClick = { showDeleteExtraPageDialog = false },
-                            ) {
-                                Text(
-                                    text = stringResource(id = R.string.action_cancel),
-                                    color = colors.inkSecondary,
-                                )
-                            }
-                        },
+                        onDismiss = { showDeleteExtraPageDialog = false },
                     )
                 }
 
@@ -654,21 +774,55 @@ fun DailyPageScreen(
                 }
             }
 
-            if (isRecording && pagerState.currentPage != 0) {
+            var recordingElapsedSec by remember(isRecording) { mutableIntStateOf(0) }
+            LaunchedEffect(isRecording) {
+                if (!isRecording) return@LaunchedEffect
+                while (true) {
+                    kotlinx.coroutines.delay(1000L)
+                    recordingElapsedSec += 1
+                }
+            }
+
+            AnimatedVisibility(visible = isRecording) {
+                val timerText = String.format(
+                    Locale.ROOT,
+                    "%02d:%02d",
+                    recordingElapsedSec / 60,
+                    recordingElapsedSec % 60,
+                )
                 Surface(
-                    onClick = { VoiceRecordingService.stop(context) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.alarmCoral.copy(alpha = 0.14f),
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        VoiceRecordingService.stop(context)
+                    },
+                    shape = MaterialTheme.shapes.small,
+                    color = colors.alarmCoral.copy(alpha = 0.18f),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                 ) {
-                    Text(
-                        text = stringResource(id = R.string.voice_note_stop),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.alarmCoral,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.voice_note_stop),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.inkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = timerText,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.inkPrimary,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
             }
 
@@ -838,7 +992,7 @@ fun DailyPageScreen(
                             )
 
                             androidx.compose.animation.AnimatedVisibility(
-                                visible = uiState.showCornerCat && !hasSelectedSticker && !isImeVisible,
+                                visible = uiState.showCornerCat && !hasSelectedSticker && !isImeVisible && !isDrawMode,
                                 enter = fadeIn(),
                                 exit = fadeOut(),
                                 modifier = Modifier
@@ -947,14 +1101,19 @@ fun DailyPageScreen(
                             val flipModifier = Modifier.graphicsLayer {
                                 val pageOffset = pagerState.getOffsetDistanceInPages(pageSlot)
                                 val clamped = pageOffset.coerceIn(-1f, 1f)
+                                val directionSign = if (isRtl) -1f else 1f
                                 cameraDistance = 14f * density
-                                rotationY = clamped * -22f
+                                rotationY = clamped * -22f * directionSign
                                 val scale = 1f - (abs(clamped) * 0.04f)
                                 scaleX = scale
                                 scaleY = scale
                                 alpha = 1f - (abs(clamped) * 0.22f)
                                 transformOrigin = TransformOrigin(
-                                    pivotFractionX = if (clamped >= 0f) 0f else 1f,
+                                    pivotFractionX = if (isRtl) {
+                                        if (clamped >= 0f) 1f else 0f
+                                    } else {
+                                        if (clamped >= 0f) 0f else 1f
+                                    },
                                     pivotFractionY = 0.5f,
                                 )
                             }
@@ -993,6 +1152,7 @@ fun DailyPageScreen(
                         onToggleEraseWholeStroke = viewModel::onToggleEraseWholeStroke,
                         onUndo = viewModel::onUndoStroke,
                         onRedo = viewModel::onRedoStroke,
+                        onDone = { viewModel.onInputModeChange(DailyPageInputMode.TEXT) },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
@@ -1411,7 +1571,7 @@ private fun MainDailyPageContent(
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = activeFontFamily,
                             ),
-                            color = colors.inkMuted,
+                            color = colors.inkSecondary,
                         )
                     }
                 } else {

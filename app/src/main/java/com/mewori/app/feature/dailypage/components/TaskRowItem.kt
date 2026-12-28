@@ -1,5 +1,7 @@
 package com.mewori.app.feature.dailypage.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,10 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -52,6 +56,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -92,6 +98,7 @@ fun TaskRowItem(
     }
     val effectiveAccent = customAccent ?: colors.sakuraDeep
     val effectiveSoft = customAccent?.copy(alpha = if (isDarkTheme) 0.22f else 0.16f) ?: colors.sakuraSoft
+    val effectiveBadgeText = if (customAccent != null) customAccent else colors.inkPrimary
     val isDone = task.effectiveCheckable && task.isCompleted
     val repeatText = repeatDisplayLabel(task.repeatRule, task.selectedWeekdays)
 
@@ -107,7 +114,7 @@ fun TaskRowItem(
                 modifier = Modifier
                     .width(4.dp)
                     .height(28.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(customAccent),
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -116,28 +123,35 @@ fun TaskRowItem(
         if (task.effectiveCheckable) {
             NotebookCheckBox(
                 checked = isDone,
+                enabled = !readOnly,
+                taskTitle = task.title,
                 accentColor = effectiveAccent,
                 accentSoftColor = effectiveSoft,
                 onToggle = { if (!readOnly) onToggleCompleted() },
             )
         } else {
             Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(effectiveSoft),
+                modifier = Modifier.size(48.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.NotificationsActive,
-                    contentDescription = stringResource(id = R.string.plan_type_reminder),
-                    tint = effectiveAccent,
-                    modifier = Modifier.size(16.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(effectiveSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.NotificationsActive,
+                        contentDescription = stringResource(id = R.string.plan_type_reminder),
+                        tint = if (customAccent != null) customAccent else colors.inkPrimary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.width(if (task.effectiveCheckable) 4.dp else 12.dp))
+        Spacer(modifier = Modifier.width(4.dp))
 
         Column(
             modifier = Modifier.weight(1f),
@@ -175,7 +189,7 @@ fun TaskRowItem(
                         Text(
                             text = stringResource(id = R.string.plan_type_reminder),
                             style = MaterialTheme.typography.labelSmall,
-                            color = effectiveAccent,
+                            color = effectiveBadgeText,
                             modifier = Modifier
                                 .clip(MaterialTheme.shapes.extraSmall)
                                 .background(effectiveSoft)
@@ -194,13 +208,13 @@ fun TaskRowItem(
                             Icon(
                                 imageVector = Icons.Outlined.Alarm,
                                 contentDescription = null,
-                                tint = effectiveAccent,
+                                tint = effectiveBadgeText,
                                 modifier = Modifier.size(13.dp),
                             )
                             Text(
                                 text = alarmTime,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = effectiveAccent,
+                                color = effectiveBadgeText,
                             )
                         }
                     }
@@ -328,21 +342,35 @@ fun TaskRowItem(
 @Composable
 private fun NotebookCheckBox(
     checked: Boolean,
+    enabled: Boolean,
+    taskTitle: String,
     accentColor: Color,
     accentSoftColor: Color,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MeworiThemeTokens.colors
+    val haptic = LocalHapticFeedback.current
+    val toggleDesc = "${stringResource(id = R.string.cd_toggle_task_done)}: $taskTitle"
+    val checkProgress by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "task_check_progress",
+    )
 
     Box(
         modifier = modifier
             .size(48.dp)
             .clip(MaterialTheme.shapes.small)
+            .semantics { contentDescription = toggleDesc }
             .toggleable(
                 value = checked,
+                enabled = enabled,
                 role = Role.Checkbox,
-                onValueChange = { onToggle() },
+                onValueChange = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggle()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -355,9 +383,9 @@ private fun NotebookCheckBox(
             val boxSize = size.minDimension * 0.82f
             val strokeWidth = 2.dp.toPx()
 
-            if (checked) {
+            if (checkProgress > 0f) {
                 drawRoundRect(
-                    color = accentSoftColor,
+                    color = accentSoftColor.copy(alpha = accentSoftColor.alpha * checkProgress),
                     topLeft = Offset(0f, boxTop),
                     size = Size(boxSize, boxSize),
                     cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
@@ -372,14 +400,19 @@ private fun NotebookCheckBox(
                 style = Stroke(width = strokeWidth),
             )
 
-            if (checked) {
+            if (checkProgress > 0f) {
                 val checkPath = Path().apply {
                     moveTo(boxSize * 0.22f, boxTop + boxSize * 0.50f)
                     lineTo(boxSize * 0.46f, boxTop + boxSize * 0.76f)
                     lineTo(size.width * 0.96f, size.height * 0.06f)
                 }
+                val partialPath = Path()
+                PathMeasure().apply {
+                    setPath(checkPath, false)
+                    getSegment(0f, length * checkProgress, partialPath, true)
+                }
                 drawPath(
-                    path = checkPath,
+                    path = partialPath,
                     color = colors.inkPrimary,
                     style = Stroke(
                         width = 2.4.dp.toPx(),

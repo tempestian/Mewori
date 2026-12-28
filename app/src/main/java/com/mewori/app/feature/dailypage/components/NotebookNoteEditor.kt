@@ -26,6 +26,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -330,6 +333,7 @@ fun NotebookNoteEditor(
                     style = alignedTextStyle,
                     color = colors.inkMuted,
                     onTextLayout = { hintLayoutResult = it },
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
             }
             BasicTextField(
@@ -393,7 +397,12 @@ fun NotebookNoteEditor(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = minPaperHeight - 32.dp)
-                    .bringIntoViewRequester(bringIntoViewRequester),
+                    .bringIntoViewRequester(bringIntoViewRequester)
+                    .semantics {
+                        if (fieldValue.text.isEmpty()) {
+                            contentDescription = hintText
+                        }
+                    },
             )
         }
 

@@ -10,19 +10,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -44,6 +51,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
@@ -59,8 +67,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -101,15 +113,24 @@ fun TaskEditorBottomSheet(
     val colors = MeworiThemeTokens.colors
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val initialTitle = remember(state.editingTaskId, state.isVisible) { state.title }
-    val initialNotes = remember(state.editingTaskId, state.isVisible) { state.notes }
-    val hasUnsavedText = state.title != initialTitle || state.notes != initialNotes
-    val latestHasUnsavedText by rememberUpdatedState(hasUnsavedText)
+    val initialSnapshot = remember(state.editingTaskId, state.isVisible) { state }
+    val hasUnsavedChanges = state.title != initialSnapshot.title ||
+        state.notes != initialSnapshot.notes ||
+        state.itemType != initialSnapshot.itemType ||
+        state.isCheckable != initialSnapshot.isCheckable ||
+        state.alarmEnabled != initialSnapshot.alarmEnabled ||
+        state.alarmHour != initialSnapshot.alarmHour ||
+        state.alarmMinute != initialSnapshot.alarmMinute ||
+        state.repeatRule != initialSnapshot.repeatRule ||
+        state.repeatDaysMask != initialSnapshot.repeatDaysMask ||
+        state.colorArgb != initialSnapshot.colorArgb ||
+        state.soundUri != initialSnapshot.soundUri
+    val latestHasUnsavedChanges by rememberUpdatedState(hasUnsavedChanges)
     var showDiscardConfirm by remember(state.editingTaskId, state.isVisible) { mutableStateOf(false) }
     var showDeleteConfirm by remember(state.editingTaskId, state.isVisible) { mutableStateOf(false) }
     val confirmSheetValueChange = remember(state.editingTaskId, state.isVisible) {
         { targetValue: SheetValue ->
-            if (targetValue == SheetValue.Hidden && latestHasUnsavedText) {
+            if (targetValue == SheetValue.Hidden && latestHasUnsavedChanges) {
                 showDiscardConfirm = true
                 false
             } else {
@@ -122,10 +143,11 @@ fun TaskEditorBottomSheet(
         confirmValueChange = confirmSheetValueChange,
     )
     var showTimePicker by remember { mutableStateOf(false) }
+    var useTimeInput by remember { mutableStateOf(false) }
     val soundPreviewPlayer = remember(context) { AlarmSoundPreviewPlayer(context) }
     var isPreviewPlaying by remember { mutableStateOf(false) }
     val requestDismiss = {
-        if (hasUnsavedText) {
+        if (hasUnsavedChanges) {
             showDiscardConfirm = true
         } else {
             onDismiss()
@@ -163,12 +185,13 @@ fun TaskEditorBottomSheet(
         onDismissRequest = requestDismiss,
         sheetState = sheetState,
         containerColor = colors.paperSurface,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .imePadding(),
         ) {
             Column(
                 modifier = Modifier
@@ -215,8 +238,8 @@ fun TaskEditorBottomSheet(
                     label = { Text(text = stringResource(id = R.string.plan_type_task)) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = colors.sakuraSoft,
-                        selectedLabelColor = colors.sakuraDeep,
-                        selectedLeadingIconColor = colors.sakuraDeep,
+                        selectedLabelColor = colors.inkPrimary,
+                        selectedLeadingIconColor = colors.inkPrimary,
                     ),
                 )
                 FilterChip(
@@ -232,8 +255,8 @@ fun TaskEditorBottomSheet(
                     label = { Text(text = stringResource(id = R.string.plan_type_reminder)) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = colors.sakuraSoft,
-                        selectedLabelColor = colors.sakuraDeep,
-                        selectedLeadingIconColor = colors.sakuraDeep,
+                        selectedLabelColor = colors.inkPrimary,
+                        selectedLeadingIconColor = colors.inkPrimary,
                     ),
                 )
             }
@@ -245,11 +268,17 @@ fun TaskEditorBottomSheet(
                     border = BorderStroke(1.dp, colors.paperLine),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onCheckableChange(!state.isCheckable) },
+                        .clip(MaterialTheme.shapes.medium)
+                        .toggleable(
+                            value = state.isCheckable,
+                            role = Role.Switch,
+                            onValueChange = onCheckableChange,
+                        ),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -268,9 +297,9 @@ fun TaskEditorBottomSheet(
                         }
                         Switch(
                             checked = state.isCheckable,
-                            onCheckedChange = onCheckableChange,
+                            onCheckedChange = null,
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = colors.paperElevated,
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                 checkedTrackColor = colors.sakuraDeep,
                             ),
                         )
@@ -300,6 +329,10 @@ fun TaskEditorBottomSheet(
                     null
                 },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Next,
+                ),
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -317,6 +350,9 @@ fun TaskEditorBottomSheet(
                 placeholder = { Text(text = stringResource(id = R.string.task_editor_notes_hint)) },
                 minLines = 2,
                 maxLines = 4,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                ),
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -349,11 +385,22 @@ fun TaskEditorBottomSheet(
             ) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .toggleable(
+                                value = state.alarmEnabled,
+                                role = Role.Switch,
+                                onValueChange = onAlarmEnabledChange,
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.weight(1f).padding(end = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Icon(
                                 imageVector = Icons.Outlined.Alarm,
                                 contentDescription = null,
@@ -368,9 +415,9 @@ fun TaskEditorBottomSheet(
                         }
                         Switch(
                             checked = state.alarmEnabled,
-                            onCheckedChange = onAlarmEnabledChange,
+                            onCheckedChange = null,
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = colors.paperElevated,
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                 checkedTrackColor = colors.sakuraDeep,
                             ),
                         )
@@ -379,11 +426,12 @@ fun TaskEditorBottomSheet(
                     if (state.alarmEnabled) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Surface(
+                            onClick = { showTimePicker = true },
                             shape = MaterialTheme.shapes.small,
                             color = colors.sakuraSoft,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { showTimePicker = true },
+                                .heightIn(min = 48.dp),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -402,7 +450,7 @@ fun TaskEditorBottomSheet(
                                         use24Hour = LocalUse24HourTime.current,
                                     ),
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = colors.sakuraDeep,
+                                    color = colors.inkPrimary,
                                 )
                             }
                         }
@@ -456,7 +504,7 @@ fun TaskEditorBottomSheet(
                                     Text(
                                         text = stringResource(id = R.string.task_editor_sound_reset),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = colors.inkMuted,
+                                        color = colors.inkSecondary,
                                     )
                                 }
                             }
@@ -489,6 +537,8 @@ fun TaskEditorBottomSheet(
                                     text = stringResource(id = R.string.task_editor_pick_ringtone),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
 
@@ -515,6 +565,8 @@ fun TaskEditorBottomSheet(
                                     text = stringResource(id = R.string.task_editor_pick_song),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -563,7 +615,7 @@ fun TaskEditorBottomSheet(
                     shape = MaterialTheme.shapes.medium,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.sakuraDeep,
-                        contentColor = colors.paperElevated,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
                     Text(text = stringResource(id = R.string.action_save))
@@ -602,14 +654,42 @@ fun TaskEditorBottomSheet(
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
             containerColor = colors.paperSurface,
+            shape = MaterialTheme.shapes.large,
             title = {
-                Text(
-                    text = stringResource(id = R.string.task_editor_pick_time_title),
-                    color = colors.inkPrimary,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.task_editor_pick_time_title),
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { useTimeInput = !useTimeInput }) {
+                        Icon(
+                            imageVector = if (useTimeInput) Icons.Outlined.Schedule else Icons.Outlined.Keyboard,
+                            contentDescription = stringResource(id = R.string.task_editor_pick_time_title),
+                            tint = colors.sakuraDeep,
+                        )
+                    }
+                }
             },
             text = {
-                TimePicker(state = timePickerState)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (useTimeInput) {
+                        TimeInput(state = timePickerState)
+                    } else {
+                        TimePicker(state = timePickerState)
+                    }
+                }
             },
             confirmButton = {
                 TextButton(

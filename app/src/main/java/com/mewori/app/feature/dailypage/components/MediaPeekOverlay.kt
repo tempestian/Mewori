@@ -188,7 +188,7 @@ fun MediaPeekOverlay(
                         )
                     }
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = MaterialTheme.shapes.large,
                         color = colors.paperSurface,
                         border = BorderStroke(1.5.dp, colors.sakuraPink.copy(alpha = 0.7f)),
                         shadowElevation = 12.dp,
@@ -201,7 +201,7 @@ fun MediaPeekOverlay(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -210,6 +210,9 @@ fun MediaPeekOverlay(
                                         fontWeight = FontWeight.SemiBold,
                                     ),
                                     color = colors.sakuraDeep,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
                                 )
                                 Text(
                                     text = stringResource(
@@ -220,9 +223,11 @@ fun MediaPeekOverlay(
                                         },
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = colors.inkSecondary,
+                                    color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(MaterialTheme.shapes.small)
                                         .background(colors.sakuraSoft)
                                         .padding(horizontal = 8.dp, vertical = 2.dp),
                                 )
@@ -237,12 +242,14 @@ fun MediaPeekOverlay(
                                     if (loaded != null) {
                                         Image(
                                             bitmap = loaded.asImageBitmap(),
-                                            contentDescription = null,
+                                            contentDescription = media.caption.ifBlank {
+                                                stringResource(id = R.string.search_media_photo_label)
+                                            },
                                             contentScale = ContentScale.Fit,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .heightIn(min = 200.dp, max = 420.dp)
-                                                .clip(RoundedCornerShape(14.dp)),
+                                                .clip(MaterialTheme.shapes.medium),
                                         )
                                     }
                                 }
@@ -253,7 +260,7 @@ fun MediaPeekOverlay(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 220.dp, max = 380.dp)
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .clip(MaterialTheme.shapes.medium)
                                             .background(Color.Black),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -316,7 +323,7 @@ fun MediaPeekOverlay(
                     )
 
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
+                        shape = MaterialTheme.shapes.large,
                         color = colors.paperSurface,
                         border = BorderStroke(1.5.dp, colors.sakuraPink),
                         shadowElevation = 12.dp,
@@ -341,7 +348,7 @@ fun MediaPeekOverlay(
                                 Icon(
                                     imageVector = Icons.Rounded.GraphicEq,
                                     contentDescription = null,
-                                    tint = colors.sakuraDeep,
+                                    tint = colors.inkPrimary,
                                     modifier = Modifier.size(34.dp),
                                 )
                             }

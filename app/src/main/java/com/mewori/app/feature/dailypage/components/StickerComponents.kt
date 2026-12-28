@@ -24,9 +24,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -55,6 +57,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
@@ -76,10 +79,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mewori.app.R
 import com.mewori.app.domain.model.PlacedSticker
@@ -124,7 +135,7 @@ fun StickerPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = colors.paperSurface,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier
@@ -156,13 +167,11 @@ fun StickerPickerSheet(
                             key = { "recent_${it.id}" },
                         ) { asset ->
                             Surface(
+                                onClick = { handlePickSticker(asset) },
                                 shape = MaterialTheme.shapes.medium,
                                 color = colors.paperElevated,
                                 border = BorderStroke(1.dp, colors.paperLine),
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(MaterialTheme.shapes.medium)
-                                    .clickable { handlePickSticker(asset) },
+                                modifier = Modifier.size(56.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Image(
@@ -188,7 +197,7 @@ fun StickerPickerSheet(
                         label = { Text(text = stringResource(id = R.string.sticker_pack_all)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = colors.sakuraSoft,
-                            selectedLabelColor = colors.sakuraDeep,
+                            selectedLabelColor = colors.inkPrimary,
                         ),
                     )
                 }
@@ -199,7 +208,7 @@ fun StickerPickerSheet(
                         label = { Text(text = stringResource(id = pack.labelRes)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = colors.sakuraSoft,
-                            selectedLabelColor = colors.sakuraDeep,
+                            selectedLabelColor = colors.inkPrimary,
                         ),
                     )
                 }
@@ -219,12 +228,13 @@ fun StickerPickerSheet(
                     key = { it.id },
                 ) { asset ->
                     Surface(
+                        onClick = { handlePickSticker(asset) },
                         shape = MaterialTheme.shapes.medium,
                         color = colors.paperElevated,
                         border = BorderStroke(1.dp, colors.paperLine),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { handlePickSticker(asset) },
+                            .clip(MaterialTheme.shapes.medium),
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),
@@ -233,13 +243,16 @@ fun StickerPickerSheet(
                         ) {
                             Image(
                                 painter = painterResource(id = asset.resolveDrawableRes(isDarkTheme)),
-                                contentDescription = stringResource(id = asset.labelRes),
+                                contentDescription = null,
                                 modifier = Modifier.size(58.dp),
                             )
                             Text(
                                 text = stringResource(id = asset.labelRes),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.inkSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
                             )
                         }
                     }
@@ -352,6 +365,7 @@ fun StickerCanvasLayer(
 
             val baseTranslationX = normX * containerW - halfBasePx
             val baseTranslationY = normY * containerH - halfBasePx
+            val stickerLabel = stringResource(id = asset.labelRes)
 
             Box(
                 modifier = Modifier
@@ -363,6 +377,7 @@ fun StickerCanvasLayer(
                         scaleY = scale
                         rotationZ = rotation
                     }
+                    .semantics { contentDescription = stickerLabel }
                     .then(
                         if (isSelected) {
                             Modifier.border(
@@ -460,7 +475,7 @@ fun StickerCanvasLayer(
             ) {
                 Image(
                     painter = painterResource(id = asset.resolveDrawableRes(isDarkTheme)),
-                    contentDescription = stringResource(id = asset.labelRes),
+                    contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(6.dp)
@@ -478,16 +493,19 @@ fun StickerCanvasLayer(
                                 scaleX = inverseScale
                                 scaleY = inverseScale
                             }
-                            .size(34.dp)
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
+                            .semantics { role = Role.Button }
                             .clickable {
                                 setSelectedStickerId(null)
                                 onDeleteSticker(placed.id)
                             },
-                        contentAlignment = Alignment.Center,
+                        contentAlignment = Alignment.TopEnd,
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(22.dp)
+                                .padding(4.dp)
+                                .size(24.dp)
                                 .clip(CircleShape)
                                 .background(colors.alarmCoral),
                             contentAlignment = Alignment.Center,
@@ -495,7 +513,7 @@ fun StickerCanvasLayer(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = stringResource(id = R.string.cd_delete_sticker),
-                                tint = colors.paperElevated,
+                                tint = MaterialTheme.colorScheme.onError,
                                 modifier = Modifier.size(14.dp),
                             )
                         }
@@ -538,6 +556,7 @@ fun StickerControlBar(
     onPreview: ((PlacedSticker) -> Unit)? = null,
 ) {
     val colors = MeworiThemeTokens.colors
+    val haptic = LocalHapticFeedback.current
     var sliderScale by remember(sticker.id) { mutableFloatStateOf(sticker.scale.coerceIn(0.45f, 2.5f)) }
     var sliderRotation by remember(sticker.id) { mutableFloatStateOf(normalizeAngle(sticker.rotationDegrees)) }
     var isSlidingScale by remember(sticker.id) { mutableStateOf(false) }
@@ -573,118 +592,175 @@ fun StickerControlBar(
     }
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = MaterialTheme.shapes.large,
         color = colors.paperElevated,
         border = BorderStroke(1.dp, colors.paperLine),
         shadowElevation = 6.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(
-                    onClick = {
-                        onUpdate(
-                            sticker.copy(
-                                rotationDegrees = normalizeAngle(sticker.rotationDegrees - 15f),
-                            ),
-                        )
-                    },
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.RotateLeft,
-                        contentDescription = stringResource(id = R.string.cd_sticker_rotate_left),
-                        tint = colors.inkPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        onUpdate(
-                            sticker.copy(
-                                rotationDegrees = normalizeAngle(sticker.rotationDegrees + 15f),
-                            ),
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onUpdate(
+                                sticker.copy(
+                                    rotationDegrees = normalizeAngle(sticker.rotationDegrees - 15f),
+                                ),
+                            )
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.RotateLeft,
+                            contentDescription = stringResource(id = R.string.cd_sticker_rotate_left),
+                            tint = colors.inkPrimary,
+                            modifier = Modifier.size(20.dp),
                         )
-                    },
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.RotateRight,
-                        contentDescription = stringResource(id = R.string.cd_sticker_rotate_right),
-                        tint = colors.inkPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    }
                 }
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (sticker.flipX) colors.sakuraSoft else colors.paperElevated,
-                        )
-                        .clickable { onUpdate(sticker.copy(flipX = !sticker.flipX)) },
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Flip,
-                        contentDescription = stringResource(id = R.string.cd_sticker_flip),
-                        tint = if (sticker.flipX) colors.sakuraDeep else colors.inkPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        onUpdate(
-                            sticker.copy(
-                                scale = 1.0f,
-                                rotationDegrees = 0f,
-                                flipX = false,
-                            ),
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onUpdate(
+                                sticker.copy(
+                                    rotationDegrees = normalizeAngle(sticker.rotationDegrees + 15f),
+                                ),
+                            )
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.RotateRight,
+                            contentDescription = stringResource(id = R.string.cd_sticker_rotate_right),
+                            tint = colors.inkPrimary,
+                            modifier = Modifier.size(20.dp),
                         )
-                    },
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = stringResource(id = R.string.cd_sticker_reset),
-                        tint = colors.inkSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        deletedOrReset = true
-                        onDelete()
-                    },
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = stringResource(id = R.string.cd_delete_sticker),
-                        tint = colors.alarmCoral,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    }
                 }
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
                         .clip(CircleShape)
-                        .background(colors.sakuraDeep)
-                        .clickable(onClick = onDone),
+                        .semantics { role = Role.Button }
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onUpdate(sticker.copy(flipX = !sticker.flipX))
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = stringResource(id = R.string.action_ok),
-                        tint = colors.paperElevated,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (sticker.flipX) colors.sakuraSoft else colors.paperElevated,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Flip,
+                            contentDescription = stringResource(id = R.string.cd_sticker_flip),
+                            tint = colors.inkPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onUpdate(
+                                sticker.copy(
+                                    scale = 1.0f,
+                                    rotationDegrees = 0f,
+                                    flipX = false,
+                                ),
+                            )
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = stringResource(id = R.string.cd_sticker_reset),
+                            tint = colors.inkSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            deletedOrReset = true
+                            onDelete()
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = stringResource(id = R.string.cd_delete_sticker),
+                            tint = colors.alarmCoral,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(CircleShape)
+                        .semantics { role = Role.Button }
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onDone()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(colors.sakuraDeep),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = stringResource(id = R.string.action_ok),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
 
+            val scaleSliderDesc = stringResource(id = R.string.cd_sticker_scale_up)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -692,6 +768,7 @@ fun StickerControlBar(
             ) {
                 IconButton(
                     onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onUpdate(sticker.copy(scale = (sticker.scale - 0.15f).coerceIn(0.45f, 2.5f)))
                     },
                 ) {
@@ -728,10 +805,13 @@ fun StickerControlBar(
                         activeTrackColor = colors.sakuraDeep,
                         inactiveTrackColor = colors.paperLine,
                     ),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = scaleSliderDesc },
                 )
                 IconButton(
                     onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onUpdate(sticker.copy(scale = (sticker.scale + 0.15f).coerceIn(0.45f, 2.5f)))
                     },
                 ) {
@@ -744,6 +824,7 @@ fun StickerControlBar(
                 }
             }
 
+            val rotationSliderDesc = stringResource(id = R.string.cd_sticker_rotate_right)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -753,7 +834,12 @@ fun StickerControlBar(
                     text = "${sliderRotation.roundToInt()}°",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.inkSecondary,
-                    modifier = Modifier.padding(start = 6.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier
+                        .widthIn(min = 40.dp)
+                        .padding(start = 4.dp),
                 )
                 Slider(
                     value = sliderRotation,
@@ -781,7 +867,9 @@ fun StickerControlBar(
                         activeTrackColor = colors.sakuraPink,
                         inactiveTrackColor = colors.paperLine,
                     ),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = rotationSliderDesc },
                 )
             }
         }

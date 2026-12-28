@@ -68,6 +68,7 @@ fun NotebookPaperSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
     val metrics = template.paperMetrics()
 
     val baseBackground = when (template) {
@@ -105,7 +106,7 @@ fun NotebookPaperSurface(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(baseBackground.copy(alpha = 0.48f)),
+                    .background(baseBackground.copy(alpha = if (isDarkTheme) 0.66f else 0.56f)),
             )
         }
 

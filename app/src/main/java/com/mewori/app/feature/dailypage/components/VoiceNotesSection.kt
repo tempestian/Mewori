@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +58,7 @@ import com.mewori.app.ui.theme.MeworiThemeTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 @Composable
 fun VoiceNotesSection(
@@ -76,6 +78,14 @@ fun VoiceNotesSection(
 ) {
     val colors = MeworiThemeTokens.colors
     val haptic = LocalHapticFeedback.current
+    var recordingElapsedSec by remember(isRecording) { mutableIntStateOf(0) }
+    LaunchedEffect(isRecording) {
+        if (!isRecording) return@LaunchedEffect
+        while (true) {
+            delay(1000L)
+            recordingElapsedSec += 1
+        }
+    }
 
     if (readOnly && voiceNotes.isEmpty() && !isRecording) return
 
@@ -93,11 +103,14 @@ fun VoiceNotesSection(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Button(
-                onClick = onToggleRecord,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleRecord()
+                },
                 shape = MaterialTheme.shapes.medium,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isRecording) colors.alarmCoral else colors.sakuraSoft,
-                    contentColor = if (isRecording) colors.paperElevated else colors.sakuraDeep,
+                    contentColor = if (isRecording) MaterialTheme.colorScheme.onError else colors.inkPrimary,
                 ),
             ) {
                 Icon(
@@ -106,10 +119,19 @@ fun VoiceNotesSection(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
+                val buttonLabel = if (isRecording) {
+                    val timer = String.format(
+                        Locale.ROOT,
+                        "%02d:%02d",
+                        recordingElapsedSec / 60,
+                        recordingElapsedSec % 60,
+                    )
+                    "${stringResource(id = R.string.voice_note_stop)} · $timer"
+                } else {
+                    stringResource(id = R.string.voice_note_record)
+                }
                 Text(
-                    text = stringResource(
-                        id = if (isRecording) R.string.voice_note_stop else R.string.voice_note_record,
-                    ),
+                    text = buttonLabel,
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     softWrap = false,
@@ -317,7 +339,9 @@ fun VoiceNotePlayerCard(
                         Text(
                             text = meta,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (isActive) colors.sakuraDeep else colors.inkMuted,
+                            color = if (isActive) colors.sakuraDeep else colors.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -339,8 +363,8 @@ fun VoiceNotePlayerCard(
                     IconButton(onClick = onDelete) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = stringResource(id = R.string.action_delete),
-                            tint = colors.inkMuted,
+                            contentDescription = "${stringResource(id = R.string.action_delete)}: ${item.title}",
+                            tint = colors.inkSecondary,
                             modifier = Modifier.size(18.dp),
                         )
                     }

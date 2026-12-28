@@ -9,19 +9,25 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -50,6 +56,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +76,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,11 +91,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mewori.app.R
 import com.mewori.app.domain.model.MediaAttachment
 import com.mewori.app.domain.model.MediaType
+import com.mewori.app.ui.components.ConfirmDeleteDialog
 import com.mewori.app.ui.theme.MeworiThemeTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MediaAttachmentsSection(
     attachments: List<MediaAttachment>,
@@ -115,98 +127,106 @@ fun MediaAttachmentsSection(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (!readOnly) {
-            Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedButton(
-                onClick = onPickPhoto,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, colors.paperLine),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.PhotoLibrary,
-                    contentDescription = null,
-                    tint = colors.sakuraDeep,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = stringResource(id = R.string.media_add_photo),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkPrimary,
-                    modifier = Modifier.padding(start = 6.dp),
-                )
-            }
-
-            OutlinedButton(
-                onClick = onPickVideo,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, colors.paperLine),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Videocam,
-                    contentDescription = null,
-                    tint = colors.sakuraDeep,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = stringResource(id = R.string.media_add_video),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkPrimary,
-                    modifier = Modifier.padding(start = 6.dp),
-                )
-            }
-
-            Box {
-                Surface(
-                    shape = CircleShape,
-                    color = colors.sakuraSoft,
-                    modifier = Modifier.size(36.dp),
+                OutlinedButton(
+                    onClick = onPickPhoto,
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, colors.paperLine),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
+                    Icon(
+                        imageVector = Icons.Outlined.PhotoLibrary,
+                        contentDescription = null,
+                        tint = colors.sakuraDeep,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(id = R.string.media_add_photo),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onPickVideo,
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, colors.paperLine),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Videocam,
+                        contentDescription = null,
+                        tint = colors.sakuraDeep,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(id = R.string.media_add_video),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+
+                Box {
                     IconButton(onClick = { showCameraMenu = true }) {
-                        Icon(
-                            imageVector = Icons.Outlined.PhotoCamera,
-                            contentDescription = stringResource(id = R.string.cd_camera_media),
-                            tint = colors.sakuraDeep,
-                            modifier = Modifier.size(18.dp),
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.sakuraSoft,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.PhotoCamera,
+                                    contentDescription = stringResource(id = R.string.cd_camera_media),
+                                    tint = colors.inkPrimary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = showCameraMenu,
+                        onDismissRequest = { showCameraMenu = false },
+                        containerColor = colors.paperSurface,
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(id = R.string.media_take_photo)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.PhotoCamera,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showCameraMenu = false
+                                onCapturePhoto()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(id = R.string.media_record_video)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Videocam,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showCameraMenu = false
+                                onCaptureVideo()
+                            },
                         )
                     }
                 }
-                DropdownMenu(
-                    expanded = showCameraMenu,
-                    onDismissRequest = { showCameraMenu = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(text = stringResource(id = R.string.media_take_photo)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.PhotoCamera,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            showCameraMenu = false
-                            onCapturePhoto()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(text = stringResource(id = R.string.media_record_video)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Videocam,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            showCameraMenu = false
-                            onCaptureVideo()
-                        },
-                    )
-                }
             }
-        }
         }
 
         if (attachments.isNotEmpty()) {
@@ -290,7 +310,7 @@ private fun MediaThumbnailCard(
         contentAlignment = Alignment.TopCenter,
     ) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = MaterialTheme.shapes.medium,
             color = colors.paperElevated,
             border = BorderStroke(1.2.dp, colors.sakuraPink.copy(alpha = 0.55f)),
             shadowElevation = 3.dp,
@@ -313,11 +333,20 @@ private fun MediaThumbnailCard(
                 } else {
                     Modifier.clickable(onClick = onClick)
                 }
+                val mediaDescription = attachment.caption.ifBlank {
+                    stringResource(
+                        id = if (attachment.type == MediaType.VIDEO) {
+                            R.string.search_media_video_label
+                        } else {
+                            R.string.search_media_photo_label
+                        },
+                    )
+                }
 
                 Box(
                     modifier = Modifier
                         .size(106.dp)
-                        .clip(RoundedCornerShape(10.dp)),
+                        .clip(MaterialTheme.shapes.small),
                 ) {
                     Box(
                         modifier = Modifier
@@ -328,7 +357,7 @@ private fun MediaThumbnailCard(
                         if (loaded != null) {
                             Image(
                                 bitmap = loaded.asImageBitmap(),
-                                contentDescription = null,
+                                contentDescription = mediaDescription,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -373,14 +402,15 @@ private fun MediaThumbnailCard(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .size(34.dp)
+                                .size(48.dp)
+                                .semantics { role = Role.Button }
                                 .clickable(onClick = onDelete),
                             contentAlignment = Alignment.TopEnd,
                         ) {
                             Box(
                                 modifier = Modifier
                                     .padding(4.dp)
-                                    .size(20.dp)
+                                    .size(22.dp)
                                     .clip(CircleShape)
                                     .background(Color.Black.copy(alpha = 0.6f)),
                                 contentAlignment = Alignment.Center,
@@ -402,8 +432,18 @@ private fun MediaThumbnailCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable(enabled = !readOnly, onClick = onEditCaption)
+                            .heightIn(min = 36.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .then(
+                                if (!readOnly) {
+                                    Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .semantics { role = Role.Button }
+                                        .clickable(onClick = onEditCaption)
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .padding(horizontal = 3.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
@@ -474,6 +514,7 @@ private fun MediaCaptionDialog(
                 value = text,
                 onValueChange = { if (it.length <= 80) text = it },
                 placeholder = { Text(text = stringResource(id = R.string.media_caption_hint)) },
+                supportingText = { Text(text = "${text.length}/80") },
                 singleLine = false,
                 maxLines = 3,
                 shape = MaterialTheme.shapes.medium,
@@ -491,7 +532,7 @@ private fun MediaCaptionDialog(
                 onClick = { onSave(text) },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.sakuraDeep,
-                    contentColor = colors.paperElevated,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
                 Text(text = stringResource(id = R.string.action_save))
@@ -513,6 +554,8 @@ fun MediaViewerDialog(
     onOpenDay: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     readOnly: Boolean = false,
+    dateLabel: String? = null,
+    sourceLabel: String? = null,
 ) {
     val colors = MeworiThemeTokens.colors
     var showCaptionEditor by remember(attachment.id) { mutableStateOf(false) }
@@ -536,9 +579,25 @@ fun MediaViewerDialog(
                     var offsetX by remember(attachment.id) { mutableFloatStateOf(0f) }
                     var offsetY by remember(attachment.id) { mutableFloatStateOf(0f) }
 
+                    val photoDescription = attachment.caption.ifBlank {
+                        stringResource(id = R.string.search_media_photo_label)
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .pointerInput(attachment.id) {
+                                detectTapGestures(
+                                    onDoubleTap = {
+                                        if (scale > 1.05f) {
+                                            scale = 1f
+                                            offsetX = 0f
+                                            offsetY = 0f
+                                        } else {
+                                            scale = 2.5f
+                                        }
+                                    },
+                                )
+                            }
                             .pointerInput(attachment.id) {
                                 detectTransformGestures { _, pan, zoom, _ ->
                                     val nextScale = (scale * zoom).coerceIn(1f, 4f)
@@ -560,7 +619,7 @@ fun MediaViewerDialog(
                         if (loaded != null) {
                             Image(
                                 bitmap = loaded.asImageBitmap(),
-                                contentDescription = null,
+                                contentDescription = photoDescription,
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -656,26 +715,58 @@ fun MediaViewerDialog(
 
             Row(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(16.dp),
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val metaChipText = listOfNotNull(
+                    dateLabel?.takeIf { it.isNotBlank() },
+                    sourceLabel?.takeIf { it.isNotBlank() },
+                ).joinToString(" • ")
+                if (metaChipText.isNotEmpty()) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = Color.Black.copy(alpha = 0.55f),
+                        modifier = Modifier.weight(1f, fill = false),
+                    ) {
+                        Text(
+                            text = metaChipText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.weight(1f))
                 if (onOpenDay != null) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = Color.Black.copy(alpha = 0.55f),
-                        modifier = Modifier.clickable {
+                        onClick = {
                             onDismiss()
                             onOpenDay()
                         },
+                        shape = MaterialTheme.shapes.medium,
+                        color = Color.Black.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics { role = Role.Button },
                     ) {
-                        Text(
-                            text = stringResource(id = R.string.gallery_open_day),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(id = R.string.gallery_open_day),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
                 if (!readOnly && onDelete != null) {
@@ -722,12 +813,14 @@ fun MediaViewerDialog(
 
             if (attachment.caption.isNotBlank()) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    onClick = { showCaptionEditor = true },
+                    enabled = !readOnly,
+                    shape = MaterialTheme.shapes.medium,
                     color = Color.Black.copy(alpha = 0.65f),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 24.dp, vertical = 28.dp)
-                        .clickable(enabled = !readOnly) { showCaptionEditor = true },
+                        .navigationBarsPadding()
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
                 ) {
                     Text(
                         text = attachment.caption,
@@ -753,37 +846,14 @@ fun MediaViewerDialog(
     }
 
     if (!readOnly && showDeleteConfirm && onDelete != null) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            containerColor = colors.paperSurface,
-            shape = MaterialTheme.shapes.large,
-            title = {
-                Text(
-                    text = stringResource(id = R.string.cd_delete_media),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.inkPrimary,
-                )
+        ConfirmDeleteDialog(
+            message = stringResource(id = R.string.confirm_delete_media_message),
+            onConfirm = {
+                showDeleteConfirm = false
+                onDelete()
+                onDismiss()
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDelete()
-                        onDismiss()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.alarmCoral,
-                        contentColor = colors.paperElevated,
-                    ),
-                ) {
-                    Text(text = stringResource(id = R.string.action_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(text = stringResource(id = R.string.action_cancel), color = colors.inkSecondary)
-                }
-            },
+            onDismiss = { showDeleteConfirm = false },
         )
     }
 }
