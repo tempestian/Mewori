@@ -5,6 +5,13 @@ import android.app.Activity
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,7 +19,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -27,7 +36,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -42,8 +50,8 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Unarchive
-import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
@@ -51,8 +59,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
@@ -67,7 +73,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -76,12 +81,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,9 +94,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,7 +123,6 @@ import com.mewori.app.core.util.CycleStatus
 import com.mewori.app.core.util.LocalCalendarSystem
 import com.mewori.app.core.util.LocalPhotoStorage
 import com.mewori.app.core.util.LocalUse24HourTime
-import com.mewori.app.core.util.LoopHabitImportOutcome
 import com.mewori.app.core.util.MeworiDateFormatter
 import com.mewori.app.domain.model.CycleLog
 import com.mewori.app.domain.model.PlanItemType
@@ -119,6 +130,7 @@ import com.mewori.app.domain.model.SpecialDayRepeat
 import com.mewori.app.core.media.PageTurnSoundPlayer
 import com.mewori.app.feature.dailypage.components.ReminderColorPickerRow
 import com.mewori.app.feature.dailypage.components.SpecialDayRepeatSelector
+import com.mewori.app.feature.dailypage.components.ensureLegibleAccent
 import com.mewori.app.feature.dailypage.components.repeatDisplayLabel
 import com.mewori.app.feature.dailypage.components.specialDayRepeatDisplayLabel
 import com.mewori.app.feature.habit.components.HabitDetailBottomSheet
@@ -132,11 +144,7 @@ import com.mewori.app.ui.theme.MeworiThemeTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -148,7 +156,9 @@ fun UpcomingEventsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = MeworiThemeTokens.colors
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val soundPlayer = remember(context) { PageTurnSoundPlayer.get(context) }
 
@@ -218,14 +228,6 @@ fun UpcomingEventsScreen(
         if (permissionStatus.allGranted) showPermissionDialog = false
     }
 
-    val loopImportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            viewModel.onImportLoopHabits(uri)
-        }
-    }
-
     val currentLocale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val calendarSystem = LocalCalendarSystem.current
     val use24HourTime = LocalUse24HourTime.current
@@ -252,8 +254,10 @@ fun UpcomingEventsScreen(
                 title = {
                     Text(
                         text = stringResource(id = R.string.upcoming_title),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -268,31 +272,20 @@ fun UpcomingEventsScreen(
                     }
                 },
                 actions = {
-                    OutlinedButton(
-                        onClick = viewModel::onOpenNewHabitEditor,
-                        shape = MaterialTheme.shapes.medium,
-                        border = BorderStroke(1.dp, colors.sakuraPink),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.padding(end = 6.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Repeat,
-                            contentDescription = null,
-                            tint = colors.sakuraDeep,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(id = R.string.habit_badge_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.sakuraDeep,
-                        )
+                    if (uiState.activeFilter != UpcomingFilter.HABITS) {
+                        IconButton(onClick = viewModel::onOpenNewHabitEditor) {
+                            Icon(
+                                imageVector = Icons.Outlined.Repeat,
+                                contentDescription = stringResource(id = R.string.habit_editor_new_title),
+                                tint = colors.sakuraDeep,
+                            )
+                        }
                     }
                     FilledIconButton(
                         onClick = viewModel::onOpenNewEventEditor,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = colors.sakuraDeep,
-                            contentColor = colors.paperElevated,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                         modifier = Modifier.padding(end = 8.dp),
                     ) {
@@ -308,6 +301,12 @@ fun UpcomingEventsScreen(
             )
         },
     ) { innerPadding ->
+        val habitBucketsByDayAndDone = remember(uiState.timelineItems) {
+            uiState.timelineItems
+                .filterIsInstance<UpcomingTimelineItem.PlannedHabit>()
+                .groupBy { it.sortEpochDay to (it.entry.isDone || it.entry.isSkipped) }
+                .mapValues { (_, list) -> list.map { it.entry.habit.id } }
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -359,7 +358,7 @@ fun UpcomingEventsScreen(
                             label = { Text(text = stringResource(id = labelRes)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.sakuraSoft,
-                                selectedLabelColor = colors.sakuraDeep,
+                                selectedLabelColor = colors.inkPrimary,
                             ),
                         )
                     }
@@ -395,20 +394,28 @@ fun UpcomingEventsScreen(
                                         text = stringResource(id = R.string.habit_today_summary_title),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = colors.inkPrimary,
+                                        modifier = Modifier.semantics { heading() },
                                     )
                                     Text(
                                         text = "$doneToday / ${dueTodayHabits.size}",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colors.sakuraDeep,
+                                        maxLines = 1,
+                                        softWrap = false,
                                     )
                                 }
+                                val animatedProgress by animateFloatAsState(
+                                    targetValue = progress,
+                                    animationSpec = tween(durationMillis = 300),
+                                    label = "habits_today_progress",
+                                )
                                 LinearProgressIndicator(
-                                    progress = { progress },
+                                    progress = { animatedProgress },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(6.dp)
-                                        .clip(RoundedCornerShape(6.dp)),
+                                        .clip(MaterialTheme.shapes.extraSmall),
                                     color = colors.sakuraDeep,
                                     trackColor = colors.paperLine,
                                 )
@@ -434,74 +441,25 @@ fun UpcomingEventsScreen(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Row(
+                            Button(
+                                onClick = viewModel::onOpenNewHabitEditor,
+                                shape = MaterialTheme.shapes.medium,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.sakuraDeep,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Button(
-                                    onClick = viewModel::onOpenNewHabitEditor,
-                                    shape = MaterialTheme.shapes.medium,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colors.sakuraDeep,
-                                        contentColor = colors.paperElevated,
-                                    ),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = stringResource(id = R.string.habit_editor_new_title),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        runCatching {
-                                            loopImportLauncher.launch(arrayOf("*/*"))
-                                        }
-                                    },
-                                    shape = MaterialTheme.shapes.medium,
-                                    border = BorderStroke(1.dp, colors.sakuraPink),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.UploadFile,
-                                        contentDescription = null,
-                                        tint = colors.sakuraDeep,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = stringResource(id = R.string.habit_import_loop_short),
-                                        color = colors.sakuraDeep,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            uiState.loopImportOutcome?.let { outcome ->
-                                val feedbackText = when (outcome) {
-                                    is LoopHabitImportOutcome.Success -> pluralStringResource(
-                                        id = R.plurals.habit_import_loop_success,
-                                        count = outcome.importedHabits,
-                                        outcome.importedHabits,
-                                        outcome.importedLogs,
-                                    )
-                                    LoopHabitImportOutcome.Empty -> stringResource(id = R.string.habit_import_loop_empty)
-                                    LoopHabitImportOutcome.TooLarge -> stringResource(id = R.string.settings_backup_too_large)
-                                    LoopHabitImportOutcome.InvalidFormat -> stringResource(id = R.string.habit_import_loop_failed)
-                                }
-                                val isError = outcome !is LoopHabitImportOutcome.Success
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = feedbackText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isError) colors.alarmCoral else colors.sakuraDeep,
-                                    modifier = Modifier.clickable { viewModel.onClearLoopImportOutcome() },
+                                    text = stringResource(id = R.string.habit_editor_new_title),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -519,7 +477,7 @@ fun UpcomingEventsScreen(
                     ) {
                         Column(
                             modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
                                 text = stringResource(id = R.string.upcoming_empty_title),
@@ -531,6 +489,40 @@ fun UpcomingEventsScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.inkSecondary,
                             )
+                            val isHabitsFilter = uiState.activeFilter == UpcomingFilter.HABITS
+                            Button(
+                                onClick = {
+                                    if (isHabitsFilter) {
+                                        viewModel.onOpenNewHabitEditor()
+                                    } else {
+                                        viewModel.onOpenNewEventEditor()
+                                    }
+                                },
+                                shape = MaterialTheme.shapes.medium,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.sakuraDeep,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                                modifier = Modifier.padding(top = 4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(
+                                        id = if (isHabitsFilter) {
+                                            R.string.habit_editor_new_title
+                                        } else {
+                                            R.string.upcoming_add_event
+                                        },
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -573,9 +565,12 @@ fun UpcomingEventsScreen(
                                 if (repeatDisplay.isNotEmpty()) add(repeatDisplay)
                             }.joinToString(" • ")
 
-                            val customAccent = task.colorArgb?.let { Color(it) }
-                            val badgeFg = customAccent ?: colors.sakuraDeep
-                            val badgeBg = customAccent?.copy(alpha = 0.16f) ?: colors.sakuraSoft
+                            val customAccent = task.colorArgb?.let {
+                                ensureLegibleAccent(Color(it), colors.paperSurface, colors.paperElevated, isDarkTheme)
+                            }
+                            val badgeFg = colors.inkPrimary
+                            val iconTint = customAccent ?: colors.sakuraDeep
+                            val badgeBg = customAccent?.copy(alpha = if (isDarkTheme) 0.22f else 0.16f) ?: colors.sakuraSoft
                             val isDone = task.effectiveCheckable && task.isCompleted
 
                             Surface(
@@ -583,23 +578,24 @@ fun UpcomingEventsScreen(
                                 color = colors.paperSurface,
                                 border = BorderStroke(
                                     1.dp,
-                                    customAccent?.copy(alpha = 0.55f) ?: colors.paperLine,
+                                    customAccent?.copy(alpha = if (isDarkTheme) 0.45f else 0.55f) ?: colors.paperLine,
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.large)
                                     .clickable { viewModel.onOpenEditTaskEditor(task) },
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                    modifier = Modifier.padding(start = 6.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     if (customAccent != null) {
                                         Box(
                                             modifier = Modifier
                                                 .width(4.dp)
                                                 .height(34.dp)
-                                                .clip(RoundedCornerShape(4.dp))
+                                                .clip(MaterialTheme.shapes.extraSmall)
                                                 .background(customAccent),
                                         )
                                     }
@@ -607,32 +603,38 @@ fun UpcomingEventsScreen(
                                         Checkbox(
                                             checked = isDone,
                                             onCheckedChange = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 if (uiState.pageTurnSoundEnabled && !isDone) {
                                                     soundPlayer.playCheckComplete()
                                                 }
                                                 viewModel.onTogglePlannedTaskCompleted(task, item.sortEpochDay)
                                             },
                                             colors = CheckboxDefaults.colors(
-                                                checkedColor = badgeFg,
+                                                checkedColor = iconTint,
                                                 uncheckedColor = colors.inkMuted,
-                                                checkmarkColor = colors.paperElevated,
+                                                checkmarkColor = MaterialTheme.colorScheme.onPrimary,
                                             ),
-                                            modifier = Modifier.size(28.dp),
                                         )
                                     } else {
                                         Box(
                                             modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(RoundedCornerShape(9.dp))
-                                                .background(badgeBg),
+                                                .size(48.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.NotificationsActive,
-                                                contentDescription = null,
-                                                tint = badgeFg,
-                                                modifier = Modifier.size(16.dp),
-                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .clip(MaterialTheme.shapes.small)
+                                                    .background(badgeBg),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.NotificationsActive,
+                                                    contentDescription = null,
+                                                    tint = iconTint,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
                                         }
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
@@ -642,17 +644,23 @@ fun UpcomingEventsScreen(
                                                 textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
                                             ),
                                             color = if (isDone) colors.inkMuted else colors.inkPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             text = subtitleParts,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.inkSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                     Text(
                                         text = badge,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = badgeFg,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier
                                             .clip(MaterialTheme.shapes.extraSmall)
                                             .background(badgeBg)
@@ -675,7 +683,9 @@ fun UpcomingEventsScreen(
                         is UpcomingTimelineItem.PlannedHabit -> {
                             val entry = item.entry
                             val habit = entry.habit
-                            val customAccent = habit.colorArgb?.let { Color(it) }
+                            val customAccent = habit.colorArgb?.let {
+                                ensureLegibleAccent(Color(it), colors.paperSurface, colors.paperElevated, isDarkTheme)
+                            }
                             val todayEpoch = uiState.today.toEpochDay()
                             val daysLeft = (item.sortEpochDay - todayEpoch).coerceAtLeast(0L)
                             val habitDateBadge = when {
@@ -688,13 +698,7 @@ fun UpcomingEventsScreen(
                                 )
                             }
                             val entryBucketDone = entry.isDone || entry.isSkipped
-                            val bucketHabitIds = uiState.timelineItems
-                                .filterIsInstance<UpcomingTimelineItem.PlannedHabit>()
-                                .filter { candidate ->
-                                    candidate.sortEpochDay == item.sortEpochDay &&
-                                        (candidate.entry.isDone || candidate.entry.isSkipped) == entryBucketDone
-                                }
-                                .map { it.entry.habit.id }
+                            val bucketHabitIds = habitBucketsByDayAndDone[item.sortEpochDay to entryBucketDone].orEmpty()
                             val habitIdx = bucketHabitIds.indexOf(habit.id)
                             val isHabitsTab = uiState.activeFilter == UpcomingFilter.HABITS
                             Surface(
@@ -702,7 +706,7 @@ fun UpcomingEventsScreen(
                                 color = colors.paperSurface,
                                 border = BorderStroke(
                                     1.dp,
-                                    customAccent?.copy(alpha = 0.55f) ?: colors.paperLine,
+                                    customAccent?.copy(alpha = if (isDarkTheme) 0.45f else 0.55f) ?: colors.paperLine,
                                 ),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -765,23 +769,26 @@ fun UpcomingEventsScreen(
                                 ""
                             }
 
-                            val customAccent = event.colorArgb?.let { Color(it) }
-                            val badgeFg = customAccent ?: colors.sakuraDeep
-                            val badgeBg = customAccent?.copy(alpha = 0.16f) ?: colors.sakuraSoft
+                            val customAccent = event.colorArgb?.let {
+                                ensureLegibleAccent(Color(it), colors.paperSurface, colors.paperElevated, isDarkTheme)
+                            }
+                            val badgeFg = colors.inkPrimary
+                            val badgeBg = customAccent?.copy(alpha = if (isDarkTheme) 0.22f else 0.16f) ?: colors.sakuraSoft
 
                             Surface(
                                 shape = MaterialTheme.shapes.large,
                                 color = colors.paperSurface,
                                 border = BorderStroke(
                                     1.dp,
-                                    customAccent?.copy(alpha = 0.55f) ?: colors.paperLine,
+                                    customAccent?.copy(alpha = if (isDarkTheme) 0.45f else 0.55f) ?: colors.paperLine,
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.large)
                                     .clickable { viewModel.onOpenEditEventEditor(event) },
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(14.dp),
+                                    modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
@@ -790,7 +797,7 @@ fun UpcomingEventsScreen(
                                             modifier = Modifier
                                                 .width(4.dp)
                                                 .height(34.dp)
-                                                .clip(RoundedCornerShape(4.dp))
+                                                .clip(MaterialTheme.shapes.extraSmall)
                                                 .background(customAccent),
                                         )
                                     }
@@ -805,6 +812,8 @@ fun UpcomingEventsScreen(
                                             text = event.title,
                                             style = MaterialTheme.typography.titleSmall,
                                             color = colors.inkPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         val displayCategory = event.categoryLabel.ifBlank {
                                             stringResource(id = R.string.special_day_default_category)
@@ -813,12 +822,16 @@ fun UpcomingEventsScreen(
                                             text = "$nextDateLabel • $displayCategory$repeatText",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.inkSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                     Text(
                                         text = badge,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = badgeFg,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier
                                             .clip(MaterialTheme.shapes.extraSmall)
                                             .background(badgeBg)
@@ -865,6 +878,7 @@ fun UpcomingEventsScreen(
                                 border = BorderStroke(1.dp, colors.alarmCoral.copy(alpha = 0.45f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.large)
                                     .clickable {
                                         onOpenDayClick(if (isOngoing) uiState.today.toEpochDay() else window.startEpochDay)
                                     },
@@ -885,20 +899,26 @@ fun UpcomingEventsScreen(
                                             text = stringResource(id = R.string.cycle_predicted_title),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = colors.inkPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             text = subtitleText,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.inkSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                     Text(
                                         text = badge,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = colors.alarmCoral,
+                                        color = colors.inkPrimary,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier
                                             .clip(MaterialTheme.shapes.extraSmall)
-                                            .background(colors.paperElevated)
+                                            .background(colors.alarmCoral.copy(alpha = 0.18f))
                                             .padding(horizontal = 8.dp, vertical = 3.dp),
                                     )
                                 }
@@ -909,117 +929,158 @@ fun UpcomingEventsScreen(
             }
 
             if (uiState.activeFilter == UpcomingFilter.HABITS && uiState.archivedHabits.isNotEmpty()) {
-                item(key = "archived_habits_header") {
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = colors.paperSurface,
-                        border = BorderStroke(1.dp, colors.paperLine),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showArchivedHabits = !showArchivedHabits },
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    id = R.string.habit_archived_section_title,
-                                    uiState.archivedHabits.size,
-                                ),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = colors.inkSecondary,
-                            )
-                            Text(
-                                text = stringResource(
-                                    id = if (showArchivedHabits) {
-                                        R.string.habit_archived_hide
-                                    } else {
-                                        R.string.habit_archived_show
-                                    },
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.sakuraDeep,
-                            )
-                        }
-                    }
-                }
-                if (showArchivedHabits) {
-                    items(
-                        items = uiState.archivedHabits,
-                        key = { "archived_habit_${it.id}" },
-                    ) { archivedHabit ->
+                item(key = "archived_habits_section") {
+                    val chevronRotation by animateFloatAsState(
+                        targetValue = if (showArchivedHabits) 180f else 0f,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "archived_habits_chevron",
+                    )
+                    val archivedStateDesc = stringResource(
+                        id = if (showArchivedHabits) {
+                            R.string.habit_archived_hide
+                        } else {
+                            R.string.habit_archived_show
+                        },
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Surface(
                             shape = MaterialTheme.shapes.large,
-                            color = colors.paperSurface.copy(alpha = 0.85f),
+                            color = colors.paperSurface,
                             border = BorderStroke(1.dp, colors.paperLine),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { viewModel.onOpenHabitDetail(archivedHabit.id) },
+                                .clip(MaterialTheme.shapes.large)
+                                .semantics {
+                                    stateDescription = archivedStateDesc
+                                }
+                                .clickable(role = Role.Button) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showArchivedHabits = !showArchivedHabits
+                                },
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(
+                                        id = R.string.habit_archived_section_title,
+                                        uiState.archivedHabits.size,
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.inkSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp),
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
                                     Text(
-                                        text = archivedHabit.title,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = colors.inkSecondary,
+                                        text = archivedStateDesc,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.sakuraDeep,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                        softWrap = false,
                                     )
-                                    val repeatLabel = if (archivedHabit.isFlexible) {
-                                        when (archivedHabit.frequencyMode) {
-                                            com.mewori.app.domain.model.HabitFrequencyMode.FLEXIBLE_WEEKLY ->
-                                                stringResource(
-                                                    id = R.string.habit_freq_weekly_short,
-                                                    archivedHabit.effectiveFrequencyTargetCount,
-                                                )
-                                            com.mewori.app.domain.model.HabitFrequencyMode.FLEXIBLE_MONTHLY ->
-                                                stringResource(
-                                                    id = R.string.habit_freq_monthly_short,
-                                                    archivedHabit.effectiveFrequencyTargetCount,
-                                                )
-                                            com.mewori.app.domain.model.HabitFrequencyMode.FIXED_SCHEDULE -> ""
-                                        }
-                                    } else {
-                                        repeatDisplayLabel(
-                                            archivedHabit.effectiveRepeatRule,
-                                            archivedHabit.selectedWeekdays,
-                                        )
-                                    }
-                                    if (repeatLabel.isNotEmpty()) {
-                                        Text(
-                                            text = repeatLabel,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colors.inkMuted,
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    onClick = { viewModel.onArchiveHabit(archivedHabit.id, archived = false) },
-                                ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Unarchive,
-                                        contentDescription = stringResource(id = R.string.habit_action_restore),
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
                                         tint = colors.sakuraDeep,
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .rotate(chevronRotation),
                                     )
                                 }
-                                IconButton(
-                                    onClick = { pendingDeleteHabitId = archivedHabit.id },
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = stringResource(id = R.string.action_delete),
-                                        tint = colors.inkMuted,
-                                    )
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = showArchivedHabits,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                uiState.archivedHabits.forEach { archivedHabit ->
+                                    Surface(
+                                        shape = MaterialTheme.shapes.large,
+                                        color = colors.paperSurface.copy(alpha = 0.85f),
+                                        border = BorderStroke(1.dp, colors.paperLine),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(MaterialTheme.shapes.large)
+                                            .clickable { viewModel.onOpenHabitDetail(archivedHabit.id) },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = archivedHabit.title,
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    color = colors.inkSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                val repeatLabel = if (archivedHabit.isFlexible) {
+                                                    when (archivedHabit.frequencyMode) {
+                                                        com.mewori.app.domain.model.HabitFrequencyMode.FLEXIBLE_WEEKLY ->
+                                                            stringResource(
+                                                                id = R.string.habit_freq_weekly_short,
+                                                                archivedHabit.effectiveFrequencyTargetCount,
+                                                            )
+                                                        com.mewori.app.domain.model.HabitFrequencyMode.FLEXIBLE_MONTHLY ->
+                                                            stringResource(
+                                                                id = R.string.habit_freq_monthly_short,
+                                                                archivedHabit.effectiveFrequencyTargetCount,
+                                                            )
+                                                        com.mewori.app.domain.model.HabitFrequencyMode.FIXED_SCHEDULE -> ""
+                                                    }
+                                                } else {
+                                                    repeatDisplayLabel(
+                                                        archivedHabit.effectiveRepeatRule,
+                                                        archivedHabit.selectedWeekdays,
+                                                    )
+                                                }
+                                                if (repeatLabel.isNotEmpty()) {
+                                                    Text(
+                                                        text = repeatLabel,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = colors.inkMuted,
+                                                    )
+                                                }
+                                            }
+                                            IconButton(
+                                                onClick = { viewModel.onArchiveHabit(archivedHabit.id, archived = false) },
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Unarchive,
+                                                    contentDescription = stringResource(id = R.string.habit_action_restore),
+                                                    tint = colors.sakuraDeep,
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { pendingDeleteHabitId = archivedHabit.id },
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.DeleteOutline,
+                                                    contentDescription = stringResource(id = R.string.action_delete),
+                                                    tint = colors.inkMuted,
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1253,8 +1314,9 @@ private fun CycleTrackerCard(
     onDeleteCycleLog: (Long) -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
+    val haptic = LocalHapticFeedback.current
     var editingLog by remember { mutableStateOf<CycleLog?>(null) }
-    var editingDuration by remember { androidx.compose.runtime.mutableIntStateOf(5) }
+    var editingDuration by remember { mutableIntStateOf(5) }
     val lastDateLabel = lastPeriodStartEpochDay?.let(dateFormatter)
         ?: stringResource(id = R.string.cycle_not_set)
 
@@ -1276,6 +1338,7 @@ private fun CycleTrackerCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f, fill = false),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.FavoriteBorder,
@@ -1286,6 +1349,9 @@ private fun CycleTrackerCard(
                         text = stringResource(id = R.string.cycle_card_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
                     )
                 }
 
@@ -1297,13 +1363,16 @@ private fun CycleTrackerCard(
                         CyclePhase.LUTEAL -> stringResource(id = R.string.cycle_phase_luteal)
                         CyclePhase.LATE -> stringResource(id = R.string.cycle_phase_late)
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = phaseLabel,
                         style = MaterialTheme.typography.labelSmall,
-                        color = colors.alarmCoral,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(colors.sakuraSoft)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(colors.alarmCoral.copy(alpha = 0.18f))
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
@@ -1359,14 +1428,19 @@ private fun CycleTrackerCard(
                             )
                         }
 
+                        val animatedCycleProgress by animateFloatAsState(
+                            targetValue = cycleStatus.progressFraction,
+                            animationSpec = tween(durationMillis = 300),
+                            label = "cycle_progress",
+                        )
                         LinearProgressIndicator(
-                            progress = { cycleStatus.progressFraction },
+                            progress = { animatedCycleProgress },
                             color = colors.alarmCoral,
                             trackColor = colors.sakuraSoft,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
-                                .clip(RoundedCornerShape(6.dp)),
+                                .clip(MaterialTheme.shapes.extraSmall),
                         )
 
                         val ovulationLabel = shortDateFormatter(cycleStatus.estimatedOvulationEpochDay)
@@ -1394,7 +1468,7 @@ private fun CycleTrackerCard(
                     shape = MaterialTheme.shapes.small,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.alarmCoral,
-                        contentColor = colors.paperElevated,
+                        contentColor = MaterialTheme.colorScheme.onError,
                     ),
                 ) {
                     Text(
@@ -1431,25 +1505,33 @@ private fun CycleTrackerCard(
                         .padding(end = 8.dp),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val canDecreaseCycle = cycleLengthDays > com.mewori.app.core.util.CycleCalculator.MIN_CYCLE_LENGTH_DAYS
+                    val canIncreaseCycle = cycleLengthDays < com.mewori.app.core.util.CycleCalculator.MAX_CYCLE_LENGTH_DAYS
                     IconButton(
-                        onClick = { onCycleLengthChange(cycleLengthDays - 1) },
-                        enabled = cycleLengthDays > com.mewori.app.core.util.CycleCalculator.MIN_CYCLE_LENGTH_DAYS,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onCycleLengthChange(cycleLengthDays - 1)
+                        },
+                        enabled = canDecreaseCycle,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Remove,
                             contentDescription = stringResource(id = R.string.cd_decrease),
-                            tint = colors.inkPrimary,
+                            tint = if (canDecreaseCycle) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.45f),
                             modifier = Modifier.size(16.dp),
                         )
                     }
                     IconButton(
-                        onClick = { onCycleLengthChange(cycleLengthDays + 1) },
-                        enabled = cycleLengthDays < com.mewori.app.core.util.CycleCalculator.MAX_CYCLE_LENGTH_DAYS,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onCycleLengthChange(cycleLengthDays + 1)
+                        },
+                        enabled = canIncreaseCycle,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = stringResource(id = R.string.cd_increase),
-                            tint = colors.inkPrimary,
+                            tint = if (canIncreaseCycle) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.45f),
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -1470,23 +1552,33 @@ private fun CycleTrackerCard(
                         .padding(end = 8.dp),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val canDecreaseDuration = periodDurationDays > 2
+                    val canIncreaseDuration = periodDurationDays < 10
                     IconButton(
-                        onClick = { onPeriodDurationChange(periodDurationDays - 1) },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPeriodDurationChange(periodDurationDays - 1)
+                        },
+                        enabled = canDecreaseDuration,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Remove,
                             contentDescription = stringResource(id = R.string.cd_decrease),
-                            tint = colors.inkPrimary,
+                            tint = if (canDecreaseDuration) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.45f),
                             modifier = Modifier.size(16.dp),
                         )
                     }
                     IconButton(
-                        onClick = { onPeriodDurationChange(periodDurationDays + 1) },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPeriodDurationChange(periodDurationDays + 1)
+                        },
+                        enabled = canIncreaseDuration,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = stringResource(id = R.string.cd_increase),
-                            tint = colors.inkPrimary,
+                            tint = if (canIncreaseDuration) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.45f),
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -1512,6 +1604,7 @@ private fun CycleTrackerCard(
                     text = stringResource(id = R.string.cycle_history_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.inkPrimary,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     cycleLogs.take(6).forEach { log ->
@@ -1587,6 +1680,7 @@ private fun CycleTrackerCard(
     editingLog?.let { targetLog ->
         AlertDialog(
             onDismissRequest = { editingLog = null },
+            shape = MaterialTheme.shapes.large,
             containerColor = colors.paperSurface,
             title = {
                 Text(
@@ -1616,22 +1710,32 @@ private fun CycleTrackerCard(
                             color = colors.inkPrimary,
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            val canDecreaseEdit = editingDuration > 2
+                            val canIncreaseEdit = editingDuration < 10
                             IconButton(
-                                onClick = { editingDuration = (editingDuration - 1).coerceIn(2, 10) },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    editingDuration = (editingDuration - 1).coerceIn(2, 10)
+                                },
+                                enabled = canDecreaseEdit,
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Remove,
                                     contentDescription = stringResource(id = R.string.cd_decrease),
-                                    tint = colors.inkPrimary,
+                                    tint = if (canDecreaseEdit) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.45f),
                                 )
                             }
                             IconButton(
-                                onClick = { editingDuration = (editingDuration + 1).coerceIn(2, 10) },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    editingDuration = (editingDuration + 1).coerceIn(2, 10)
+                                },
+                                enabled = canIncreaseEdit,
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
                                     contentDescription = stringResource(id = R.string.cd_increase),
-                                    tint = colors.inkPrimary,
+                                    tint = if (canIncreaseEdit) colors.inkPrimary else colors.inkMuted.copy(alpha = 0.45f),
                                 )
                             }
                         }
@@ -1646,7 +1750,7 @@ private fun CycleTrackerCard(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.alarmCoral,
-                        contentColor = colors.paperElevated,
+                        contentColor = MaterialTheme.colorScheme.onError,
                     ),
                 ) {
                     Text(text = stringResource(id = R.string.action_save))
@@ -1698,9 +1802,43 @@ private fun PlannedEventEditorDialog(
     var showDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
-    val initialTitle = remember(state.editingId, state.isVisible) { state.title }
-    val initialNotes = remember(state.editingId, state.isVisible) { state.notes }
-    val hasUnsavedText = state.title != initialTitle || state.notes != initialNotes
+    val initialSnapshot = remember(state.editingId, state.isVisible) {
+        listOf(
+            state.kind.name,
+            epochDay.toString(),
+            state.endEpochDay?.toString().orEmpty(),
+            state.title,
+            state.notes,
+            state.categoryLabel,
+            state.isCheckable.toString(),
+            state.repeatRule.name,
+            state.repeatDaysMask.toString(),
+            state.remindMe.toString(),
+            state.remindDaysBefore.toString(),
+            state.remindHour.toString(),
+            state.remindMinute.toString(),
+            state.soundUri.orEmpty(),
+            state.colorArgb?.toString().orEmpty(),
+        ).joinToString("\u001F")
+    }
+    val currentSnapshot = listOf(
+        state.kind.name,
+        epochDay.toString(),
+        state.endEpochDay?.toString().orEmpty(),
+        state.title,
+        state.notes,
+        state.categoryLabel,
+        state.isCheckable.toString(),
+        state.repeatRule.name,
+        state.repeatDaysMask.toString(),
+        state.remindMe.toString(),
+        state.remindDaysBefore.toString(),
+        state.remindHour.toString(),
+        state.remindMinute.toString(),
+        state.soundUri.orEmpty(),
+        state.colorArgb?.toString().orEmpty(),
+    ).joinToString("\u001F")
+    val hasUnsavedChanges = currentSnapshot != initialSnapshot
     var showDiscardConfirm by remember(state.editingId, state.isVisible) { mutableStateOf(false) }
     val soundPreviewPlayer = remember(context) { AlarmSoundPreviewPlayer(context) }
     var isPreviewPlaying by remember { mutableStateOf(false) }
@@ -1732,7 +1870,7 @@ private fun PlannedEventEditorDialog(
     }
 
     val requestDismiss = {
-        if (hasUnsavedText) {
+        if (hasUnsavedChanges) {
             showDiscardConfirm = true
         } else {
             onDismiss()
@@ -1792,8 +1930,8 @@ private fun PlannedEventEditorDialog(
                                 label = { Text(text = stringResource(id = labelRes)) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.sakuraSoft,
-                                    selectedLabelColor = colors.sakuraDeep,
-                                    selectedLeadingIconColor = colors.sakuraDeep,
+                                    selectedLabelColor = colors.inkPrimary,
+                                    selectedLeadingIconColor = colors.inkPrimary,
                                 ),
                             )
                         }
@@ -1819,7 +1957,7 @@ private fun PlannedEventEditorDialog(
                         )
                     }
 
-                    if (state.kind == PlannedEditorKind.SPECIAL_DAY) {
+                    AnimatedVisibility(visible = state.kind == PlannedEditorKind.SPECIAL_DAY) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1843,6 +1981,8 @@ private fun PlannedEventEditorDialog(
                                     text = endText,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(start = 6.dp),
                                 )
                             }
@@ -1851,7 +1991,7 @@ private fun PlannedEventEditorDialog(
                                     Text(
                                         text = stringResource(id = R.string.special_day_clear_end_date),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = colors.inkMuted,
+                                        color = colors.inkSecondary,
                                     )
                                 }
                             }
@@ -1925,12 +2065,19 @@ private fun PlannedEventEditorDialog(
                     )
                 }
 
-                if (state.kind == PlannedEditorKind.REMINDER) {
+                AnimatedVisibility(visible = state.kind == PlannedEditorKind.REMINDER) {
                     Surface(
                         shape = MaterialTheme.shapes.medium,
                         color = colors.paperElevated,
                         border = BorderStroke(1.dp, colors.paperLine),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .toggleable(
+                                value = state.isCheckable,
+                                role = Role.Switch,
+                                onValueChange = onCheckableChange,
+                            ),
                     ) {
                         Row(
                             modifier = Modifier
@@ -1953,9 +2100,9 @@ private fun PlannedEventEditorDialog(
                             }
                             Switch(
                                 checked = state.isCheckable,
-                                onCheckedChange = onCheckableChange,
+                                onCheckedChange = null,
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = colors.paperElevated,
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                     checkedTrackColor = colors.sakuraDeep,
                                 ),
                             )
@@ -1978,7 +2125,15 @@ private fun PlannedEventEditorDialog(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.small)
+                        .toggleable(
+                            value = state.remindMe,
+                            role = Role.Switch,
+                            onValueChange = onRemindMeChange,
+                        )
+                        .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -1992,18 +2147,22 @@ private fun PlannedEventEditorDialog(
                         ),
                         style = MaterialTheme.typography.bodyLarge,
                         color = colors.inkPrimary,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
                     )
                     Switch(
                         checked = state.remindMe,
-                        onCheckedChange = onRemindMeChange,
+                        onCheckedChange = null,
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.paperElevated,
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                             checkedTrackColor = colors.sakuraDeep,
                         ),
                     )
                 }
 
-                if (state.remindMe) {
+                AnimatedVisibility(visible = state.remindMe) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (state.kind == PlannedEditorKind.SPECIAL_DAY) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2021,7 +2180,7 @@ private fun PlannedEventEditorDialog(
                                     label = { Text(text = label) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.sakuraSoft,
-                                        selectedLabelColor = colors.sakuraDeep,
+                                        selectedLabelColor = colors.inkPrimary,
                                     ),
                                 )
                             }
@@ -2092,7 +2251,7 @@ private fun PlannedEventEditorDialog(
                                         Text(
                                             text = stringResource(id = R.string.task_editor_sound_reset),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = colors.inkMuted,
+                                            color = colors.inkSecondary,
                                         )
                                     }
                                 }
@@ -2158,6 +2317,7 @@ private fun PlannedEventEditorDialog(
                             }
                         }
                     }
+                    }
                 }
                 }
                 HorizontalDivider(color = colors.paperLine.copy(alpha = 0.7f))
@@ -2168,7 +2328,7 @@ private fun PlannedEventEditorDialog(
                 onClick = onSave,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.sakuraDeep,
-                    contentColor = colors.paperElevated,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
                 Text(text = stringResource(id = R.string.action_save))
@@ -2225,6 +2385,7 @@ private fun PlannedEventEditorDialog(
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
+            shape = MaterialTheme.shapes.large,
             containerColor = colors.paperSurface,
             title = { Text(text = stringResource(id = R.string.task_editor_pick_time_title)) },
             text = { TimePicker(state = timePickerState) },

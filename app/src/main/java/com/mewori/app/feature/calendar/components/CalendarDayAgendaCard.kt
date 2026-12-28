@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -55,8 +55,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -76,9 +81,9 @@ import com.mewori.app.domain.model.HabitType
 import com.mewori.app.domain.model.SpecialDay
 import com.mewori.app.domain.model.TaskItem
 import com.mewori.app.feature.calendar.SelectedDayAgenda
+import com.mewori.app.feature.dailypage.components.ensureLegibleAccent
 import com.mewori.app.ui.theme.MeworiThemeTokens
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 private val AGENDA_WHITESPACE_REGEX = Regex("\\s+")
 
@@ -141,9 +146,11 @@ fun CalendarDayAgendaCard(
                     Text(
                         text = stringResource(id = R.string.special_day_today),
                         style = MaterialTheme.typography.labelSmall,
-                        color = colors.sakuraDeep,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .background(colors.sakuraSoft)
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
@@ -172,6 +179,7 @@ fun CalendarDayAgendaCard(
                             text = stringResource(id = R.string.calendar_agenda_tasks_section),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.inkSecondary,
+                            modifier = Modifier.semantics { heading() },
                         )
                         agenda.tasks.forEach { task ->
                             AgendaTaskRow(
@@ -192,6 +200,7 @@ fun CalendarDayAgendaCard(
                             text = stringResource(id = R.string.upcoming_filter_habits),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.inkSecondary,
+                            modifier = Modifier.semantics { heading() },
                         )
                         agenda.habits.forEach { entry ->
                             AgendaHabitRow(
@@ -213,6 +222,7 @@ fun CalendarDayAgendaCard(
                             text = stringResource(id = R.string.calendar_agenda_reminders_events_section),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.inkSecondary,
+                            modifier = Modifier.semantics { heading() },
                         )
                         agenda.reminders.forEach { reminder ->
                             AgendaReminderRow(
@@ -324,7 +334,11 @@ private fun AgendaTaskRow(
     onOpenDay: () -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
-    val tintColor = task.colorArgb?.let { Color(it) } ?: colors.sakuraDeep
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
+    val haptic = LocalHapticFeedback.current
+    val tintColor = task.colorArgb?.let {
+        ensureLegibleAccent(Color(it), colors.paperSurface, colors.paperElevated, isDarkTheme)
+    } ?: colors.sakuraDeep
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -336,11 +350,14 @@ private fun AgendaTaskRow(
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(MaterialTheme.shapes.small)
                 .toggleable(
                     value = task.isCompleted,
                     role = Role.Checkbox,
-                    onValueChange = { onToggle() },
+                    onValueChange = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggle()
+                    },
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -372,8 +389,10 @@ private fun AgendaTaskRow(
                 text = time,
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.inkSecondary,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(colors.paperElevated)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
@@ -389,8 +408,12 @@ private fun AgendaHabitRow(
     onOpenDay: () -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
+    val haptic = LocalHapticFeedback.current
     val habit = entry.habit
-    val tintColor = habit.colorArgb?.let { Color(it) } ?: colors.sakuraDeep
+    val tintColor = habit.colorArgb?.let {
+        ensureLegibleAccent(Color(it), colors.paperSurface, colors.paperElevated, isDarkTheme)
+    } ?: colors.sakuraDeep
     val isDone = entry.isDone
     val isSkipped = entry.isSkipped
 
@@ -406,11 +429,14 @@ private fun AgendaHabitRow(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .toggleable(
                         value = isDone,
                         role = Role.Checkbox,
-                        onValueChange = { onToggleYesNo() },
+                        onValueChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggleYesNo()
+                        },
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -429,8 +455,11 @@ private fun AgendaHabitRow(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onIncrement),
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onIncrement()
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -479,15 +508,17 @@ private fun AgendaHabitRow(
             Text(
                 text = badgeText,
                 style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 color = when {
-                    isOverLimit -> colors.alarmCoral
+                    isOverLimit -> colors.inkPrimary
                     isDone -> tintColor
                     else -> colors.inkSecondary
                 },
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(
-                        if (isOverLimit) colors.alarmCoral.copy(alpha = 0.14f) else colors.paperElevated,
+                        if (isOverLimit) colors.alarmCoral.copy(alpha = 0.18f) else colors.paperElevated,
                     )
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
@@ -502,10 +533,15 @@ private fun AgendaReminderRow(
     onOpenDay: () -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
-    val tintColor = reminder.colorArgb?.let { Color(it) } ?: colors.sakuraDeep
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
+    val haptic = LocalHapticFeedback.current
+    val tintColor = reminder.colorArgb?.let {
+        ensureLegibleAccent(Color(it), colors.paperSurface, colors.paperElevated, isDarkTheme)
+    } ?: colors.sakuraDeep
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(MaterialTheme.shapes.small)
             .background(colors.paperElevated)
             .clickable(onClick = onOpenDay)
@@ -522,11 +558,14 @@ private fun AgendaReminderRow(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .toggleable(
                         value = reminder.isCompleted,
                         role = Role.Checkbox,
-                        onValueChange = { onToggle() },
+                        onValueChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggle()
+                        },
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -555,6 +594,8 @@ private fun AgendaReminderRow(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = tintColor,
+                maxLines = 1,
+                softWrap = false,
             )
         }
         Text(
@@ -584,10 +625,14 @@ private fun AgendaSpecialDayRow(
     onOpenDay: () -> Unit,
 ) {
     val colors = MeworiThemeTokens.colors
-    val tintColor = specialDay.colorArgb?.let { Color(it) } ?: colors.sparkleGold
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
+    val tintColor = specialDay.colorArgb?.let {
+        ensureLegibleAccent(Color(it), colors.paperSurface, colors.paperElevated, isDarkTheme)
+    } ?: colors.sparkleGold
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(MaterialTheme.shapes.small)
             .background(colors.paperElevated)
             .clickable(onClick = onOpenDay)
@@ -707,6 +752,7 @@ private fun AgendaDiarySnippetCard(
                 Text(
                     text = entry.mood.emoji,
                     style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
             } else {
                 Icon(
@@ -770,6 +816,7 @@ private fun QuickAddCalendarTaskDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
         containerColor = colors.paperSurface,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

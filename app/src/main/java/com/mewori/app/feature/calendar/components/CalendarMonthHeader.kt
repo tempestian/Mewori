@@ -1,10 +1,18 @@
 package com.mewori.app.feature.calendar.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -14,12 +22,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mewori.app.R
@@ -53,7 +63,8 @@ fun CalendarMonthHeader(
             onClick = onPreviousMonth,
             modifier = Modifier
                 .clip(CircleShape)
-                .background(colors.paperSurface),
+                .background(colors.paperSurface)
+                .border(1.dp, colors.paperLine, CircleShape),
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
@@ -77,19 +88,29 @@ fun CalendarMonthHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (showJumpToToday) {
-                Text(
-                    text = stringResource(id = R.string.calendar_today_pill),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.sakuraDeep,
-                    maxLines = 1,
-                    softWrap = false,
+            AnimatedVisibility(
+                visible = showJumpToToday,
+                enter = fadeIn() + scaleIn(initialScale = 0.85f),
+                exit = fadeOut() + scaleOut(targetScale = 0.85f),
+            ) {
+                Box(
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 36.dp)
                         .clip(MaterialTheme.shapes.small)
                         .background(colors.sakuraSoft)
-                        .clickable(onClick = onJumpToToday)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
+                        .clickable(role = Role.Button, onClick = onJumpToToday)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.calendar_today_pill),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
 
@@ -97,7 +118,8 @@ fun CalendarMonthHeader(
             onClick = onNextMonth,
             modifier = Modifier
                 .clip(CircleShape)
-                .background(colors.paperSurface),
+                .background(colors.paperSurface)
+                .border(1.dp, colors.paperLine, CircleShape),
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,

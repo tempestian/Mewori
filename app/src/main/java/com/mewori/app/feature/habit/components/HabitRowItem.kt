@@ -1,5 +1,7 @@
 package com.mewori.app.feature.habit.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -18,11 +20,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
@@ -48,7 +51,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +63,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -66,9 +73,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -113,6 +127,7 @@ fun HabitRowItem(
 ) {
     val colors = MeworiThemeTokens.colors
     val isDarkTheme = MeworiThemeTokens.isDarkTheme
+    val haptic = LocalHapticFeedback.current
     val habit = entry.habit
     var showMenu by remember { mutableStateOf(false) }
     var showValueDialog by rememberSaveable { mutableStateOf(false) }
@@ -158,7 +173,7 @@ fun HabitRowItem(
                 modifier = Modifier
                     .width(4.dp)
                     .height(28.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(customAccent),
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -170,26 +185,42 @@ fun HabitRowItem(
                 isSkipped = isSkipped,
                 accentColor = effectiveAccent,
                 accentSoftColor = effectiveSoft,
-                onToggle = { if (!readOnly) onToggleYesNo() },
+                habitTitle = habit.title,
+                onToggle = {
+                    if (!readOnly) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleYesNo()
+                    }
+                },
             )
             Spacer(modifier = Modifier.width(4.dp))
         } else {
+            val countableToggleCd = if (isDone) {
+                "${habit.title}, ${stringResource(id = R.string.habit_action_clear_status)}"
+            } else {
+                "${habit.title}, ${stringResource(id = R.string.habit_status_done)}"
+            }
+            val countableStateDesc = when {
+                isOverLimit -> stringResource(id = R.string.habit_status_over_limit)
+                isSkipped -> stringResource(id = R.string.habit_status_skipped)
+                else -> null
+            }
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(
-                        when {
-                            isOverLimit -> colors.alarmCoral
-                            isDone -> effectiveAccent
-                            else -> effectiveSoft
-                        },
-                    )
+                    .size(48.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .semantics {
+                        contentDescription = countableToggleCd
+                        if (countableStateDesc != null) {
+                            stateDescription = countableStateDesc
+                        }
+                    }
                     .toggleable(
                         value = isDone,
                         enabled = !readOnly,
                         role = Role.Checkbox,
                         onValueChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             if (isDone) {
                                 onSetStatus(HabitLogStatus.NOT_DONE, null)
                             } else {
@@ -199,16 +230,32 @@ fun HabitRowItem(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = if (isDone) Icons.Outlined.CheckCircle else Icons.Outlined.Repeat,
-                    contentDescription = stringResource(
-                        id = if (isDone) R.string.habit_action_clear_status else R.string.habit_status_done,
-                    ),
-                    tint = if (isDone || isOverLimit) colors.paperElevated else effectiveAccent,
-                    modifier = Modifier.size(18.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(
+                            when {
+                                isOverLimit -> colors.alarmCoral
+                                isDone -> effectiveAccent
+                                else -> effectiveSoft
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (isDone) Icons.Outlined.CheckCircle else Icons.Outlined.Repeat,
+                        contentDescription = null,
+                        tint = when {
+                            isOverLimit -> MaterialTheme.colorScheme.onError
+                            isDone -> MaterialTheme.colorScheme.onPrimary
+                            else -> effectiveAccent
+                        },
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(4.dp))
         }
 
         Column(
@@ -240,97 +287,135 @@ fun HabitRowItem(
             }
 
             if (habit.habitType == HabitType.COUNTABLE && !isSkipped) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = colors.paperElevated,
-                        border = BorderStroke(1.dp, colors.paperLine),
+                    val canDecrement = !readOnly && entry.currentValue > 0.0
+                    Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(48.dp)
+                            .clip(MaterialTheme.shapes.small)
                             .alpha(if (readOnly) 0.45f else 1f)
-                            .clickable(enabled = !readOnly && entry.currentValue > 0.0) {
+                            .clickable(
+                                enabled = canDecrement,
+                                role = Role.Button,
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onAdjustCount(-habit.effectiveStepValue)
                             },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Remove,
-                                contentDescription = stringResource(id = R.string.habit_decrement),
-                                tint = if (!readOnly && entry.currentValue > 0.0) colors.inkPrimary else colors.inkMuted,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = when {
-                            isOverLimit -> colors.alarmCoral.copy(alpha = 0.16f)
-                            isDone -> effectiveSoft
-                            else -> colors.paperElevated
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            when {
-                                isOverLimit -> colors.alarmCoral
-                                isDone -> effectiveAccent
-                                else -> colors.paperLine
-                            },
-                        ),
-                        modifier = Modifier.clickable(enabled = !readOnly) { showValueDialog = true },
-                    ) {
-                        val valueLabel = buildString {
-                            append(HabitItem.formatValue(entry.currentValue))
-                            append(if (habit.targetType == HabitTargetType.AT_MOST) " / ≤" else " / ")
-                            append(HabitItem.formatValue(habit.effectiveTargetValue))
-                            if (habit.unit.isNotBlank()) {
-                                append(" ")
-                                append(habit.unit)
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = colors.paperElevated,
+                            border = BorderStroke(1.dp, colors.paperLine),
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Remove,
+                                    contentDescription = stringResource(id = R.string.habit_decrement),
+                                    tint = if (canDecrement) colors.inkPrimary else colors.inkMuted,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                         }
-                        Text(
-                            text = valueLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = when {
-                                isOverLimit -> colors.alarmCoral
-                                isDone -> effectiveAccent
-                                else -> colors.inkPrimary
-                            },
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = effectiveSoft,
-                        border = BorderStroke(1.dp, effectiveAccent.copy(alpha = 0.45f)),
+                    Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .alpha(if (readOnly) 0.45f else 1f)
-                            .clickable(enabled = !readOnly) { onAdjustCount(habit.effectiveStepValue) },
+                            .weight(1f, fill = false)
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(
+                                enabled = !readOnly,
+                                role = Role.Button,
+                            ) { showValueDialog = true },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = stringResource(id = R.string.habit_increment),
-                                tint = effectiveAccent,
-                                modifier = Modifier.size(18.dp),
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = when {
+                                isOverLimit -> colors.alarmCoral.copy(alpha = 0.18f)
+                                isDone -> effectiveSoft
+                                else -> colors.paperElevated
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                when {
+                                    isOverLimit -> colors.alarmCoral
+                                    isDone -> effectiveAccent
+                                    else -> colors.paperLine
+                                },
+                            ),
+                        ) {
+                            val valueLabel = buildString {
+                                append(HabitItem.formatValue(entry.currentValue))
+                                append(if (habit.targetType == HabitTargetType.AT_MOST) " / ≤" else " / ")
+                                append(HabitItem.formatValue(habit.effectiveTargetValue))
+                                if (habit.unit.isNotBlank()) {
+                                    append(" ")
+                                    append(habit.unit)
+                                }
+                            }
+                            Text(
+                                text = valueLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = colors.inkPrimary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .alpha(if (readOnly) 0.45f else 1f)
+                            .clickable(
+                                enabled = !readOnly,
+                                role = Role.Button,
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onAdjustCount(habit.effectiveStepValue)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = effectiveSoft,
+                            border = BorderStroke(1.dp, effectiveAccent.copy(alpha = 0.45f)),
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = stringResource(id = R.string.habit_increment),
+                                    tint = effectiveAccent,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
+                val animatedProgress by animateFloatAsState(
+                    targetValue = entry.progressFraction,
+                    animationSpec = tween(durationMillis = 280),
+                    label = "habit_row_progress",
+                )
                 LinearProgressIndicator(
-                    progress = { entry.progressFraction },
+                    progress = { animatedProgress },
                     modifier = Modifier
                         .fillMaxWidth(0.85f)
                         .height(4.dp)
-                        .clip(RoundedCornerShape(4.dp)),
+                        .clip(MaterialTheme.shapes.extraSmall),
                     color = if (isOverLimit) colors.alarmCoral else effectiveAccent,
                     trackColor = colors.paperLine,
                 )
@@ -374,7 +459,9 @@ fun HabitRowItem(
                 Text(
                     text = stringResource(id = R.string.habit_badge_label),
                     style = MaterialTheme.typography.labelSmall,
-                    color = effectiveAccent,
+                    color = colors.inkPrimary,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
                         .clip(MaterialTheme.shapes.extraSmall)
                         .background(effectiveSoft)
@@ -385,7 +472,9 @@ fun HabitRowItem(
                     Text(
                         text = dateBadgeLabel,
                         style = MaterialTheme.typography.labelSmall,
-                        color = effectiveAccent,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier
                             .clip(MaterialTheme.shapes.extraSmall)
                             .background(effectiveSoft)
@@ -408,7 +497,9 @@ fun HabitRowItem(
                         text = periodLabel,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (metPeriod) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (metPeriod) effectiveAccent else colors.inkSecondary,
+                        color = if (metPeriod) colors.inkPrimary else colors.inkSecondary,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier
                             .clip(MaterialTheme.shapes.extraSmall)
                             .background(if (metPeriod) effectiveSoft else colors.paperElevated)
@@ -443,7 +534,9 @@ fun HabitRowItem(
                     Text(
                         text = entry.customStateLabel!!,
                         style = MaterialTheme.typography.labelSmall,
-                        color = effectiveAccent,
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .clip(MaterialTheme.shapes.extraSmall)
                             .background(effectiveSoft)
@@ -463,13 +556,15 @@ fun HabitRowItem(
                         Icon(
                             imageVector = Icons.Outlined.Alarm,
                             contentDescription = null,
-                            tint = effectiveAccent,
+                            tint = colors.inkPrimary,
                             modifier = Modifier.size(12.dp),
                         )
                         Text(
                             text = alarmTime,
                             style = MaterialTheme.typography.labelSmall,
-                            color = effectiveAccent,
+                            color = colors.inkPrimary,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
@@ -675,12 +770,25 @@ internal fun HabitStatusCheckBox(
     accentSoftColor: Color,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    habitTitle: String = "",
 ) {
     val colors = MeworiThemeTokens.colors
+    val toggleCd = if (habitTitle.isNotBlank()) {
+        "$habitTitle, ${stringResource(id = R.string.cd_toggle_task_done)}"
+    } else {
+        stringResource(id = R.string.cd_toggle_task_done)
+    }
+    val skippedState = if (isSkipped) stringResource(id = R.string.habit_status_skipped) else null
     Box(
         modifier = modifier
             .size(48.dp)
             .clip(MaterialTheme.shapes.small)
+            .semantics {
+                contentDescription = toggleCd
+                if (skippedState != null) {
+                    stateDescription = skippedState
+                }
+            }
             .toggleable(
                 value = isDone,
                 role = Role.Checkbox,
@@ -767,11 +875,20 @@ fun HabitValueInputDialog(
     var text by rememberSaveable(currentValue) {
         mutableStateOf(if (currentValue > 0.0) HabitItem.formatValue(currentValue) else "")
     }
+    val focusRequester = remember { FocusRequester() }
     val parsedOrNull = if (text.isEmpty()) 0.0 else text.toDoubleOrNull()?.takeIf {
         it.isFinite() && it >= 0.0 && it <= HabitItem.MAX_COUNTABLE_VALUE
     }
+    fun submitIfValid() {
+        val valueToSave = parsedOrNull ?: return
+        onConfirm(valueToSave.coerceIn(0.0, HabitItem.MAX_COUNTABLE_VALUE))
+    }
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
         containerColor = colors.paperSurface,
         title = {
             Text(
@@ -810,24 +927,27 @@ fun HabitValueInputDialog(
                     },
                     label = { Text(text = unit.ifBlank { stringResource(id = R.string.habit_value_label) }) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { submitIfValid() }),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = colors.sakuraDeep,
                         unfocusedBorderColor = colors.paperLine,
                         focusedContainerColor = colors.paperElevated,
                         unfocusedContainerColor = colors.paperElevated,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
                 )
             }
         },
         confirmButton = {
             TextButton(
                 enabled = parsedOrNull != null,
-                onClick = {
-                    val valueToSave = parsedOrNull ?: return@TextButton
-                    onConfirm(valueToSave.coerceIn(0.0, HabitItem.MAX_COUNTABLE_VALUE))
-                },
+                onClick = { submitIfValid() },
             ) {
                 Text(
                     text = stringResource(id = R.string.action_save),
@@ -853,9 +973,24 @@ private fun RecentSevenDayStrip(
 ) {
     val colors = MeworiThemeTokens.colors
     val locale = androidx.compose.ui.text.intl.Locale.current.platformLocale
+    val doneCount = remember(days) { days.count { it.isDone } }
+    val skippedCount = remember(days) { days.count { it.status == HabitLogStatus.SKIPPED } }
+    val doneLabel = stringResource(id = R.string.habit_status_done)
+    val skippedLabel = stringResource(id = R.string.habit_status_skipped)
+    val stripSummary = remember(doneCount, skippedCount, days.size, doneLabel, skippedLabel) {
+        buildString {
+            append("$doneLabel: $doneCount/${days.size}")
+            if (skippedCount > 0) {
+                append(", $skippedLabel: $skippedCount")
+            }
+        }
+    }
     Row(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = stripSummary
+        },
     ) {
         days.forEach { day ->
             val letter = remember(day.epochDay, locale) {
@@ -866,6 +1001,7 @@ private fun RecentSevenDayStrip(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.clearAndSetSemantics {},
             ) {
                 Text(
                     text = letter,

@@ -1,8 +1,14 @@
 package com.mewori.app.feature.habit.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -23,6 +31,7 @@ import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
@@ -40,7 +49,6 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SheetValue
@@ -50,6 +58,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -61,8 +70,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mewori.app.R
 import com.mewori.app.core.util.LocalCalendarSystem
@@ -167,6 +181,7 @@ fun HabitEditorBottomSheet(
     if (!state.isVisible) return
 
     val colors = MeworiThemeTokens.colors
+    val haptic = LocalHapticFeedback.current
     val initialSnapshotKey = rememberSaveable(state.editingHabitId, state.isVisible) {
         state.snapshotKey()
     }
@@ -206,7 +221,7 @@ fun HabitEditorBottomSheet(
         onDismissRequest = requestDismiss,
         sheetState = sheetState,
         containerColor = colors.paperSurface,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier
@@ -250,8 +265,8 @@ fun HabitEditorBottomSheet(
                         label = { Text(text = stringResource(id = R.string.habit_type_yes_no)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = colors.sakuraSoft,
-                            selectedLabelColor = colors.sakuraDeep,
-                            selectedLeadingIconColor = colors.sakuraDeep,
+                            selectedLabelColor = colors.inkPrimary,
+                            selectedLeadingIconColor = colors.inkPrimary,
                         ),
                     )
                     FilterChip(
@@ -267,8 +282,8 @@ fun HabitEditorBottomSheet(
                         label = { Text(text = stringResource(id = R.string.habit_type_countable)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = colors.sakuraSoft,
-                            selectedLabelColor = colors.sakuraDeep,
-                            selectedLeadingIconColor = colors.sakuraDeep,
+                            selectedLabelColor = colors.inkPrimary,
+                            selectedLeadingIconColor = colors.inkPrimary,
                         ),
                     )
                 }
@@ -295,70 +310,76 @@ fun HabitEditorBottomSheet(
                     ),
                 )
 
-                if (state.habitType == HabitType.COUNTABLE) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        FilterChip(
-                            selected = state.targetType == HabitTargetType.AT_LEAST,
-                            onClick = { onStateChange(state.copy(targetType = HabitTargetType.AT_LEAST)) },
-                            label = { Text(text = stringResource(id = R.string.habit_target_at_least)) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colors.sakuraSoft,
-                                selectedLabelColor = colors.sakuraDeep,
-                            ),
-                        )
-                        FilterChip(
-                            selected = state.targetType == HabitTargetType.AT_MOST,
-                            onClick = { onStateChange(state.copy(targetType = HabitTargetType.AT_MOST)) },
-                            label = { Text(text = stringResource(id = R.string.habit_target_at_most)) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colors.sakuraSoft,
-                                selectedLabelColor = colors.sakuraDeep,
-                            ),
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedTextField(
-                            value = state.targetText,
-                            onValueChange = { raw ->
-                                val cleaned = raw.replace(',', '.')
-                                if (cleaned.isEmpty() || (cleaned.length <= 10 && cleaned.matches(Regex("^\\d{0,7}(\\.\\d{0,2})?$")))) {
-                                    onStateChange(state.copy(targetText = cleaned, targetError = false))
-                                }
-                            },
-                            label = { Text(text = stringResource(id = R.string.habit_target_label)) },
-                            isError = state.targetError,
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.weight(1f),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = colors.sakuraDeep,
-                                unfocusedBorderColor = colors.paperLine,
-                                focusedContainerColor = colors.paperElevated,
-                                unfocusedContainerColor = colors.paperElevated,
-                            ),
-                        )
-                        OutlinedTextField(
-                            value = state.unit,
-                            onValueChange = { onStateChange(state.copy(unit = it)) },
-                            label = { Text(text = stringResource(id = R.string.habit_unit_label)) },
-                            placeholder = { Text(text = stringResource(id = R.string.habit_unit_hint)) },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.weight(1.2f),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = colors.sakuraDeep,
-                                unfocusedBorderColor = colors.paperLine,
-                                focusedContainerColor = colors.paperElevated,
-                                unfocusedContainerColor = colors.paperElevated,
-                            ),
-                        )
+                AnimatedVisibility(
+                    visible = state.habitType == HabitType.COUNTABLE,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            FilterChip(
+                                selected = state.targetType == HabitTargetType.AT_LEAST,
+                                onClick = { onStateChange(state.copy(targetType = HabitTargetType.AT_LEAST)) },
+                                label = { Text(text = stringResource(id = R.string.habit_target_at_least)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = colors.sakuraSoft,
+                                    selectedLabelColor = colors.inkPrimary,
+                                ),
+                            )
+                            FilterChip(
+                                selected = state.targetType == HabitTargetType.AT_MOST,
+                                onClick = { onStateChange(state.copy(targetType = HabitTargetType.AT_MOST)) },
+                                label = { Text(text = stringResource(id = R.string.habit_target_at_most)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = colors.sakuraSoft,
+                                    selectedLabelColor = colors.inkPrimary,
+                                ),
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = state.targetText,
+                                onValueChange = { raw ->
+                                    val cleaned = raw.replace(',', '.')
+                                    if (cleaned.isEmpty() || (cleaned.length <= 10 && cleaned.matches(Regex("^\\d{0,7}(\\.\\d{0,2})?$")))) {
+                                        onStateChange(state.copy(targetText = cleaned, targetError = false))
+                                    }
+                                },
+                                label = { Text(text = stringResource(id = R.string.habit_target_label)) },
+                                isError = state.targetError,
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.weight(1f),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = colors.sakuraDeep,
+                                    unfocusedBorderColor = colors.paperLine,
+                                    focusedContainerColor = colors.paperElevated,
+                                    unfocusedContainerColor = colors.paperElevated,
+                                ),
+                            )
+                            OutlinedTextField(
+                                value = state.unit,
+                                onValueChange = { onStateChange(state.copy(unit = it)) },
+                                label = { Text(text = stringResource(id = R.string.habit_unit_label)) },
+                                placeholder = { Text(text = stringResource(id = R.string.habit_unit_hint)) },
+                                singleLine = true,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.weight(1.2f),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = colors.sakuraDeep,
+                                    unfocusedBorderColor = colors.paperLine,
+                                    focusedContainerColor = colors.paperElevated,
+                                    unfocusedContainerColor = colors.paperElevated,
+                                ),
+                            )
+                        }
                         OutlinedTextField(
                             value = state.stepText,
                             onValueChange = { raw ->
@@ -371,7 +392,7 @@ fun HabitEditorBottomSheet(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.weight(0.8f),
+                            modifier = Modifier.fillMaxWidth(0.55f),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = colors.sakuraDeep,
                                 unfocusedBorderColor = colors.paperLine,
@@ -411,16 +432,20 @@ fun HabitEditorBottomSheet(
                     border = BorderStroke(1.dp, colors.paperLine),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
                         .clickable { showStartDatePicker = true },
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.CalendarMonth,
@@ -432,6 +457,8 @@ fun HabitEditorBottomSheet(
                                 text = stringResource(id = R.string.habit_start_date_label),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Text(
@@ -442,6 +469,8 @@ fun HabitEditorBottomSheet(
                             ),
                             style = MaterialTheme.typography.labelLarge,
                             color = colors.sakuraDeep,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
@@ -467,7 +496,7 @@ fun HabitEditorBottomSheet(
                             label = { Text(text = stringResource(id = R.string.habit_freq_fixed)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.sakuraSoft,
-                                selectedLabelColor = colors.sakuraDeep,
+                                selectedLabelColor = colors.inkPrimary,
                             ),
                         )
                         FilterChip(
@@ -483,7 +512,7 @@ fun HabitEditorBottomSheet(
                             label = { Text(text = stringResource(id = R.string.habit_freq_times_per_week)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.sakuraSoft,
-                                selectedLabelColor = colors.sakuraDeep,
+                                selectedLabelColor = colors.inkPrimary,
                             ),
                         )
                         FilterChip(
@@ -499,12 +528,16 @@ fun HabitEditorBottomSheet(
                             label = { Text(text = stringResource(id = R.string.habit_freq_times_per_month)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.sakuraSoft,
-                                selectedLabelColor = colors.sakuraDeep,
+                                selectedLabelColor = colors.inkPrimary,
                             ),
                         )
                     }
 
-                    if (state.frequencyMode == HabitFrequencyMode.FIXED_SCHEDULE) {
+                    AnimatedVisibility(
+                        visible = state.frequencyMode == HabitFrequencyMode.FIXED_SCHEDULE,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut(),
+                    ) {
                         val effectiveMask = SpecialDay.effectiveRepeatDaysMask(
                             repeatRule = state.repeatRule,
                             repeatDaysMask = state.repeatDaysMask,
@@ -534,7 +567,12 @@ fun HabitEditorBottomSheet(
                             allowNone = false,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                    } else {
+                    }
+                    AnimatedVisibility(
+                        visible = state.frequencyMode != HabitFrequencyMode.FIXED_SCHEDULE,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut(),
+                    ) {
                         val maxCount = if (state.frequencyMode == HabitFrequencyMode.FLEXIBLE_WEEKLY) 7 else 31
                         Surface(
                             shape = MaterialTheme.shapes.medium,
@@ -545,7 +583,7 @@ fun HabitEditorBottomSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -560,13 +598,17 @@ fun HabitEditorBottomSheet(
                                     ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.inkPrimary,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp),
                                 )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     IconButton(
                                         onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             val next = (state.frequencyTargetCount - 1).coerceAtLeast(1)
                                             onStateChange(state.copy(frequencyTargetCount = next))
                                         },
@@ -584,6 +626,7 @@ fun HabitEditorBottomSheet(
                                     )
                                     IconButton(
                                         onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             val next = (state.frequencyTargetCount + 1).coerceAtMost(maxCount)
                                             onStateChange(state.copy(frequencyTargetCount = next))
                                         },
@@ -668,12 +711,12 @@ fun HabitEditorBottomSheet(
                                             )
                                         },
                                         trailingIcon = {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Close,
-                                                contentDescription = stringResource(id = R.string.action_delete),
+                                            Box(
                                                 modifier = Modifier
-                                                    .size(16.dp)
-                                                    .clickable {
+                                                    .minimumInteractiveComponentSize()
+                                                    .size(32.dp)
+                                                    .clip(MaterialTheme.shapes.small)
+                                                    .clickable(role = Role.Button) {
                                                         onStateChange(
                                                             state.copy(
                                                                 customStates = state.customStates.filterNot {
@@ -682,11 +725,19 @@ fun HabitEditorBottomSheet(
                                                             ),
                                                         )
                                                     },
-                                            )
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Close,
+                                                    contentDescription = stringResource(id = R.string.action_delete),
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
                                         },
                                         colors = InputChipDefaults.inputChipColors(
                                             selectedContainerColor = colors.sakuraSoft,
-                                            selectedLabelColor = colors.sakuraDeep,
+                                            selectedLabelColor = colors.inkPrimary,
+                                            selectedTrailingIconColor = colors.inkPrimary,
                                         ),
                                     )
                                 }
@@ -738,7 +789,15 @@ fun HabitEditorBottomSheet(
                             }
                         }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.small)
+                                .toggleable(
+                                    value = newCustomStateCountsAsDone,
+                                    role = Role.Switch,
+                                    onValueChange = { newCustomStateCountsAsDone = it },
+                                )
+                                .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -746,12 +805,15 @@ fun HabitEditorBottomSheet(
                                 text = stringResource(id = R.string.habit_custom_state_counts_as_done),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.inkSecondary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
                             )
                             Switch(
                                 checked = newCustomStateCountsAsDone,
-                                onCheckedChange = { newCustomStateCountsAsDone = it },
+                                onCheckedChange = null,
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = colors.paperElevated,
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                     checkedTrackColor = colors.sakuraDeep,
                                 ),
                             )
@@ -768,11 +830,24 @@ fun HabitEditorBottomSheet(
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.small)
+                                .toggleable(
+                                    value = state.alarmEnabled,
+                                    role = Role.Switch,
+                                    onValueChange = { onStateChange(state.copy(alarmEnabled = it)) },
+                                )
+                                .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
+                            ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Alarm,
                                     contentDescription = null,
@@ -783,45 +858,59 @@ fun HabitEditorBottomSheet(
                                     text = stringResource(id = R.string.task_editor_alarm_toggle),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = colors.inkPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             Switch(
                                 checked = state.alarmEnabled,
-                                onCheckedChange = { onStateChange(state.copy(alarmEnabled = it)) },
+                                onCheckedChange = null,
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = colors.paperElevated,
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                     checkedTrackColor = colors.sakuraDeep,
                                 ),
                             )
                         }
-                        if (state.alarmEnabled) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = colors.sakuraSoft,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showTimePicker = true },
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                        AnimatedVisibility(
+                            visible = state.alarmEnabled,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            Column {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = colors.sakuraSoft,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(MaterialTheme.shapes.small)
+                                        .clickable { showTimePicker = true },
                                 ) {
-                                    Text(
-                                        text = stringResource(id = R.string.task_editor_alarm_time_label),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.inkPrimary,
-                                    )
-                                    Text(
-                                        text = MeworiDateFormatter.formatTime(
-                                            hour = state.alarmHour,
-                                            minute = state.alarmMinute,
-                                            use24Hour = LocalUse24HourTime.current,
-                                        ),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = colors.sakuraDeep,
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = stringResource(id = R.string.task_editor_alarm_time_label),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colors.inkPrimary,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 8.dp),
+                                        )
+                                        Text(
+                                            text = MeworiDateFormatter.formatTime(
+                                                hour = state.alarmHour,
+                                                minute = state.alarmMinute,
+                                                use24Hour = LocalUse24HourTime.current,
+                                            ),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = colors.inkPrimary,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -833,18 +922,21 @@ fun HabitEditorBottomSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onDeleteClick != null && state.editingHabitId != null) {
-                    OutlinedButton(
-                        onClick = { showDeleteConfirm = true },
-                        border = BorderStroke(1.dp, colors.alarmCoral),
-                        shape = MaterialTheme.shapes.medium,
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            showDeleteConfirm = true
+                        },
                     ) {
-                        Text(
-                            text = stringResource(id = R.string.action_delete),
-                            color = colors.alarmCoral,
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = stringResource(id = R.string.action_delete),
+                            tint = colors.alarmCoral,
                         )
                     }
                 }
@@ -853,6 +945,8 @@ fun HabitEditorBottomSheet(
                     Text(
                         text = stringResource(id = R.string.action_cancel),
                         color = colors.inkSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Button(
@@ -860,10 +954,14 @@ fun HabitEditorBottomSheet(
                     shape = MaterialTheme.shapes.medium,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.sakuraDeep,
-                        contentColor = colors.paperElevated,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
-                    Text(text = stringResource(id = R.string.action_save))
+                    Text(
+                        text = stringResource(id = R.string.action_save),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -877,6 +975,7 @@ fun HabitEditorBottomSheet(
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
+            shape = MaterialTheme.shapes.large,
             containerColor = colors.paperSurface,
             confirmButton = {
                 TextButton(

@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
@@ -41,6 +44,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,8 +61,17 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -101,6 +114,7 @@ fun HabitDetailBottomSheet(
 ) {
     val colors = MeworiThemeTokens.colors
     val isDarkTheme = MeworiThemeTokens.isDarkTheme
+    val haptic = LocalHapticFeedback.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val customAccent = habit.colorArgb?.let {
         ensureLegibleAccent(
@@ -130,6 +144,11 @@ fun HabitDetailBottomSheet(
         selectedCell?.isOverLimit == true
     }
     var noteDraft by rememberSaveable(selectedDayEpoch, persistedNote) { mutableStateOf(persistedNote) }
+    val flushDirtyNote = {
+        if (!readOnly && noteDraft.trim() != persistedNote.trim()) {
+            onSaveNoteForDay(selectedDayEpoch, noteDraft)
+        }
+    }
 
     val locale = androidx.compose.ui.text.intl.Locale.current.platformLocale
     val calendarSystem = LocalCalendarSystem.current
@@ -178,10 +197,13 @@ fun HabitDetailBottomSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            flushDirtyNote()
+            onDismiss()
+        },
         sheetState = sheetState,
         containerColor = colors.paperSurface,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier
@@ -246,7 +268,10 @@ fun HabitDetailBottomSheet(
                                 )
                             }
                         }
-                        IconButton(onClick = onEditClick) {
+                        IconButton(onClick = {
+                            flushDirtyNote()
+                            onEditClick()
+                        }) {
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
                                 contentDescription = stringResource(id = R.string.habit_action_edit),
@@ -257,35 +282,42 @@ fun HabitDetailBottomSheet(
                 }
             }
 
-            // Key metric cards
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                HabitMetricCard(
-                    label = stringResource(id = R.string.habit_stat_current_streak),
-                    value = "${stats.currentStreak}",
-                    accent = effectiveAccent,
-                    modifier = Modifier.weight(1f),
-                )
-                HabitMetricCard(
-                    label = stringResource(id = R.string.habit_stat_best_streak),
-                    value = "${stats.bestStreak}",
-                    accent = effectiveAccent,
-                    modifier = Modifier.weight(1f),
-                )
-                HabitMetricCard(
-                    label = stringResource(id = R.string.habit_stat_rate_30d),
-                    value = "${(stats.completionRate30d * 100f).roundToInt()}%",
-                    accent = effectiveAccent,
-                    modifier = Modifier.weight(1f),
-                )
-                HabitMetricCard(
-                    label = stringResource(id = R.string.habit_stat_total_done),
-                    value = "${stats.totalDoneCount}",
-                    accent = effectiveAccent,
-                    modifier = Modifier.weight(1f),
-                )
+            // Key metric cards (2x2 grid for DE/RU/AR label legibility)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    HabitMetricCard(
+                        label = stringResource(id = R.string.habit_stat_current_streak),
+                        value = "${stats.currentStreak}",
+                        accent = effectiveAccent,
+                        modifier = Modifier.weight(1f),
+                    )
+                    HabitMetricCard(
+                        label = stringResource(id = R.string.habit_stat_best_streak),
+                        value = "${stats.bestStreak}",
+                        accent = effectiveAccent,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    HabitMetricCard(
+                        label = stringResource(id = R.string.habit_stat_rate_30d),
+                        value = "${(stats.completionRate30d * 100f).roundToInt()}%",
+                        accent = effectiveAccent,
+                        modifier = Modifier.weight(1f),
+                    )
+                    HabitMetricCard(
+                        label = stringResource(id = R.string.habit_stat_total_done),
+                        value = "${stats.totalDoneCount}",
+                        accent = effectiveAccent,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
 
             if (habit.habitType == HabitType.COUNTABLE) {
@@ -329,12 +361,13 @@ fun HabitDetailBottomSheet(
                             text = stringResource(id = R.string.habit_history_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = colors.inkPrimary,
+                            modifier = Modifier.semantics { heading() },
                         )
                         if (!readOnly) {
                             Text(
                                 text = stringResource(id = R.string.habit_history_tap_hint),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.inkMuted,
+                                color = colors.inkSecondary,
                             )
                         }
                     }
@@ -345,14 +378,23 @@ fun HabitDetailBottomSheet(
                     ) {
                         orderedWeekdays.forEach { day ->
                             Text(
-                                text = day.getDisplayName(TextStyle.NARROW, locale),
+                                text = MeworiDateFormatter.formatWeekdayCompact(day, locale),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.inkMuted,
+                                color = colors.inkSecondary,
                                 textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip,
                                 modifier = Modifier.weight(1f),
                             )
                         }
                     }
+
+                    val statusDoneLabel = stringResource(id = R.string.habit_status_done)
+                    val statusNotDoneLabel = stringResource(id = R.string.habit_status_not_done)
+                    val statusSkippedLabel = stringResource(id = R.string.habit_status_skipped)
+                    val statusOverLimitLabel = stringResource(id = R.string.habit_status_over_limit)
+                    val noteLabel = stringResource(id = R.string.habit_day_note_label)
 
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         alignedWeeks.forEach { weekRow ->
@@ -369,12 +411,9 @@ fun HabitDetailBottomSheet(
                                         )
                                     } else {
                                         val isSelected = cell.epochDay == selectedDayEpoch
-                                        val dayNum = LocalDate.ofEpochDay(cell.epochDay).dayOfMonth.toString()
-                                        val overLimitColor = if (isDarkTheme) {
-                                            Color(0xFFFF7043)
-                                        } else {
-                                            Color(0xFFD84315)
-                                        }
+                                        val cellDate = LocalDate.ofEpochDay(cell.epochDay)
+                                        val dayNum = MeworiDateFormatter.dayOfMonth(cellDate, calendarSystem).toString()
+                                        val overLimitColor = colors.alarmCoral
                                         val cellBg = when {
                                             cell.isOverLimit -> overLimitColor
                                             cell.isDone -> effectiveAccent
@@ -386,9 +425,31 @@ fun HabitDetailBottomSheet(
                                             else -> colors.paperCream.copy(alpha = 0.45f)
                                         }
                                         val cellTextColor = when {
-                                            cell.isDone || cell.isOverLimit -> colors.paperElevated
-                                            cell.status == HabitLogStatus.SKIPPED -> colors.inkSecondary
+                                            cell.isOverLimit -> MaterialTheme.colorScheme.onError
+                                            cell.isDone -> MaterialTheme.colorScheme.onPrimary
                                             else -> colors.inkSecondary
+                                        }
+                                        val cellStatusText = when {
+                                            cell.isOverLimit -> statusOverLimitLabel
+                                            cell.isDone -> statusDoneLabel
+                                            cell.status == HabitLogStatus.SKIPPED -> statusSkippedLabel
+                                            cell.status == HabitLogStatus.CUSTOM && !cell.customStateLabel.isNullOrBlank() ->
+                                                cell.customStateLabel
+                                            else -> statusNotDoneLabel
+                                        }
+                                        val cellFullDate = remember(cell.epochDay, calendarSystem, locale) {
+                                            MeworiDateFormatter.formatFullDateWithWeekday(cellDate, calendarSystem, locale)
+                                        }
+                                        val cellCd = remember(cellFullDate, cellStatusText, cell.note, noteLabel) {
+                                            buildString {
+                                                append(cellFullDate)
+                                                append(", ")
+                                                append(cellStatusText)
+                                                if (cell.note.isNotBlank()) {
+                                                    append(", ")
+                                                    append(noteLabel)
+                                                }
+                                            }
                                         }
                                         Box(
                                             modifier = Modifier
@@ -405,13 +466,24 @@ fun HabitDetailBottomSheet(
                                                     },
                                                     shape = RoundedCornerShape(6.dp),
                                                 )
-                                                .clickable { selectedDayEpoch = cell.epochDay },
+                                                .semantics(mergeDescendants = true) {
+                                                    selected = isSelected
+                                                    contentDescription = cellCd
+                                                }
+                                                .clickable(role = Role.Button) {
+                                                    if (cell.epochDay != selectedDayEpoch) {
+                                                        flushDirtyNote()
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        selectedDayEpoch = cell.epochDay
+                                                    }
+                                                },
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
                                                 text = if (cell.status == HabitLogStatus.SKIPPED) "–" else dayNum,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = cellTextColor,
+                                                modifier = Modifier.clearAndSetSemantics {},
                                             )
                                             if (cell.note.isNotBlank()) {
                                                 Box(
@@ -421,10 +493,10 @@ fun HabitDetailBottomSheet(
                                                         .size(4.dp)
                                                         .clip(CircleShape)
                                                         .background(
-                                                            if (cell.isDone || cell.isOverLimit) {
-                                                                colors.paperElevated
-                                                            } else {
-                                                                effectiveAccent
+                                                            when {
+                                                                cell.isOverLimit -> MaterialTheme.colorScheme.onError
+                                                                cell.isDone -> MaterialTheme.colorScheme.onPrimary
+                                                                else -> effectiveAccent
                                                             },
                                                         ),
                                                 )
@@ -443,13 +515,13 @@ fun HabitDetailBottomSheet(
                     ) {
                         HeatmapLegendDot(
                             color = effectiveAccent,
-                            label = stringResource(id = R.string.habit_status_done),
+                            label = statusDoneLabel,
                         )
                         if (habit.habitType == HabitType.COUNTABLE) {
                             if (habit.targetType == HabitTargetType.AT_MOST) {
                                 HeatmapLegendDot(
-                                    color = if (isDarkTheme) Color(0xFFFF7043) else Color(0xFFD84315),
-                                    label = stringResource(id = R.string.habit_status_over_limit),
+                                    color = colors.alarmCoral,
+                                    label = statusOverLimitLabel,
                                 )
                             } else {
                                 HeatmapLegendDot(
@@ -460,12 +532,12 @@ fun HabitDetailBottomSheet(
                         }
                         HeatmapLegendDot(
                             color = colors.paperLine,
-                            label = stringResource(id = R.string.habit_status_skipped),
+                            label = statusSkippedLabel,
                         )
                         HeatmapLegendDot(
                             color = colors.paperSurface,
                             borderColor = colors.paperLine,
-                            label = stringResource(id = R.string.habit_status_not_done),
+                            label = statusNotDoneLabel,
                         )
                     }
                 }
@@ -482,74 +554,110 @@ fun HabitDetailBottomSheet(
                 text = selectedDateLabel,
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.inkPrimary,
+                modifier = Modifier.semantics { heading() },
             )
 
             if (habit.habitType == HabitType.COUNTABLE) {
                 val isOver = isSelectedOverLimit
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.paperElevated,
-                        border = BorderStroke(1.dp, colors.paperLine),
+                    val canDecrement = !readOnly && selectedValue > 0.0
+                    Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
+                            .clip(MaterialTheme.shapes.small)
                             .alpha(if (readOnly) 0.45f else 1f)
-                            .clickable(enabled = !readOnly && selectedValue > 0.0) {
+                            .clickable(
+                                enabled = canDecrement,
+                                role = Role.Button,
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onAdjustCountForDay(selectedDayEpoch, -habit.effectiveStepValue)
                             },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Remove,
-                                contentDescription = stringResource(id = R.string.habit_decrement),
-                                tint = if (!readOnly && selectedValue > 0.0) colors.inkPrimary else colors.inkMuted,
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isOver) colors.alarmCoral.copy(alpha = 0.16f) else effectiveSoft,
-                        border = BorderStroke(1.dp, if (isOver) colors.alarmCoral else effectiveAccent),
-                        modifier = Modifier.clickable(enabled = !readOnly) { showValueDialog = true },
-                    ) {
-                        val valueText = buildString {
-                            append(HabitItem.formatValue(selectedValue))
-                            append(if (habit.targetType == HabitTargetType.AT_MOST) " / ≤" else " / ")
-                            append(HabitItem.formatValue(habit.effectiveTargetValue))
-                            if (habit.unit.isNotBlank()) {
-                                append(" ")
-                                append(habit.unit)
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = colors.paperElevated,
+                            border = BorderStroke(1.dp, colors.paperLine),
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Remove,
+                                    contentDescription = stringResource(id = R.string.habit_decrement),
+                                    tint = if (canDecrement) colors.inkPrimary else colors.inkMuted,
+                                )
                             }
                         }
-                        Text(
-                            text = valueText,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (isOver) colors.alarmCoral else effectiveAccent,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                        )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = effectiveSoft,
-                        border = BorderStroke(1.dp, effectiveAccent.copy(alpha = 0.5f)),
+                    Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .weight(1f, fill = false)
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(
+                                enabled = !readOnly,
+                                role = Role.Button,
+                            ) { showValueDialog = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = if (isOver) colors.alarmCoral.copy(alpha = 0.18f) else effectiveSoft,
+                            border = BorderStroke(1.dp, if (isOver) colors.alarmCoral else effectiveAccent),
+                        ) {
+                            val valueText = buildString {
+                                append(HabitItem.formatValue(selectedValue))
+                                append(if (habit.targetType == HabitTargetType.AT_MOST) " / ≤" else " / ")
+                                append(HabitItem.formatValue(habit.effectiveTargetValue))
+                                if (habit.unit.isNotBlank()) {
+                                    append(" ")
+                                    append(habit.unit)
+                                }
+                            }
+                            Text(
+                                text = valueText,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(MaterialTheme.shapes.small)
                             .alpha(if (readOnly) 0.45f else 1f)
-                            .clickable(enabled = !readOnly) {
+                            .clickable(
+                                enabled = !readOnly,
+                                role = Role.Button,
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onAdjustCountForDay(selectedDayEpoch, habit.effectiveStepValue)
                             },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = stringResource(id = R.string.habit_increment),
-                                tint = effectiveAccent,
-                            )
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = effectiveSoft,
+                            border = BorderStroke(1.dp, effectiveAccent.copy(alpha = 0.5f)),
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = stringResource(id = R.string.habit_increment),
+                                    tint = effectiveAccent,
+                                )
+                            }
                         }
                     }
                 }
@@ -575,11 +683,16 @@ fun HabitDetailBottomSheet(
                 FilterChip(
                     selected = isEffectivelyDoneChipSelected,
                     enabled = !readOnly,
-                    onClick = { if (!readOnly) onSetStatusForDay(selectedDayEpoch, HabitLogStatus.DONE, null) },
+                    onClick = {
+                        if (!readOnly) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSetStatusForDay(selectedDayEpoch, HabitLogStatus.DONE, null)
+                        }
+                    },
                     label = { Text(text = stringResource(id = R.string.habit_status_done)) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = effectiveSoft,
-                        selectedLabelColor = effectiveAccent,
+                        selectedLabelColor = colors.inkPrimary,
                         disabledSelectedContainerColor = effectiveSoft.copy(alpha = 0.6f),
                         disabledLabelColor = colors.inkMuted,
                     ),
@@ -587,7 +700,12 @@ fun HabitDetailBottomSheet(
                 FilterChip(
                     selected = isEffectivelyNotDoneChipSelected,
                     enabled = !readOnly,
-                    onClick = { if (!readOnly) onSetStatusForDay(selectedDayEpoch, HabitLogStatus.NOT_DONE, null) },
+                    onClick = {
+                        if (!readOnly) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSetStatusForDay(selectedDayEpoch, HabitLogStatus.NOT_DONE, null)
+                        }
+                    },
                     label = { Text(text = stringResource(id = R.string.habit_status_not_done)) },
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = !readOnly,
@@ -606,7 +724,12 @@ fun HabitDetailBottomSheet(
                 FilterChip(
                     selected = selectedStatus == HabitLogStatus.SKIPPED,
                     enabled = !readOnly,
-                    onClick = { if (!readOnly) onSetStatusForDay(selectedDayEpoch, HabitLogStatus.SKIPPED, null) },
+                    onClick = {
+                        if (!readOnly) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSetStatusForDay(selectedDayEpoch, HabitLogStatus.SKIPPED, null)
+                        }
+                    },
                     label = { Text(text = stringResource(id = R.string.habit_status_skipped)) },
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = !readOnly,
@@ -627,11 +750,16 @@ fun HabitDetailBottomSheet(
                         selected = selectedStatus == HabitLogStatus.CUSTOM &&
                             selectedCustomLabel.equals(cs.label, ignoreCase = true),
                         enabled = !readOnly,
-                        onClick = { if (!readOnly) onSetStatusForDay(selectedDayEpoch, HabitLogStatus.CUSTOM, cs.label) },
+                        onClick = {
+                            if (!readOnly) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSetStatusForDay(selectedDayEpoch, HabitLogStatus.CUSTOM, cs.label)
+                            }
+                        },
                         label = { Text(text = cs.label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = effectiveSoft,
-                            selectedLabelColor = effectiveAccent,
+                            selectedLabelColor = colors.inkPrimary,
                             disabledSelectedContainerColor = effectiveSoft.copy(alpha = 0.6f),
                             disabledLabelColor = colors.inkMuted,
                         ),
@@ -652,6 +780,14 @@ fun HabitDetailBottomSheet(
                         label = { Text(text = stringResource(id = R.string.habit_day_note_label)) },
                         placeholder = { Text(text = stringResource(id = R.string.habit_day_note_hint)) },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                if (noteDraft.trim() != persistedNote.trim()) {
+                                    onSaveNoteForDay(selectedDayEpoch, noteDraft)
+                                }
+                            },
+                        ),
                         shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.weight(1f),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -753,6 +889,7 @@ private fun MonthlyTrendChartCard(
                 text = stringResource(id = R.string.habit_chart_monthly_title),
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.inkPrimary,
+                modifier = Modifier.semantics { heading() },
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -770,9 +907,14 @@ private fun MonthlyTrendChartCard(
                     } else {
                         "${(point.completionRate * 100f).roundToInt()}%"
                     }
-                    val monthLabel = Month.of(point.month).getDisplayName(TextStyle.SHORT, locale).take(3)
+                    val monthLabel = Month.of(point.month).getDisplayName(TextStyle.SHORT_STANDALONE, locale)
+                    val fullMonthName = Month.of(point.month).getDisplayName(TextStyle.FULL_STANDALONE, locale)
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "$fullMonthName: $topLabel"
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -781,6 +923,7 @@ private fun MonthlyTrendChartCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.inkSecondary,
                             maxLines = 1,
+                            softWrap = false,
                         )
                         Canvas(
                             modifier = Modifier
@@ -809,8 +952,10 @@ private fun MonthlyTrendChartCard(
                         Text(
                             text = monthLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            color = colors.inkMuted,
+                            color = colors.inkSecondary,
                             maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
                         )
                     }
                 }
@@ -843,6 +988,7 @@ private fun WeekdayConsistencyCard(
                 text = stringResource(id = R.string.habit_chart_weekday_title),
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.inkPrimary,
+                modifier = Modifier.semantics { heading() },
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -853,9 +999,14 @@ private fun WeekdayConsistencyCard(
                     val point = byDay[dow]
                     val fraction = (point?.completionRate ?: 0f).coerceIn(0f, 1f)
                     val pctText = "${(fraction * 100f).roundToInt()}%"
-                    val dayLabel = dow.getDisplayName(TextStyle.SHORT, locale).take(2)
+                    val dayLabel = MeworiDateFormatter.formatWeekdayCompact(dow, locale)
+                    val fullDayName = dow.getDisplayName(TextStyle.FULL_STANDALONE, locale)
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "$fullDayName: $pctText"
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -864,6 +1015,7 @@ private fun WeekdayConsistencyCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.inkSecondary,
                             maxLines = 1,
+                            softWrap = false,
                         )
                         Canvas(
                             modifier = Modifier
@@ -892,8 +1044,10 @@ private fun WeekdayConsistencyCard(
                         Text(
                             text = dayLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            color = colors.inkMuted,
+                            color = colors.inkSecondary,
                             maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
                         )
                     }
                 }

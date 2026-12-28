@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -51,6 +52,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -70,11 +73,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -87,10 +99,12 @@ import com.mewori.app.core.media.PageTurnSoundPlayer
 import com.mewori.app.core.permission.AlarmPermissionHelper
 import com.mewori.app.core.permission.BatteryOptimizationHelper
 import com.mewori.app.core.util.LocalUse24HourTime
+import com.mewori.app.core.util.MeworiDateFormatter
 import com.mewori.app.domain.model.PlanItemType
 import com.mewori.app.feature.calendar.components.CalendarDayAgendaCard
 import com.mewori.app.feature.calendar.components.CalendarDayCell
 import com.mewori.app.feature.calendar.components.CalendarMonthHeader
+import com.mewori.app.feature.dailypage.components.ensureLegibleAccent
 import com.mewori.app.ui.theme.MeworiThemeTokens
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -108,9 +122,16 @@ fun CalendarScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = MeworiThemeTokens.colors
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
     val context = LocalContext.current
-    val cycleColor = Color(uiState.cycleColorArgb)
-    val fertileColor = Color(uiState.fertileColorArgb)
+    val haptic = LocalHapticFeedback.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val cycleColor = remember(uiState.cycleColorArgb, colors.paperSurface, colors.paperElevated, isDarkTheme) {
+        ensureLegibleAccent(Color(uiState.cycleColorArgb), colors.paperSurface, colors.paperElevated, isDarkTheme)
+    }
+    val fertileColor = remember(uiState.fertileColorArgb, colors.paperSurface, colors.paperElevated, isDarkTheme) {
+        ensureLegibleAccent(Color(uiState.fertileColorArgb), colors.paperSurface, colors.paperElevated, isDarkTheme)
+    }
 
     val pageTurnSoundPlayer = remember(context) { PageTurnSoundPlayer.get(context) }
     val isAppLocked = LocalIsAppLocked.current
@@ -159,7 +180,7 @@ fun CalendarScreen(
                 java.time.DayOfWeek.SATURDAY,
             )
         }
-        order.map { it.getDisplayName(java.time.format.TextStyle.SHORT, currentLocale) }
+        order.map { MeworiDateFormatter.formatWeekdayCompact(it, currentLocale) }
     }
 
     Scaffold(
@@ -172,6 +193,8 @@ fun CalendarScreen(
                         text = stringResource(id = R.string.app_name),
                         style = MaterialTheme.typography.headlineSmall,
                         color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -193,13 +216,22 @@ fun CalendarScreen(
                             tint = colors.inkPrimary,
                         )
                     }
-                    IconButton(onClick = onNotificationsClick) {
+                    val notifBaseCd = stringResource(id = R.string.cd_notifications)
+                    val notifCd = if (uiState.unreadNotificationCount > 0) {
+                        "$notifBaseCd (${uiState.unreadNotificationCount})"
+                    } else {
+                        notifBaseCd
+                    }
+                    IconButton(
+                        onClick = onNotificationsClick,
+                        modifier = Modifier.semantics { contentDescription = notifCd },
+                    ) {
                         BadgedBox(
                             badge = {
                                 if (uiState.unreadNotificationCount > 0) {
                                     Badge(
                                         containerColor = colors.alarmCoral,
-                                        contentColor = colors.paperElevated,
+                                        contentColor = MaterialTheme.colorScheme.onError,
                                     ) {
                                         Text(
                                             text = if (uiState.unreadNotificationCount > 9) {
@@ -214,7 +246,7 @@ fun CalendarScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Notifications,
-                                contentDescription = stringResource(id = R.string.cd_notifications),
+                                contentDescription = null,
                                 tint = colors.inkPrimary,
                             )
                         }
@@ -255,15 +287,18 @@ fun CalendarScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .pointerInput(uiState.displayedMonth, uiState.pageTurnSoundEnabled) {
+                    .pointerInput(uiState.displayedMonth, uiState.pageTurnSoundEnabled, isRtl) {
                         val swipeThresholdPx = 48.dp.toPx()
                         detectHorizontalDragGestures(
                             onDragStart = { dragTotalX = 0f },
                             onHorizontalDrag = { _, dragAmount -> dragTotalX += dragAmount },
                             onDragEnd = {
-                                if (dragTotalX < -swipeThresholdPx) {
+                                val directionalDrag = if (isRtl) -dragTotalX else dragTotalX
+                                if (directionalDrag < -swipeThresholdPx) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     switchMonthNext()
-                                } else if (dragTotalX > swipeThresholdPx) {
+                                } else if (directionalDrag > swipeThresholdPx) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     switchMonthPrevious()
                                 }
                                 dragTotalX = 0f
@@ -291,6 +326,9 @@ fun CalendarScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.inkSecondary,
                                 textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -301,12 +339,13 @@ fun CalendarScreen(
                         transitionSpec = {
                             val forward = targetState.year > initialState.year ||
                                 (targetState.year == initialState.year && targetState.month > initialState.month)
+                            val dir = if (isRtl) -1 else 1
                             if (forward) {
-                                (slideInHorizontally { it / 4 } + fadeIn()) togetherWith
-                                    (slideOutHorizontally { -it / 4 } + fadeOut())
+                                (slideInHorizontally { dir * it / 4 } + fadeIn()) togetherWith
+                                    (slideOutHorizontally { -dir * it / 4 } + fadeOut())
                             } else {
-                                (slideInHorizontally { -it / 4 } + fadeIn()) togetherWith
-                                    (slideOutHorizontally { it / 4 } + fadeOut())
+                                (slideInHorizontally { -dir * it / 4 } + fadeIn()) togetherWith
+                                    (slideOutHorizontally { dir * it / 4 } + fadeOut())
                             }
                         },
                         label = "calendar_month_swipe",
@@ -355,15 +394,23 @@ fun CalendarScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             uiState.monthlyMoodCounts.forEach { (mood, count) ->
+                                val moodLabel = stringResource(id = mood.labelRes)
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     modifier = Modifier
                                         .clip(MaterialTheme.shapes.extraSmall)
-                                        .background(Color(mood.colorArgb).copy(alpha = 0.25f))
+                                        .background(Color(mood.colorArgb).copy(alpha = if (isDarkTheme) 0.22f else 0.25f))
+                                        .semantics(mergeDescendants = true) {
+                                            contentDescription = "$moodLabel: $count"
+                                        }
                                         .padding(horizontal = 7.dp, vertical = 2.dp),
                                 ) {
-                                    Text(text = mood.emoji, style = MaterialTheme.typography.labelSmall)
+                                    Text(
+                                        text = mood.emoji,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.clearAndSetSemantics {},
+                                    )
                                     Text(
                                         text = count.toString(),
                                         style = MaterialTheme.typography.labelSmall,
@@ -507,6 +554,8 @@ fun CalendarScreen(
                                             text = stringResource(id = R.string.cycle_predicted_title),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = colors.inkPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         uiState.cycleStatus?.let { st ->
                                             Text(
@@ -525,6 +574,8 @@ fun CalendarScreen(
                                     text = badgeText,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = cycleColor,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier
                                         .clip(MaterialTheme.shapes.extraSmall)
                                         .background(colors.paperElevated)
@@ -556,7 +607,9 @@ fun CalendarScreen(
                                         stringResource(id = R.string.special_day_default_category)
                                     }
                                     iconVector = Icons.Rounded.Star
-                                    iconTint = item.specialDay.colorArgb?.let { Color(it) } ?: colors.sparkleGold
+                                    iconTint = item.specialDay.colorArgb?.let {
+                                        ensureLegibleAccent(Color(it), colors.paperSurface, colors.paperElevated, isDarkTheme)
+                                    } ?: colors.sparkleGold
                                 }
                                 is CalendarUpcomingItem.PlannedTask -> {
                                     titleText = item.task.title
@@ -566,7 +619,9 @@ fun CalendarScreen(
                                     } else {
                                         Icons.Outlined.CheckBox
                                     }
-                                    iconTint = item.task.colorArgb?.let { Color(it) } ?: colors.sakuraDeep
+                                    iconTint = item.task.colorArgb?.let {
+                                        ensureLegibleAccent(Color(it), colors.paperSurface, colors.paperElevated, isDarkTheme)
+                                    } ?: colors.sakuraDeep
                                 }
                             }
 
@@ -583,7 +638,9 @@ fun CalendarScreen(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp),
                                 ) {
                                     Icon(
                                         imageVector = iconVector,
@@ -596,12 +653,16 @@ fun CalendarScreen(
                                             text = titleText,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = colors.inkPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         if (subtitleText != null) {
                                             Text(
                                                 text = subtitleText,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = colors.inkSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         }
                                     }
@@ -609,7 +670,9 @@ fun CalendarScreen(
                                 Text(
                                     text = badgeText,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = colors.sakuraDeep,
+                                    color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier
                                         .clip(MaterialTheme.shapes.extraSmall)
                                         .background(colors.sakuraSoft)
@@ -667,6 +730,7 @@ private fun WelcomeProfileDialog(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var step by rememberSaveable { mutableIntStateOf(0) }
+    var enableCycleToggle by rememberSaveable { mutableStateOf(false) }
     var selectedCycleTracking by rememberSaveable { mutableStateOf(false) }
     var alarmStatus by remember { mutableStateOf(AlarmPermissionHelper.checkStatus(context)) }
     var isBatteryUnrestricted by remember {
@@ -713,7 +777,7 @@ private fun WelcomeProfileDialog(
             dismissOnClickOutside = false,
         ),
         containerColor = colors.paperSurface,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.large,
         title = {
             Text(
                 text = stringResource(
@@ -725,7 +789,6 @@ private fun WelcomeProfileDialog(
         },
         text = {
             if (step == 0) {
-                var enableCycleToggle by remember { mutableStateOf(false) }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = stringResource(id = R.string.onboarding_cycle_explanation),
@@ -737,7 +800,14 @@ private fun WelcomeProfileDialog(
                         shape = MaterialTheme.shapes.medium,
                         color = colors.paperElevated,
                         border = BorderStroke(1.dp, colors.paperLine),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .toggleable(
+                                value = enableCycleToggle,
+                                role = Role.Switch,
+                                onValueChange = { enableCycleToggle = it },
+                            ),
                     ) {
                         Row(
                             modifier = Modifier
@@ -763,27 +833,15 @@ private fun WelcomeProfileDialog(
                                     color = colors.inkSecondary,
                                 )
                             }
-                            androidx.compose.material3.Switch(
+                            Switch(
                                 checked = enableCycleToggle,
-                                onCheckedChange = { enableCycleToggle = it },
-                                colors = androidx.compose.material3.SwitchDefaults.colors(
-                                    checkedThumbColor = colors.paperElevated,
+                                onCheckedChange = null,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                     checkedTrackColor = colors.sakuraDeep,
                                 ),
                             )
                         }
-                    }
-
-                    Button(
-                        onClick = { proceedFromProfile(enableCycle = enableCycleToggle) },
-                        shape = MaterialTheme.shapes.medium,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.sakuraDeep,
-                            contentColor = colors.paperElevated,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(text = stringResource(id = R.string.onboarding_option_continue))
                     }
                 }
             } else {
@@ -853,11 +911,15 @@ private fun WelcomeProfileDialog(
         },
         confirmButton = {
             if (step == 0) {
-                TextButton(onClick = { proceedFromProfile(enableCycle = false) }) {
-                    Text(
-                        text = stringResource(id = R.string.onboarding_option_skip),
-                        color = colors.inkSecondary,
-                    )
+                Button(
+                    onClick = { proceedFromProfile(enableCycle = enableCycleToggle) },
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.sakuraDeep,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    Text(text = stringResource(id = R.string.onboarding_option_continue))
                 }
             } else {
                 Button(
@@ -865,12 +927,24 @@ private fun WelcomeProfileDialog(
                     shape = MaterialTheme.shapes.medium,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.sakuraDeep,
-                        contentColor = colors.paperElevated,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
                     Text(text = stringResource(id = R.string.onboarding_permissions_finish))
                 }
             }
+        },
+        dismissButton = if (step == 0) {
+            {
+                TextButton(onClick = { proceedFromProfile(enableCycle = false) }) {
+                    Text(
+                        text = stringResource(id = R.string.onboarding_option_skip),
+                        color = colors.inkSecondary,
+                    )
+                }
+            }
+        } else {
+            null
         },
     )
 }
@@ -912,7 +986,7 @@ private fun OnboardingPermissionRow(
             if (granted) {
                 Icon(
                     imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = null,
+                    contentDescription = stringResource(id = R.string.settings_status_active),
                     tint = colors.sakuraDeep,
                     modifier = Modifier.size(22.dp),
                 )
