@@ -15,6 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mewori.app.R
 import com.mewori.app.ui.theme.MeworiThemeTokens
@@ -38,6 +41,7 @@ fun AlarmPermissionDialog(
                 text = stringResource(id = R.string.permission_alarm_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.inkPrimary,
+                modifier = Modifier.semantics { heading() },
             )
         },
         text = {
@@ -120,10 +124,15 @@ private fun PermissionActionRow(
             shape = MaterialTheme.shapes.small,
             colors = ButtonDefaults.buttonColors(
                 containerColor = colors.sakuraDeep,
-                contentColor = colors.paperElevated,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
         ) {
-            Text(text = buttonLabel, style = MaterialTheme.typography.labelMedium)
+            Text(
+                text = buttonLabel,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

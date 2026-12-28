@@ -1,10 +1,21 @@
 package com.mewori.app.core.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.HorizontalDivider
@@ -18,7 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -53,6 +67,7 @@ fun MeworiNavHost(
     isAppLocked: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
+    val rtlDir = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
 
@@ -60,6 +75,11 @@ fun MeworiNavHost(
     val isDiaryTab = destination?.hasRoute<DiaryRoute>() == true
     val isUpcomingTab = destination?.hasRoute<UpcomingRoute>() == true
     val showBottomBar = isCalendarTab || isDiaryTab || isUpcomingTab
+
+    val detailEnter = slideInHorizontally(tween(220)) { (it * 0.1f * rtlDir).toInt() } + fadeIn(tween(200))
+    val detailExit = slideOutHorizontally(tween(180)) { (-it * 0.08f * rtlDir).toInt() } + fadeOut(tween(150))
+    val detailPopEnter = slideInHorizontally(tween(200)) { (-it * 0.08f * rtlDir).toInt() } + fadeIn(tween(180))
+    val detailPopExit = slideOutHorizontally(tween(200)) { (it * 0.1f * rtlDir).toInt() } + fadeOut(tween(160))
 
     fun navigateTopTab(route: Any) {
         navController.navigate(route) {
@@ -121,7 +141,11 @@ fun MeworiNavHost(
         modifier = modifier,
         containerColor = colors.paperCream,
         bottomBar = {
-            if (showBottomBar) {
+            AnimatedVisibility(
+                visible = showBottomBar,
+                enter = slideInVertically(tween(180)) { it } + fadeIn(tween(180)),
+                exit = slideOutVertically(tween(150)) { it } + fadeOut(tween(150)),
+            ) {
                 androidx.compose.foundation.layout.Column {
                     HorizontalDivider(color = colors.paperLine, thickness = 1.dp)
                     NavigationBar(
@@ -140,11 +164,21 @@ fun MeworiNavHost(
                             onClick = { navigateTopTab(CalendarRoute) },
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.CalendarMonth,
+                                    imageVector = if (isCalendarTab) {
+                                        Icons.Filled.CalendarMonth
+                                    } else {
+                                        Icons.Outlined.CalendarMonth
+                                    },
                                     contentDescription = null,
                                 )
                             },
-                            label = { Text(text = stringResource(id = R.string.nav_tab_calendar)) },
+                            label = {
+                                Text(
+                                    text = stringResource(id = R.string.nav_tab_calendar),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                             colors = itemColors,
                         )
                         NavigationBarItem(
@@ -152,11 +186,21 @@ fun MeworiNavHost(
                             onClick = { navigateTopTab(DiaryRoute) },
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.Book,
+                                    imageVector = if (isDiaryTab) {
+                                        Icons.Filled.Book
+                                    } else {
+                                        Icons.Outlined.Book
+                                    },
                                     contentDescription = null,
                                 )
                             },
-                            label = { Text(text = stringResource(id = R.string.nav_tab_diary)) },
+                            label = {
+                                Text(
+                                    text = stringResource(id = R.string.nav_tab_diary),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                             colors = itemColors,
                         )
                         NavigationBarItem(
@@ -164,11 +208,21 @@ fun MeworiNavHost(
                             onClick = { navigateTopTab(UpcomingRoute) },
                             icon = {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.EventNote,
+                                    imageVector = if (isUpcomingTab) {
+                                        Icons.AutoMirrored.Filled.EventNote
+                                    } else {
+                                        Icons.AutoMirrored.Outlined.EventNote
+                                    },
                                     contentDescription = null,
                                 )
                             },
-                            label = { Text(text = stringResource(id = R.string.nav_tab_upcoming)) },
+                            label = {
+                                Text(
+                                    text = stringResource(id = R.string.nav_tab_upcoming),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                             colors = itemColors,
                         )
                     }
@@ -180,6 +234,10 @@ fun MeworiNavHost(
         NavHost(
             navController = navController,
             startDestination = CalendarRoute,
+            enterTransition = { fadeIn(tween(180)) },
+            exitTransition = { fadeOut(tween(150)) },
+            popEnterTransition = { fadeIn(tween(180)) },
+            popExitTransition = { fadeOut(tween(150)) },
             modifier = Modifier
                 .padding(bottomPadding)
                 .consumeWindowInsets(bottomPadding),
@@ -224,7 +282,12 @@ fun MeworiNavHost(
                 )
             }
 
-            composable<DiaryEntryRoute> {
+            composable<DiaryEntryRoute>(
+                enterTransition = { detailEnter },
+                exitTransition = { detailExit },
+                popEnterTransition = { detailPopEnter },
+                popExitTransition = { detailPopExit },
+            ) {
                 DiaryEntryScreen(
                     onBackClick = ::popBackSafely,
                     onOpenPlannerDay = { epochDay ->
@@ -233,13 +296,23 @@ fun MeworiNavHost(
                 )
             }
 
-            composable<DailyPageRoute> {
+            composable<DailyPageRoute>(
+                enterTransition = { detailEnter },
+                exitTransition = { detailExit },
+                popEnterTransition = { detailPopEnter },
+                popExitTransition = { detailPopExit },
+            ) {
                 DailyPageScreen(
                     onBackClick = ::popBackSafely,
                 )
             }
 
-            composable<SearchRoute> {
+            composable<SearchRoute>(
+                enterTransition = { detailEnter },
+                exitTransition = { detailExit },
+                popEnterTransition = { detailPopEnter },
+                popExitTransition = { detailPopExit },
+            ) {
                 SearchScreen(
                     onBackClick = ::popBackSafely,
                     onOpenDayClick = { epochDay ->
@@ -251,7 +324,12 @@ fun MeworiNavHost(
                 )
             }
 
-            composable<MediaGalleryRoute> {
+            composable<MediaGalleryRoute>(
+                enterTransition = { detailEnter },
+                exitTransition = { detailExit },
+                popEnterTransition = { detailPopEnter },
+                popExitTransition = { detailPopExit },
+            ) {
                 MediaGalleryScreen(
                     onBackClick = ::popBackSafely,
                     onSearchClick = {
@@ -275,7 +353,12 @@ fun MeworiNavHost(
                 )
             }
 
-            composable<NotificationsRoute> {
+            composable<NotificationsRoute>(
+                enterTransition = { detailEnter },
+                exitTransition = { detailExit },
+                popEnterTransition = { detailPopEnter },
+                popExitTransition = { detailPopExit },
+            ) {
                 NotificationsScreen(
                     onBackClick = ::popBackSafely,
                     onOpenDayClick = { epochDay ->
@@ -284,7 +367,12 @@ fun MeworiNavHost(
                 )
             }
 
-            composable<SettingsRoute> {
+            composable<SettingsRoute>(
+                enterTransition = { detailEnter },
+                exitTransition = { detailExit },
+                popEnterTransition = { detailPopEnter },
+                popExitTransition = { detailPopExit },
+            ) {
                 SettingsScreen(
                     onBackClick = ::popBackSafely,
                     onAppLockSessionUnlocked = onAppLockSessionUnlocked,

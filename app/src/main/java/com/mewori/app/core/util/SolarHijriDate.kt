@@ -700,4 +700,17 @@ object MeworiDateFormatter {
     fun formatWeekdayShort(dayOfWeek: DayOfWeek, locale: Locale): String {
         return dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
     }
+
+    /**
+     * Compact weekday label safe for all 13 locales (including Arabic where
+     * `SHORT.take(2)` collapses all 7 days into "ال").
+     */
+    fun formatWeekdayCompact(dayOfWeek: DayOfWeek, locale: Locale): String {
+        val style = when (locale.language.lowercase(Locale.ROOT)) {
+            "ar", "zh", "ja", "ko" -> TextStyle.NARROW_STANDALONE
+            else -> TextStyle.SHORT_STANDALONE
+        }
+        return dayOfWeek.getDisplayName(style, locale)
+            .ifBlank { dayOfWeek.getDisplayName(TextStyle.SHORT, locale) }
+    }
 }

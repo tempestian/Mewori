@@ -40,6 +40,7 @@ object MeworiPenPalette {
     val penColors: List<Long> = listOf(
         0xFF1E1A1A, // Kedi siyahı
         0xFF3A2D2C, // Kahve mürekkep
+        0xFFF7ECE6, // Krem mürekkep (koyu tema / AMOLED için)
         0xFFD67A95, // Koyu sakura pembe
         0xFFF4A8BC, // Pastel pembe (fosforlu için harika)
         0xFFE87E84, // Mercan pembe
@@ -50,5 +51,6 @@ object MeworiPenPalette {
     )
 
     const val DEFAULT_PEN_COLOR: Long = 0xFF3A2D2C
+    const val DEFAULT_DARK_PEN_COLOR: Long = 0xFFF7ECE6
     const val DEFAULT_HIGHLIGHTER_COLOR: Long = 0xFFF4A8BC
 }

@@ -17,15 +17,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
@@ -74,6 +76,8 @@ import java.time.format.DateTimeFormatter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -402,6 +406,7 @@ class MainActivity : ComponentActivity() {
                         AlertDialog(
                             onDismissRequest = { pendingAutoImportBackupFlow.value = null },
                             containerColor = dialogColors.paperSurface,
+                            shape = MaterialTheme.shapes.large,
                             title = {
                                 Text(
                                     text = stringResource(id = R.string.auto_import_prompt_title),
@@ -488,6 +493,7 @@ class MainActivity : ComponentActivity() {
                             Surface(
                                 shape = MaterialTheme.shapes.medium,
                                 color = busyColors.paperSurface,
+                                border = BorderStroke(1.dp, busyColors.paperLine),
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
@@ -513,6 +519,7 @@ class MainActivity : ComponentActivity() {
                         AlertDialog(
                             onDismissRequest = { autoImportErrorResFlow.value = null },
                             containerColor = errColors.paperSurface,
+                            shape = MaterialTheme.shapes.large,
                             title = {
                                 Text(
                                     text = stringResource(id = R.string.auto_import_prompt_title),
@@ -590,6 +597,8 @@ private fun DatabaseDowngradeRecoveryScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.paperSurface)
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
             .padding(28.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -602,6 +611,7 @@ private fun DatabaseDowngradeRecoveryScreen(
                 style = MaterialTheme.typography.headlineSmall,
                 color = colors.inkPrimary,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = stringResource(id = R.string.db_downgrade_desc, foundVersion, supportedVersion),
@@ -614,7 +624,7 @@ private fun DatabaseDowngradeRecoveryScreen(
                 enabled = !isExportBusy,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.sakuraDeep,
-                    contentColor = colors.paperElevated,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
                 Text(text = stringResource(id = R.string.db_downgrade_export_action))
@@ -657,11 +667,8 @@ private fun AppLockOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.paperCream)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                )
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(32.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -683,6 +690,7 @@ private fun AppLockOverlay(
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.inkPrimary,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Text(
                     text = stringResource(id = R.string.app_lock_screen_desc),
@@ -695,7 +703,7 @@ private fun AppLockOverlay(
                     shape = MaterialTheme.shapes.large,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.sakuraDeep,
-                        contentColor = colors.paperElevated,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
                     Icon(

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,8 +36,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mewori.app.R
 import com.mewori.app.core.util.CalendarGridBuilder
@@ -74,8 +80,11 @@ fun MeworiDatePickerDialog(
                 }
             },
         )
+        val colors = MeworiThemeTokens.colors
         DatePickerDialog(
             onDismissRequest = onDismiss,
+            shape = MaterialTheme.shapes.large,
+            colors = DatePickerDefaults.colors(containerColor = colors.paperSurface),
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -144,7 +153,7 @@ fun MeworiDatePickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.paperSurface,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.large,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -188,10 +197,13 @@ fun MeworiDatePickerDialog(
                 Row(modifier = Modifier.fillMaxWidth()) {
                     weekdays.forEach { dow ->
                         Text(
-                            text = MeworiDateFormatter.formatWeekdayShort(dow, locale).take(2),
+                            text = MeworiDateFormatter.formatWeekdayCompact(dow, locale),
                             style = MaterialTheme.typography.labelSmall,
-                            color = colors.inkMuted,
+                            color = colors.inkSecondary,
                             textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -204,6 +216,7 @@ fun MeworiDatePickerDialog(
                                 (maxEpochDay == null || epoch <= maxEpochDay)
                             val isSelected = epoch == selectedEpochDay
                             val dayNum = MeworiDateFormatter.dayOfMonth(cell.date, calendarSystem)
+                            val fullDateText = MeworiDateFormatter.formatFullDate(cell.date, calendarSystem, locale)
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -224,7 +237,11 @@ fun MeworiDatePickerDialog(
                                             else -> 1f
                                         },
                                     )
-                                    .clickable(enabled = allowed) {
+                                    .semantics {
+                                        selected = isSelected
+                                        contentDescription = fullDateText
+                                    }
+                                    .clickable(enabled = allowed, role = Role.Button) {
                                         selectedEpochDay = epoch
                                         if (!cell.isCurrentMonth) {
                                             displayedMonth = CalendarMonthKey.fromDate(cell.date, calendarSystem)
@@ -238,7 +255,7 @@ fun MeworiDatePickerDialog(
                                         fontWeight = if (isSelected || cell.isToday) FontWeight.Bold else FontWeight.Normal,
                                     ),
                                     color = when {
-                                        isSelected -> colors.paperElevated
+                                        isSelected -> MaterialTheme.colorScheme.onPrimary
                                         cell.isToday -> colors.sakuraDeep
                                         else -> colors.inkPrimary
                                     },
