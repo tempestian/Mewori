@@ -1,0 +1,5 @@
+- 10 yeni dil (toplam 13): ES, FR, IT, PT-BR, ID, RU, AR (RTL), JA, KO, ZH-CN
+- Günlük ve Günlük Sayfa için yerel PDF dışa aktarma (pastel şablonlar, çıkartma, çizim ve fotoğraflar)
+- Takvim, Günlük, Ajanda, Alışkanlıklar, Ayarlar ve widget'larda WCAG kontrast ve erişilebilirlik iyileştirmeleri
+- Kararlılık: alarm çakışmaları, aktif çalma durumu, WAL yedek güvenliği ve DataStore kurtarma
+- Loop Habit Tracker içe aktarıcı kaldırıldı (.mewori yedekleme önerilir)

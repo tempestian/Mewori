@@ -1,0 +1,5 @@
+- 10 neue Sprachen (gesamt 13): ES, FR, IT, PT-BR, ID, RU, AR (RTL), JA, KO, ZH-CN + CJK/Hidschri-Daten
+- Nativer PDF-Export für Tagebuch & Tagesseiten mit Pastellvorlagen, Stickern, Zeichnungen & Fotos
+- WCAG-Kontrast, Barrierefreiheit & UI-Feinschliff für Kalender, Tagebuch, Gewohnheiten, Einstellungen & Widgets
+- Stabilität: Alarm-ID-Kollisionen, aktiver Klingelstatus, WAL-Backup-Prüfung & DataStore-Wiederherstellung
+- Loop-Habit-Tracker-Import zugunsten nativer .mewori-Backups entfernt

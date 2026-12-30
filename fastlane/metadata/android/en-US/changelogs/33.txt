@@ -1,0 +1,5 @@
+- 10 new languages (13 total): ES, FR, IT, PT-BR, ID, RU, AR (RTL), JA, KO, ZH-CN + CJK/Hijri dates
+- Native PDF Export for Diary & Daily Pages with pastel stationery, stickers, drawings & photo grids
+- UI, accessibility & WCAG contrast polish across Calendar, Diary, Daily Page, Habits, Settings & widgets
+- Reliability fixes: alarm ID collisions, active ringing state, WAL backup allowlist & DataStore recovery
+- Removed Loop Habit Tracker importer in favor of native .mewori backups
