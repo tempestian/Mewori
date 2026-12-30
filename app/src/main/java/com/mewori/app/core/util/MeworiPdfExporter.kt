@@ -1,5 +1,7 @@
 package com.mewori.app.core.util
 
+import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -13,11 +15,13 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.media.ExifInterface
 import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import android.text.TextUtils
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.mewori.app.R
@@ -234,10 +238,13 @@ object MeworiPdfExporter {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, file.nameWithoutExtension)
+            clipData = ClipData.newRawUri(file.nameWithoutExtension, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         val chooser = Intent.createChooser(shareIntent, chooserTitle).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (context !is Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
         }
         context.startActivity(chooser)
     }
@@ -918,18 +925,29 @@ object MeworiPdfExporter {
             textAlign = if (isRtl) Paint.Align.RIGHT else Paint.Align.LEFT
         }
 
-        val anchorX = if (isRtl) right else left
-        canvas.drawText(headerBadge, anchorX, top + 12f, badgePaint)
-        canvas.drawText(dateLabel, anchorX, top + 36f, datePaint)
-
-        if (!moodLabel.isNullOrBlank()) {
-            val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val pillTextPaint = if (!moodLabel.isNullOrBlank()) {
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = COLOR_ACCENT_SAKURA
                 textSize = 11f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             }
-            val textW = pillTextPaint.measureText(moodLabel)
-            val pillW = textW + 22f
+        } else {
+            null
+        }
+        val pillW = pillTextPaint?.let { it.measureText(moodLabel!!) + 22f } ?: 0f
+        val availableDateWidth = ((right - left) - if (pillW > 0f) pillW + 12f else 0f).coerceAtLeast(120f)
+        val ellipsizedDateLabel = TextUtils.ellipsize(
+            dateLabel,
+            TextPaint(datePaint),
+            availableDateWidth,
+            TextUtils.TruncateAt.END,
+        ).toString()
+
+        val anchorX = if (isRtl) right else left
+        canvas.drawText(headerBadge, anchorX, top + 12f, badgePaint)
+        canvas.drawText(ellipsizedDateLabel, anchorX, top + 36f, datePaint)
+
+        if (!moodLabel.isNullOrBlank() && pillTextPaint != null) {
             val pillH = 24f
             val pillRect = if (isRtl) {
                 RectF(left, top + 14f, left + pillW, top + 14f + pillH)
@@ -951,12 +969,18 @@ object MeworiPdfExporter {
                 textSize = 14f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             }
-            val titleLayout = buildStaticLayout(entryTitle, titlePaint, (right - left).roundToInt(), isRtl)
+            val titleLayout = buildStaticLayout(
+                text = entryTitle,
+                paint = titlePaint,
+                width = (right - left).roundToInt(),
+                isRtl = isRtl,
+                maxLines = 2,
+            )
             canvas.save()
             canvas.translate(left, top + 48f)
             titleLayout.draw(canvas)
             canvas.restore()
-            dividerY = top + 54f + min(titleLayout.height.toFloat(), 38f)
+            dividerY = top + 54f + min(titleLayout.height.toFloat(), 44f)
         }
 
         val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -999,7 +1023,7 @@ object MeworiPdfExporter {
         val baseSize = 72f
         stickers.forEach { placed ->
             val asset = StickerCatalog.findById(placed.stickerId) ?: return@forEach
-            val drawable = ContextCompat.getDrawable(context, asset.drawableRes) ?: return@forEach
+            val drawable = ContextCompat.getDrawable(context, asset.drawableRes)?.mutate() ?: return@forEach
             val cx = bounds.left + placed.normalizedX.coerceIn(0.05f, 0.95f) * bounds.width()
             val cy = bounds.top + placed.normalizedY.coerceIn(0.05f, 0.95f) * bounds.height()
             val size = (baseSize * placed.scale.coerceIn(0.4f, 2.5f)).roundToInt()
@@ -1077,6 +1101,7 @@ object MeworiPdfExporter {
         paint: TextPaint,
         width: Int,
         isRtl: Boolean,
+        maxLines: Int = Int.MAX_VALUE,
     ): StaticLayout {
         val dir = if (isRtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, max(1, width))
@@ -1084,6 +1109,12 @@ object MeworiPdfExporter {
             .setTextDirection(dir)
             .setLineSpacing(6f, 1.15f)
             .setIncludePad(false)
+            .apply {
+                if (maxLines < Int.MAX_VALUE) {
+                    setMaxLines(maxLines)
+                    setEllipsize(TextUtils.TruncateAt.END)
+                }
+            }
             .build()
     }
 
@@ -1104,7 +1135,43 @@ object MeworiPdfExporter {
             this.inSampleSize = inSampleSize
             inPreferredConfig = Bitmap.Config.RGB_565
         }
-        return runCatching { BitmapFactory.decodeFile(filePath, decodeOpts) }.getOrNull()
+        val decoded = runCatching { BitmapFactory.decodeFile(filePath, decodeOpts) }.getOrNull() ?: return null
+        return applyExifOrientation(filePath, decoded)
+    }
+
+    private fun applyExifOrientation(filePath: String, bitmap: Bitmap): Bitmap {
+        val orientation = runCatching {
+            ExifInterface(filePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
+            else -> return bitmap
+        }
+
+        return runCatching {
+            val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+            if (rotated !== bitmap) {
+                bitmap.recycle()
+            }
+            rotated
+        }.getOrDefault(bitmap)
     }
 
     private fun drawBitmapCenterCrop(canvas: Canvas, bitmap: Bitmap, dest: RectF) {

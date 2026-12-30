@@ -586,12 +586,23 @@ fun DiaryEntryScreen(
                                 onClick = {
                                     showExportPdfMenu = false
                                     draftHolder.flushIfDirty()
+                                    extraDraftHolder?.flushIfDirty()
+                                    val resolvedExtraPages = uiState.extraPages.map { page ->
+                                        if (activeExtraPage != null &&
+                                            page.epochDay == activeExtraPage.epochDay &&
+                                            page.pageIndex == activeExtraPage.pageIndex
+                                        ) {
+                                            page.copy(content = extraContentValue.text)
+                                        } else {
+                                            page
+                                        }
+                                    }
                                     val req = DiaryPdfRequest(
                                         date = uiState.date,
                                         title = draftHolder.title,
                                         content = draftHolder.content,
                                         mood = draftHolder.mood,
-                                        extraPages = uiState.extraPages,
+                                        extraPages = resolvedExtraPages,
                                         stickers = uiState.stickers,
                                         mediaAttachments = uiState.mediaAttachments,
                                         outgoingReferences = uiState.outgoingReferences,
@@ -618,12 +629,23 @@ fun DiaryEntryScreen(
                                 onClick = {
                                     showExportPdfMenu = false
                                     draftHolder.flushIfDirty()
+                                    extraDraftHolder?.flushIfDirty()
+                                    val resolvedExtraPages = uiState.extraPages.map { page ->
+                                        if (activeExtraPage != null &&
+                                            page.epochDay == activeExtraPage.epochDay &&
+                                            page.pageIndex == activeExtraPage.pageIndex
+                                        ) {
+                                            page.copy(content = extraContentValue.text)
+                                        } else {
+                                            page
+                                        }
+                                    }
                                     val req = DiaryPdfRequest(
                                         date = uiState.date,
                                         title = draftHolder.title,
                                         content = draftHolder.content,
                                         mood = draftHolder.mood,
-                                        extraPages = uiState.extraPages,
+                                        extraPages = resolvedExtraPages,
                                         stickers = uiState.stickers,
                                         mediaAttachments = uiState.mediaAttachments,
                                         outgoingReferences = uiState.outgoingReferences,

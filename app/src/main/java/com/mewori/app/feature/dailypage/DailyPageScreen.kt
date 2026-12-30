@@ -509,6 +509,7 @@ fun DailyPageScreen(
                                 },
                                 onClick = {
                                     showExportPdfMenu = false
+                                    viewModel.flushPendingNotes()
                                     val req = DailyPagePdfRequest(
                                         date = uiState.date,
                                         noteText = uiState.page.noteText,
@@ -539,6 +540,7 @@ fun DailyPageScreen(
                                 },
                                 onClick = {
                                     showExportPdfMenu = false
+                                    viewModel.flushPendingNotes()
                                     val req = DailyPagePdfRequest(
                                         date = uiState.date,
                                         noteText = uiState.page.noteText,
