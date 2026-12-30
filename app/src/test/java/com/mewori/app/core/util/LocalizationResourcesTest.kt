@@ -449,5 +449,48 @@ class LocalizationResourcesTest {
             "12월 26일",
             MeworiDateFormatter.formatShortDayMonth(sampleDate, CalendarSystem.GREGORIAN, Locale.KOREAN),
         )
+
+        // Verify localized Solar/Lunar Hijri month names for non-Latin scripts
+        assertEquals("فروردين", SolarHijriDate.monthName(1, Locale.forLanguageTag("ar")))
+        assertEquals("Фарвардин", SolarHijriDate.monthName(1, Locale.forLanguageTag("ru")))
+        assertEquals("Рамадан", LunarHijriDate.monthName(9, Locale.forLanguageTag("ru")))
+        assertEquals("ラマダーン", LunarHijriDate.monthName(9, Locale.JAPANESE))
+        assertEquals("라마단", LunarHijriDate.monthName(9, Locale.KOREAN))
+        assertEquals("赖买丹月", LunarHijriDate.monthName(9, Locale.SIMPLIFIED_CHINESE))
+
+        // Verify localized 12-hour time formatting
+        assertEquals("9:05 ص", MeworiDateFormatter.formatTime(9, 5, use24Hour = false, locale = Locale.forLanguageTag("ar")))
+        assertEquals("午後2:30", MeworiDateFormatter.formatTime(14, 30, use24Hour = false, locale = Locale.JAPANESE))
+        assertEquals("오후 2:30", MeworiDateFormatter.formatTime(14, 30, use24Hour = false, locale = Locale.KOREAN))
+        assertEquals("下午2:30", MeworiDateFormatter.formatTime(14, 30, use24Hour = false, locale = Locale.SIMPLIFIED_CHINESE))
+        assertEquals("ÖS 2:30", MeworiDateFormatter.formatTime(14, 30, use24Hour = false, locale = Locale.forLanguageTag("tr")))
+    }
+
+    @Test
+    fun systemCursiveSupport_guardsScriptsMissingGlyphs() {
+        assertTrue(AssetFontLoader.supportsSystemCursive(Locale.ENGLISH))
+        assertTrue(AssetFontLoader.supportsSystemCursive(Locale.GERMAN))
+        assertTrue(AssetFontLoader.supportsSystemCursive(Locale.FRENCH))
+        assertFalse(AssetFontLoader.supportsSystemCursive(Locale.forLanguageTag("tr")))
+        assertFalse(AssetFontLoader.supportsSystemCursive(Locale.forLanguageTag("ru")))
+        assertFalse(AssetFontLoader.supportsSystemCursive(Locale.forLanguageTag("ar")))
+        assertFalse(AssetFontLoader.supportsSystemCursive(Locale.JAPANESE))
+        assertFalse(AssetFontLoader.supportsSystemCursive(Locale.KOREAN))
+        assertFalse(AssetFontLoader.supportsSystemCursive(Locale.SIMPLIFIED_CHINESE))
+    }
+
+    @Test
+    fun arabicStrings_isolateBidiMirroredOperatorsAndExtensions() {
+        val resDir = resolveResDir()
+        val ar = parseStringsFile(File(resDir, "values-ar/strings.xml"))
+        val atLeast = ar.strings.getValue("habit_target_at_least").value
+        val atMost = ar.strings.getValue("habit_target_at_most").value
+        val backupDesc = ar.strings.getValue("settings_backup_desc").value
+        val autoBackupDesc = ar.strings.getValue("settings_auto_backup_desc").value
+
+        assertTrue("Expected LTR isolate around ≥ in Arabic", atLeast.contains("\u2066≥\u2069"))
+        assertTrue("Expected LTR isolate around ≤ in Arabic", atMost.contains("\u2066≤\u2069"))
+        assertTrue("Expected LTR isolate around .mewori in Arabic", backupDesc.contains("\u2066.mewori\u2069"))
+        assertTrue("Expected LTR isolate around .mewori in Arabic auto-backup", autoBackupDesc.contains("\u2066.mewori\u2069"))
     }
 }

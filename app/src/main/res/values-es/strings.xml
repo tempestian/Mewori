@@ -421,7 +421,7 @@
 
     <string name="mood_happy">Feliz</string>
     <string name="mood_calm">En calma</string>
-    <string name="mood_loved">Con amor</string>
+    <string name="mood_loved">Apreciado</string>
     <string name="mood_tired">Sin energía</string>
     <string name="mood_stressed">Con estrés</string>
     <string name="mood_sad">Triste</string>
@@ -456,7 +456,7 @@
     <string name="settings_backup_permission_denied">Permiso denegado al acceder a la ubicación de la copia.</string>
     <string name="settings_backup_io_error">No se pudo escribir en el archivo de copia seleccionado.</string>
     <string name="settings_backup_password_too_short">La contraseña debe tener al menos 8 caracteres.</string>
-    <string name="settings_backup_password_lost">Tu contraseña de respaldo se borró al elegir el archivo. Intenta exportar de nuevo.</string>
+    <string name="settings_backup_password_lost">Tu contraseña de copia de seguridad se borró al elegir el archivo. Intenta exportar de nuevo.</string>
     <string name="db_downgrade_title">Actualización necesaria para abrir tus datos</string>
     <string name="db_downgrade_desc">Tus datos locales del cuaderno (v%1$d) fueron creados por una versión más reciente de Mewori que la que admite esta compilación (v%2$d). Tus datos están a salvo y sin cambios. Actualiza Mewori o exporta una copia de emergencia abajo.</string>
     <string name="db_downgrade_export_action">Exportar copia de emergencia</string>
@@ -529,7 +529,7 @@
     <string name="widget_planned_desc">Muestra tus próximos eventos planeados con sus colores personalizados.</string>
     <string name="widget_planned_empty">Aún no hay próximos eventos. ¡Toca para planear uno!</string>
     <string name="widget_diary_name">Mewori Diario y ánimo semanal</string>
-    <string name="widget_diary_desc">Mira cómo se sintió tu semana y entra directo al diario de hoy.</string>
+    <string name="widget_diary_desc">Mira cómo te sentiste esta semana y entra directo al diario de hoy.</string>
     <string name="widget_diary_title">Ánimo semanal y diario</string>
     <string name="widget_diary_weekly_prompt">¿Cómo fue tu semana? Escribe la nota de hoy</string>
     <string name="widget_diary_written_today">Tu entrada de hoy está guardada</string>
@@ -546,7 +546,7 @@
     <string name="widget_locked_desc">Desbloquea Mewori para ver contenido privado.</string>
     <string name="widget_locked_open">Desbloquear</string>
     <string name="widget_preview_today_date">14 may</string>
-    <string name="widget_preview_today_count">1 / 3 hechas</string>
+    <string name="widget_preview_today_count">1 / 3 hecha</string>
     <string name="widget_preview_today_body">✓ Paseo matutino\n○ Repasar apuntes\n○ Leer 20 páginas</string>
     <string name="widget_preview_planned_count">2</string>
     <string name="widget_preview_planned_item_1">★ Cumpleaños de mamá</string>
@@ -684,7 +684,7 @@
     <string name="task_action_move_down">Bajar</string>
     <string name="task_action_move_to_tomorrow">Mover a mañana</string>
     <string name="task_action_move_to_next_day">Mover al día siguiente</string>
-    <string name="settings_snooze_duration_title">Duración de posposición de alarma</string>
+    <string name="settings_snooze_duration_title">Duración al posponer la alarma</string>
     <string name="settings_snooze_minutes_option">%1$d min</string>
     <string name="cd_preview_alarm_sound">Probar sonido de alarma</string>
     <string name="cd_stop_preview_alarm_sound">Detener prueba de sonido</string>
@@ -863,4 +863,11 @@
     <string name="widget_habits_desc">Marca o incrementa tus hábitos de hoy directamente desde tu pantalla de inicio.</string>
     <string name="widget_habits_empty">No hay hábitos activos para hoy.</string>
     <string name="widget_habits_preview_body">✓ Meditar\n+1 Leer (12/20)\n○ Hidratarse</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">Exportar como PDF</string>
+    <string name="export_pdf_save">Guardar como PDF</string>
+    <string name="export_pdf_share">Compartir PDF</string>
+    <string name="export_pdf_success">PDF guardado</string>
+    <string name="export_pdf_error">No se pudo exportar el PDF</string>
 </resources>

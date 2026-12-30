@@ -39,8 +39,13 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -107,9 +112,11 @@ import com.mewori.app.core.media.PageTurnSoundPlayer
 import com.mewori.app.core.media.VoiceRecordingService
 import com.mewori.app.core.media.VoiceRecordingSession
 import com.mewori.app.core.util.AssetFontLoader
+import com.mewori.app.core.util.DiaryPdfRequest
 import com.mewori.app.core.util.LocalCalendarSystem
 import com.mewori.app.core.util.LocalPhotoStorage
 import com.mewori.app.core.util.MeworiDateFormatter
+import com.mewori.app.core.util.MeworiPdfExporter
 import com.mewori.app.core.util.NoteDraftSync
 import com.mewori.app.core.util.PendingSaveQueue
 import com.mewori.app.data.local.datastore.DiaryPaperStyle
@@ -281,6 +288,34 @@ fun DiaryEntryScreen(
                     uris = uris,
                     targetEpochDay = pendingPickerEpochDay,
                 )
+            }
+        }
+    }
+
+    var showExportPdfMenu by remember { mutableStateOf(false) }
+    var isExportingPdf by remember { mutableStateOf(false) }
+    var pendingPdfRequest by remember { mutableStateOf<DiaryPdfRequest?>(null) }
+    val pdfSavedMessage = stringResource(id = R.string.export_pdf_success)
+    val pdfErrorMessage = stringResource(id = R.string.export_pdf_error)
+    val pdfShareTitle = stringResource(id = R.string.export_pdf_share)
+
+    val createPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf"),
+    ) { uri ->
+        val req = pendingPdfRequest
+        pendingPdfRequest = null
+        if (uri != null && req != null) {
+            isExportingPdf = true
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    MeworiPdfExporter.exportDiaryToUri(context, uri, req)
+                }
+                isExportingPdf = false
+                android.widget.Toast.makeText(
+                    context,
+                    if (result.isSuccess) pdfSavedMessage else pdfErrorMessage,
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
@@ -525,6 +560,99 @@ fun DiaryEntryScreen(
                     }
                 },
                 actions = {
+                    Box {
+                        IconButton(
+                            enabled = !isExportingPdf,
+                            onClick = { showExportPdfMenu = true },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PictureAsPdf,
+                                contentDescription = stringResource(id = R.string.cd_export_pdf),
+                                tint = colors.inkPrimary,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showExportPdfMenu,
+                            onDismissRequest = { showExportPdfMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(id = R.string.export_pdf_save)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Download,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showExportPdfMenu = false
+                                    draftHolder.flushIfDirty()
+                                    val req = DiaryPdfRequest(
+                                        date = uiState.date,
+                                        title = draftHolder.title,
+                                        content = draftHolder.content,
+                                        mood = draftHolder.mood,
+                                        extraPages = uiState.extraPages,
+                                        stickers = uiState.stickers,
+                                        mediaAttachments = uiState.mediaAttachments,
+                                        outgoingReferences = uiState.outgoingReferences,
+                                        incomingReferences = uiState.incomingReferences,
+                                        diaryPaperStyle = uiState.diaryPaperStyle,
+                                        fontAssetName = uiState.defaultFontAssetName,
+                                        calendarSystem = calendarSystem,
+                                        locale = currentLocale,
+                                    )
+                                    pendingPdfRequest = req
+                                    createPdfLauncher.launch(
+                                        MeworiPdfExporter.buildDiaryPdfFileName(req.date, req.title),
+                                    )
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(id = R.string.export_pdf_share)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Share,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showExportPdfMenu = false
+                                    draftHolder.flushIfDirty()
+                                    val req = DiaryPdfRequest(
+                                        date = uiState.date,
+                                        title = draftHolder.title,
+                                        content = draftHolder.content,
+                                        mood = draftHolder.mood,
+                                        extraPages = uiState.extraPages,
+                                        stickers = uiState.stickers,
+                                        mediaAttachments = uiState.mediaAttachments,
+                                        outgoingReferences = uiState.outgoingReferences,
+                                        incomingReferences = uiState.incomingReferences,
+                                        diaryPaperStyle = uiState.diaryPaperStyle,
+                                        fontAssetName = uiState.defaultFontAssetName,
+                                        calendarSystem = calendarSystem,
+                                        locale = currentLocale,
+                                    )
+                                    isExportingPdf = true
+                                    scope.launch {
+                                        val result = withContext(Dispatchers.IO) {
+                                            MeworiPdfExporter.exportDiaryToShareFile(context, req)
+                                        }
+                                        isExportingPdf = false
+                                        result.onSuccess { file ->
+                                            MeworiPdfExporter.sharePdfFile(context, file, pdfShareTitle)
+                                        }.onFailure {
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                pdfErrorMessage,
+                                                android.widget.Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -811,9 +939,17 @@ fun DiaryEntryScreen(
                 mutableStateOf<TextLayoutResult?>(null)
             }
             val diaryTextMeasurer = rememberTextMeasurer()
-            val diaryMeasuredStepPx = remember(diaryAlignedStyle, diaryDensity) {
+            val diaryLanguage = androidx.compose.ui.text.intl.Locale.current.language.lowercase(java.util.Locale.ROOT)
+            val diaryMetricSample = when (diaryLanguage) {
+                "ar" -> "ا\nا"
+                "ja" -> "あ\nあ"
+                "ko" -> "한\n한"
+                "zh" -> "字\n字"
+                else -> "A\nA"
+            }
+            val diaryMeasuredStepPx = remember(diaryAlignedStyle, diaryDensity, diaryMetricSample) {
                 val sample = diaryTextMeasurer.measure(
-                    text = "A\nA",
+                    text = diaryMetricSample,
                     style = diaryAlignedStyle,
                 )
                 if (sample.lineCount >= 2) {

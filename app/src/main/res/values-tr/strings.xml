@@ -147,7 +147,7 @@
     <string name="sticker_cafe_bear_glass">Ayıcık Bardak</string>
     <string name="sticker_cafe_cat_mug">Kulaklı Kupa</string>
     <string name="sticker_cafe_ribbed_amber">Oluklu Cold Brew</string>
-    <string name="sticker_cafe_mojito_mint">Naneli Soğuk</string>
+    <string name="sticker_cafe_mojito_mint">Naneli Soğuk İçecek</string>
     <string name="sticker_cafe_french_press">French Press</string>
     <string name="sticker_cafe_chemex">Chemex Demleme</string>
     <string name="sticker_cafe_milkshake">Pastel Milkshake</string>
@@ -170,13 +170,13 @@
     <string name="sticker_cookie_music">Müzik Dinleyen</string>
     <string name="sticker_cookie_reading">Kitap Okuyan</string>
     <string name="sticker_cookie_coffee">Kahve Molası</string>
-    <string name="sticker_cookie_bitten">Isırılmış Şaka</string>
+    <string name="sticker_cookie_bitten">Isırılmış Kurabiye</string>
     <string name="sticker_cookie_chocochip">Damla Çikolatalı</string>
     <string name="sticker_cake_happy">Mutlu Pasta</string>
     <string name="sticker_cake_laugh">Kahkaha Cupcake</string>
     <string name="sticker_cake_cry">Ağlayan Pasta</string>
     <string name="sticker_cake_angry">Sinirli Pasta</string>
-    <string name="sticker_cake_love">Aşık Pasta</string>
+    <string name="sticker_cake_love">Âşık Pasta</string>
     <string name="sticker_cake_shocked">Şaşkın Pasta</string>
     <string name="sticker_cake_sleepy">Uykulu Rulo</string>
     <string name="sticker_cake_cool">Havalı Cupcake</string>
@@ -203,7 +203,7 @@
     <string name="page_style_photo_section">Arka Plan Fotoğrafı</string>
     <string name="page_style_pick_photo">Galeriden Seç</string>
     <string name="page_style_take_photo">Kamerayla Çek</string>
-    <string name="page_style_remove_photo">Resmi Kaldır</string>
+    <string name="page_style_remove_photo">Fotoğrafı Kaldır</string>
     <string name="page_style_font_section">Yazı Tipi</string>
 
     <string name="special_day_dialog_title">Özel Gün</string>
@@ -259,7 +259,7 @@
     <string name="permission_notifications_title">Bildirim İzni</string>
     <string name="permission_notifications_reason">Alarm bildirimlerini ekranda gösterebilmek için.</string>
     <string name="permission_exact_alarm_title">Tam Zamanlı Alarm</string>
-    <string name="permission_exact_alarm_reason">Görevi gecikmeden tam saatinde çalabilmek için.</string>
+    <string name="permission_exact_alarm_reason">Görev alarmını gecikmeden tam saatinde çalabilmek için.</string>
     <string name="permission_fullscreen_title">Kilit Ekranı Alarmı</string>
     <string name="permission_fullscreen_reason">Ekran kapalıyken tam ekran alarm uyarısını açabilmek için.</string>
     <string name="permission_action_allow">İzin Ver</string>
@@ -318,14 +318,14 @@
     <string name="settings_theme_light">Açık</string>
     <string name="settings_theme_dark">Koyu</string>
     <string name="settings_language_title">Dil</string>
-    <string name="settings_language_desc">Mewori için görüntüleme dilini seçin.</string>
+    <string name="settings_language_desc">Mewori için görüntüleme dilini seç.</string>
     <string name="settings_language_system">Sistem Dili</string>
     <string name="settings_default_font_title">Varsayılan Yazı Tipi</string>
-    <string name="settings_default_font_desc">Yeni oluşturulan günlük sayfalarda otomatik kullanılır.</string>
+    <string name="settings_default_font_desc">Yeni oluşturulan defter sayfalarında otomatik kullanılır.</string>
     <string name="settings_default_template_title">Varsayılan Sayfa Şablonu</string>
     <string name="settings_corner_cat_title">Sayfa Köşesi Kedi Süsü</string>
-    <string name="settings_corner_cat_desc">Günlük sayfalarda, kilit ekranında ve alarmlarda küçük kedi çizimini gösterir.</string>
-    <string name="settings_app_icon_title">Uygulama İkonu</string>
+    <string name="settings_corner_cat_desc">Defter sayfalarında, kilit ekranında ve alarmlarda küçük kedi çizimini gösterir.</string>
+    <string name="settings_app_icon_title">Uygulama Simgesi</string>
     <string name="settings_app_icon_desc">Seçtiğin tema rengine otomatik uyar ve uygulamadan çıktığında ana ekranda güncellenir.</string>
     <string name="settings_app_icon_style_cat">Kedili Logo</string>
     <string name="settings_app_icon_style_minimal">Kedisiz Logo</string>
@@ -350,13 +350,13 @@
     <string name="cd_sticker_scale_up">Büyüt</string>
 
     <string name="upcoming_title">Planlananlar ve Yaklaşanlar</string>
-    <string name="upcoming_add_event">Planlı Olay Ekle</string>
+    <string name="upcoming_add_event">Planlı Etkinlik Ekle</string>
     <string name="upcoming_edit_event">Planlı Olayı Düzenle</string>
     <string name="upcoming_see_all">Tümünü Gör</string>
     <string name="upcoming_empty_title">Henüz planlanan bir olay yok</string>
     <string name="upcoming_empty_desc">Doğum günleri, tekrarlayan hatırlatıcılar veya önemli tarihler eklemek için + tuşuna dokun.</string>
 
-    <string name="settings_link_previews_title">Link Önizlemeleri</string>
+    <string name="settings_link_previews_title">Bağlantı Önizlemeleri</string>
     <string name="settings_link_previews_desc">Notlara yapıştırılan bağlantılar için çerçeveli önizleme kartı gösterir.</string>
     <string name="settings_wellness_section">Kişisel ve Döngü</string>
     <string name="settings_cycle_tracking_title">Regl Takibi</string>
@@ -394,10 +394,10 @@
     <string name="cycle_legend_logged">Regl</string>
     <string name="cycle_legend_predicted">Tahmini</string>
     <string name="cycle_legend_fertile">Doğurgan dönem</string>
-    <string name="cycle_day_progress_short">%1$d. / %2$d gün</string>
+    <string name="cycle_day_progress_short">%1$d. gün / %2$d</string>
     <string name="cycle_phase_menstrual">Regl Dönemi</string>
     <string name="cycle_phase_follicular">Foliküler</string>
-    <string name="cycle_phase_fertile">Doğurgan Pencere</string>
+    <string name="cycle_phase_fertile">Doğurgan Dönem</string>
     <string name="cycle_phase_luteal">Luteal</string>
     <string name="cycle_phase_late">Gecikme</string>
     <plurals name="cycle_days_until_next_headline">
@@ -414,7 +414,7 @@
 
     <string name="mood_happy">Mutlu</string>
     <string name="mood_calm">Sakin</string>
-    <string name="mood_loved">İyi</string>
+    <string name="mood_loved">Sevgi Dolu</string>
     <string name="mood_tired">Yorgun</string>
     <string name="mood_stressed">Stresli</string>
     <string name="mood_sad">Üzgün</string>
@@ -471,7 +471,7 @@
     <string name="diary_write_today">Bugüne Yaz</string>
     <string name="diary_filter_all">Tümü</string>
     <string name="diary_empty_title">Henüz günlük kaydı yok</string>
-    <string name="diary_empty_desc">Sakin bir alanda ruh hâlini ve günün anılarını kaydetmek için Bugüne Yaz tuşuna dokun.</string>
+    <string name="diary_empty_desc">Sakin bir alanda ruh halini ve günün anılarını kaydetmek için Bugüne Yaz tuşuna dokun.</string>
     <string name="diary_empty_filter_title">Bu ruh halinde kayıt yok</string>
     <string name="diary_empty_filter_desc">Başka bir ruh hali seçebilir veya tüm kayıtların için Tümü\'ne dokunabilirsin.</string>
     <string name="diary_mood_prompt">Bugün kendini nasıl hissediyorsun?</string>
@@ -510,7 +510,7 @@
     <string name="reminder_color_dialog_title">Hatırlatma rengini seç</string>
     <string name="special_day_cat_birthday">Doğum Günü</string>
     <string name="special_day_cat_valentines">Sevgililer Günü</string>
-    <string name="special_day_cat_anniversary">Yıldönümü</string>
+    <string name="special_day_cat_anniversary">Yıl Dönümü</string>
     <string name="special_day_cat_meeting">Toplantı</string>
     <string name="special_day_cat_exam">Sınav</string>
     <string name="widget_today_header">Mewori Bugün</string>
@@ -620,7 +620,7 @@
     <string name="repeat_weekdays">Hafta içi</string>
     <string name="repeat_weekends">Hafta sonu</string>
     <string name="special_day_select_weekdays_hint">Tekrar günlerini seç</string>
-    <string name="settings_paper_tone_title">Defter Kâğıt Tonu</string>
+    <string name="settings_paper_tone_title">Defter Kağıt Tonu</string>
     <string name="settings_paper_tone_desc">Hangi temayı seçersen seç klasik defter kağıdı hissini koru ya da kağıdı tema rengine uyarla.</string>
     <string name="settings_paper_tone_classic">Klasik Defter</string>
     <string name="settings_paper_tone_themed">Temaya Uyumlu</string>
@@ -705,7 +705,7 @@
     <string name="confirm_delete_title">Öğe Silinsin mi?</string>
     <string name="confirm_delete_task_message">Bu öğeyi silmek istediğine emin misin?</string>
     <string name="confirm_delete_special_day_message">Bu özel günü silmek istediğine emin misin?</string>
-    <string name="confirm_delete_voice_note_message">Bu ses notunu silmek istediğine emin misin?</string>
+    <string name="confirm_delete_voice_note_message">Bu sesli notu silmek istediğine emin misin?</string>
     <string name="confirm_delete_media_message">Bu medya ekini silmek istediğine emin misin?</string>
     <string name="confirm_delete_reference_message">Bu anı bağlantısı kaldırılsın mı?</string>
     <string name="confirm_delete_cycle_log_message">Bu regl kaydını silmek istediğine emin misin?</string>
@@ -714,7 +714,7 @@
     <string name="confirm_delete_extra_page_message">Bu ek sayfa ve üzerindeki tüm notlar/çıkartmalar silinsin mi?</string>
     <string name="confirm_discard_draft_title">Değişiklikler Silinsin mi?</string>
     <string name="confirm_discard_draft_message">Kaydedilmemiş metin var. Kaydetmeden kapatmak istediğine emin misin?</string>
-    <string name="action_discard">Vazgeç</string>
+    <string name="action_discard">Kaydetme</string>
     <string name="action_keep_editing">Düzenlemeye Devam Et</string>
 
     <string name="cd_lock_editing">Düzenlemeyi kilitle</string>
@@ -727,8 +727,8 @@
     <string name="settings_default_alarm_sound_title">Varsayılan Alarm Sesi</string>
     <string name="settings_default_alarm_sound_desc">Yeni oluşturulan görev ve hatırlatıcı alarmlarında otomatik seçilir.</string>
 
-    <string name="cd_pause_voice_note">Ses notunu duraklat</string>
-    <string name="cd_resume_voice_note">Ses notuna devam et</string>
+    <string name="cd_pause_voice_note">Sesli notu duraklat</string>
+    <string name="cd_resume_voice_note">Sesli nota devam et</string>
     <string name="cd_seek_voice_note">Ses konumunu ayarla</string>
 
     <string name="settings_auto_backup_title">Otomatik Yedekleme ve Eşitleme Klasörü</string>
@@ -762,7 +762,7 @@
 
     <string name="settings_calendar_system_title">Takvim Sistemi</string>
     <string name="settings_calendar_system_desc">Mewori genelinde tarihlerin hangi takvim sistemiyle gösterileceğini seç.</string>
-    <string name="calendar_system_gregorian">Miladi (Gregorian)</string>
+    <string name="calendar_system_gregorian">Miladi (Gregoryen)</string>
     <string name="calendar_system_solar_hijri">Hicri Şemsi (Celali)</string>
     <string name="calendar_system_lunar_hijri">Hicri Kameri (İslami)</string>
 
@@ -808,7 +808,7 @@
     <string name="habit_type_yes_no">Evet / Hayır</string>
     <string name="habit_type_countable">Sayılabilir</string>
     <string name="habit_editor_title_label">Alışkanlık adı</string>
-    <string name="habit_editor_title_hint">ör. 20 sayfa oku, Su iç</string>
+    <string name="habit_editor_title_hint">Örn. 20 sayfa oku, Su iç</string>
     <string name="habit_unit_label">Birim</string>
     <string name="habit_unit_hint">sayfa, dk…</string>
     <string name="habit_step_label">Artış</string>
@@ -850,4 +850,11 @@
     <string name="widget_habits_desc">Bugünkü alışkanlıkları ana ekrandan tek dokunuşla işaretle veya artır.</string>
     <string name="widget_habits_empty">Bugün için aktif alışkanlık yok.</string>
     <string name="widget_habits_preview_body">✓ Meditasyon\n+1 Kitap oku (12/20)\n○ Su iç</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">PDF olarak dışa aktar</string>
+    <string name="export_pdf_save">PDF olarak kaydet</string>
+    <string name="export_pdf_share">PDF paylaş</string>
+    <string name="export_pdf_success">PDF kaydedildi</string>
+    <string name="export_pdf_error">PDF dışa aktarılamadı</string>
 </resources>

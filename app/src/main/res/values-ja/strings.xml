@@ -134,7 +134,7 @@
     <string name="sticker_season_gift_box">ギフトボックス</string>
     <string name="sticker_cafe_porcelain_rose">ローズティーカップ</string>
     <string name="sticker_cafe_turkish_coffee">トルココーヒー</string>
-    <string name="sticker_cafe_tulip_tea">チューリップ茶グラス</string>
+    <string name="sticker_cafe_tulip_tea">チューリップ型ティーグラス</string>
     <string name="sticker_cafe_iced_latte">アイスラテ</string>
     <string name="sticker_cafe_boba_milk">タピオカミルクティー</string>
     <string name="sticker_cafe_frappe_cream">クリームフラッペ</string>
@@ -146,7 +146,7 @@
     <string name="sticker_cafe_vintage_floral">ラベンダーカップ</string>
     <string name="sticker_cafe_bear_glass">くまさんグラス</string>
     <string name="sticker_cafe_cat_mug">猫耳マグカップ</string>
-    <string name="sticker_cafe_ribbed_amber">リブグラス水出し珈琲</string>
+    <string name="sticker_cafe_ribbed_amber">リブグラス水出しコーヒー</string>
     <string name="sticker_cafe_mojito_mint">ミントクーラー</string>
     <string name="sticker_cafe_french_press">フレンチプレス</string>
     <string name="sticker_cafe_chemex">ケメックスカラフェ</string>
@@ -263,7 +263,7 @@
     <string name="permission_action_settings">設定</string>
 
     <string name="alarm_notification_default_text">予定していたタスクの時間です。</string>
-    <string name="alarm_missed_notification_title">不在アラーム：%1$s</string>
+    <string name="alarm_missed_notification_title">見逃したアラーム：%1$s</string>
     <string name="alarm_missed_notification_text">応答されなかったリマインダーがあります。</string>
     <string name="permission_camera_denied">写真や動画を撮影するにはカメラの権限が必要です。</string>
     <string name="permission_microphone_denied">ボイスメモを録音するにはマイクの権限が必要です。</string>
@@ -277,7 +277,7 @@
     <string name="action_close">閉じる</string>
 
     <string name="notifications_title">通知</string>
-    <string name="notifications_empty">不在または過去のアラームはまだありません。</string>
+    <string name="notifications_empty">見逃したアラームや過去のアラームはまだありません。</string>
     <string name="notifications_clear_all">すべて消去</string>
     <string name="notification_status_ringing">鳴動中</string>
     <string name="notification_status_missed">見逃し</string>
@@ -473,7 +473,7 @@
 
     <string name="channel_alarms_name">タスクアラーム</string>
     <string name="channel_alarms_desc">タスクの時刻になったときにロック画面へ音付きの全画面リマインダーを表示します。</string>
-    <string name="channel_missed_name">不在リマインダー</string>
+    <string name="channel_missed_name">見逃したリマインダー</string>
     <string name="channel_missed_desc">解除済みまたは応答されなかったタスクアラームの履歴です。</string>
     <string name="battery_guide_xiaomi">Xiaomi / Redmi端末では、設定 &gt; アプリ &gt; Mewori &gt; バッテリーセーバーから「制限なし」と「自動起動」を有効にしてください。</string>
     <string name="battery_guide_samsung">Samsung端末では、設定 &gt; アプリ &gt; Mewori &gt; バッテリーから「制限なし」を選択すると時間どおりにアラームが鳴ります。</string>
@@ -590,7 +590,7 @@
     <string name="cd_add_special_day">特別な日を追加</string>
     <string name="diary_untitled">無題の記録</string>
     <string name="diary_references_section">つながる思い出</string>
-    <string name="diary_references_add">日をリンク</string>
+    <string name="diary_references_add">日付をリンク</string>
     <string name="diary_references_empty">別の日記をリンクして、関連する思い出や続きの出来事を結びつけられます。</string>
     <string name="diary_references_outgoing">この日からリンク</string>
     <string name="diary_references_incoming">他の日からの参照</string>
@@ -740,7 +740,7 @@
 
     <string name="special_day_end_date_label">終了日（任意）</string>
     <string name="special_day_clear_end_date">クリア</string>
-    <string name="special_day_in_progress">開催中</string>
+    <string name="special_day_in_progress">期間中</string>
 
     <string name="diary_add_page">+ ページ</string>
     <string name="diary_page_tab">%1$dページ</string>
@@ -779,7 +779,7 @@
     <string name="habit_action_mark_skipped">スキップにする</string>
     <string name="habit_action_edit">習慣を編集</string>
     <string name="habit_action_archive">アーカイブ</string>
-    <string name="habit_action_restore">元に戻す</string>
+    <string name="habit_action_restore">復元</string>
     <string name="habit_archived_badge">アーカイブ済み</string>
     <string name="habit_archived_section_title">アーカイブ済みの習慣（%1$d）</string>
     <string name="habit_archived_show">表示</string>
@@ -835,6 +835,13 @@
     <string name="habit_today_all_done">今日の習慣はすべて達成しました！</string>
     <string name="widget_habits_name">Mewori 習慣</string>
     <string name="widget_habits_desc">ホーム画面から今日の習慣をチェックしたりカウントを増やしたりできます。</string>
-    <string name="widget_habits_empty">今日対象の習慣はありません。</string>
-    <string name="widget_habits_preview_body">✓ 瞑想\n+1 読書 (12/20)\n○ 水分補給</string>
+    <string name="widget_habits_empty">今日の習慣はありません。</string>
+    <string name="widget_habits_preview_body">✓ 瞑想\n+1 読書（12/20）\n○ 水分補給</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">PDFとして書き出す</string>
+    <string name="export_pdf_save">PDFとして保存</string>
+    <string name="export_pdf_share">PDFを共有</string>
+    <string name="export_pdf_success">PDFを保存しました</string>
+    <string name="export_pdf_error">PDFを書き出せませんでした</string>
 </resources>

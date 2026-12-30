@@ -20,7 +20,7 @@
     <string name="calendar_upcoming_special_days">القادم</string>
     <string name="calendar_agenda_open_daily_page">الصفحة اليومية</string>
     <string name="calendar_agenda_add_task">إضافة مهمة</string>
-    <string name="calendar_agenda_tasks_section">المهام وقائمة العمل</string>
+    <string name="calendar_agenda_tasks_section">المهام والأعمال</string>
     <string name="calendar_agenda_reminders_events_section">التذكيرات والمناسبات</string>
     <string name="calendar_agenda_note_label">ملاحظة</string>
     <string name="calendar_agenda_diary_label">اليوميات</string>
@@ -146,9 +146,9 @@
     <string name="sticker_cafe_vintage_floral">فنجان لافندر</string>
     <string name="sticker_cafe_bear_glass">كوب الدب</string>
     <string name="sticker_cafe_cat_mug">كوب بأذني قط</string>
-    <string name="sticker_cafe_ribbed_amber">قهوة باردة مضلّعة</string>
+    <string name="sticker_cafe_ribbed_amber">قهوة باردة بكوب مضلّع</string>
     <string name="sticker_cafe_mojito_mint">موهيتو بالنعناع</string>
-    <string name="sticker_cafe_french_press">مكبس فرنسي</string>
+    <string name="sticker_cafe_french_press">فرنش برس</string>
     <string name="sticker_cafe_chemex">إبريق كيمكس</string>
     <string name="sticker_cafe_milkshake">ميلك شيك باستيل</string>
     <string name="sticker_cafe_mocha_glass">كأس موكا</string>
@@ -236,7 +236,7 @@
         <item quantity="zero">لم يتبقَّ أي يوم</item>
         <item quantity="one">بقي يوم واحد</item>
         <item quantity="two">بقي يومان</item>
-        <item quantity="few">بقي %1$d أيام</item>
+        <item quantity="few">بقيت %1$d أيام</item>
         <item quantity="many">بقي %1$d يومًا</item>
         <item quantity="other">بقي %1$d يوم</item>
     </plurals>
@@ -308,7 +308,7 @@
     <string name="settings_week_start_title">بدء الأسبوع يوم الإثنين</string>
     <string name="settings_week_start_desc">أوقف هذا الخيار لبدء التقويم يوم الأحد.</string>
 
-    <string name="daily_page_indicator">صفحة %1$d / %2$d</string>
+    <string name="daily_page_indicator">صفحة %1$d من %2$d</string>
     <string name="daily_page_extra_hint">واصل الكتابة في هذه الصفحة…</string>
     <string name="cd_add_page">إضافة صفحة</string>
     <string name="cd_delete_page">حذف الصفحة</string>
@@ -414,7 +414,7 @@
     <string name="cycle_legend_logged">الحيض</string>
     <string name="cycle_legend_predicted">متوقعة</string>
     <string name="cycle_legend_fertile">نافذة الخصوبة</string>
-    <string name="cycle_day_progress_short">اليوم %1$d / %2$d</string>
+    <string name="cycle_day_progress_short">اليوم %1$d من %2$d</string>
     <string name="cycle_phase_menstrual">الحيض</string>
     <string name="cycle_phase_follicular">الطور الجريبي</string>
     <string name="cycle_phase_fertile">نافذة الخصوبة</string>
@@ -442,7 +442,7 @@
 
     <string name="mood_happy">سعيد</string>
     <string name="mood_calm">هادئ</string>
-    <string name="mood_loved">ممتنّ</string>
+    <string name="mood_loved">محبوب</string>
     <string name="mood_tired">متعب</string>
     <string name="mood_stressed">متوتر</string>
     <string name="mood_sad">حزين</string>
@@ -465,14 +465,14 @@
     <string name="settings_app_lock_desc">طلب البصمة أو الوجه أو رمز الجهاز عند فتح Mewori.</string>
     <string name="settings_app_lock_unavailable">اضبط قفل الشاشة في إعدادات Android أولًا.</string>
     <string name="settings_backup_title">النسخ الاحتياطي المحلي والاستعادة</string>
-    <string name="settings_backup_desc">صدّر جميع الملاحظات والرسومات والصور والمذكرات الصوتية والإعدادات في ملف نسخ احتياطي واحد بصيغة .mewori (يمكن استعادة نسخ .zip القديمة أيضًا).</string>
+    <string name="settings_backup_desc">صدّر جميع الملاحظات والرسومات والصور والمذكرات الصوتية والإعدادات في ملف نسخ احتياطي واحد بصيغة &#x2066;.mewori&#x2069; (يمكن استعادة نسخ &#x2066;.zip&#x2069; القديمة أيضًا).</string>
     <string name="settings_backup_export">تصدير نسخة احتياطية</string>
     <string name="settings_backup_import">استعادة نسخة احتياطية</string>
     <string name="settings_backup_busy">جارٍ التنفيذ…</string>
     <string name="settings_backup_export_ok">تم حفظ النسخة الاحتياطية بنجاح.</string>
     <string name="settings_backup_import_ok">تمت استعادة النسخة الاحتياطية. جارٍ إعادة التشغيل…</string>
     <string name="settings_backup_failed">تعذّر إتمام عملية النسخ الاحتياطي.</string>
-    <string name="settings_backup_too_large">تتجاوز النسخة الاحتياطية الحد الأقصى البالغ 1 GB.</string>
+    <string name="settings_backup_too_large">تتجاوز النسخة الاحتياطية الحد الأقصى البالغ 1 غيغابايت.</string>
     <string name="settings_backup_storage_full">لا توجد مساحة تخزين كافية لحفظ النسخة الاحتياطية.</string>
     <string name="settings_backup_permission_denied">تم رفض الإذن أثناء الوصول إلى موقع النسخة الاحتياطية.</string>
     <string name="settings_backup_io_error">تعذّرت الكتابة إلى ملف النسخة الاحتياطية المحدد.</string>
@@ -487,12 +487,12 @@
     <string name="widget_no_tasks">لا توجد مهام لليوم بعد. اضغط لفتح Mewori.</string>
     <string name="widget_all_done">أنجزت جميع مهام اليوم!</string>
     <plurals name="widget_task_progress">
-        <item quantity="zero">%1$d / %2$d مكتمل</item>
-        <item quantity="one">%1$d / %2$d مكتمل</item>
-        <item quantity="two">%1$d / %2$d مكتمل</item>
-        <item quantity="few">%1$d / %2$d مكتمل</item>
-        <item quantity="many">%1$d / %2$d مكتمل</item>
-        <item quantity="other">%1$d / %2$d مكتمل</item>
+        <item quantity="zero">%1$d من %2$d مكتمل</item>
+        <item quantity="one">%1$d من %2$d مكتمل</item>
+        <item quantity="two">%1$d من %2$d مكتمل</item>
+        <item quantity="few">%1$d من %2$d مكتمل</item>
+        <item quantity="many">%1$d من %2$d مكتمل</item>
+        <item quantity="other">%1$d من %2$d مكتمل</item>
     </plurals>
 
     <string name="nav_tab_calendar">التقويم</string>
@@ -515,10 +515,10 @@
     <string name="channel_alarms_desc">يعرض تذكيرات صوتية بملء الشاشة على شاشة القفل عند حلول موعد المهمة.</string>
     <string name="channel_missed_name">التذكيرات الفائتة</string>
     <string name="channel_missed_desc">ملخص لمنبّهات المهام التي تم إيقافها أو فاتها موعدها.</string>
-    <string name="battery_guide_xiaomi">على أجهزة Xiaomi / Redmi، انتقل إلى الإعدادات &gt; التطبيقات &gt; Mewori &gt; موفّر البطارية، وفعّل «بلا قيود» و«التشغيل التلقائي».</string>
-    <string name="battery_guide_samsung">على أجهزة Samsung، انتقل إلى الإعدادات &gt; التطبيقات &gt; Mewori &gt; البطارية، واختر «غير مقيّد» لضمان رنين المنبّهات في وقتها.</string>
-    <string name="battery_guide_huawei">على أجهزة Huawei / Honor، افتح البطارية &gt; تشغيل التطبيقات، وحوّل Mewori إلى الإدارة اليدوية، واسمح بالنشاط في الخلفية.</string>
-    <string name="battery_guide_oppo">على أجهزة Oppo / Realme / OnePlus، افتح إدارة التطبيقات &gt; Mewori &gt; استخدام البطارية، واسمح بالنشاط في الخلفية والتشغيل التلقائي.</string>
+    <string name="battery_guide_xiaomi">على أجهزة Xiaomi / Redmi، انتقل إلى الإعدادات ← التطبيقات ← Mewori ← موفّر البطارية، وفعّل «بلا قيود» و«التشغيل التلقائي».</string>
+    <string name="battery_guide_samsung">على أجهزة Samsung، انتقل إلى الإعدادات ← التطبيقات ← Mewori ← البطارية، واختر «غير مقيّد» لضمان رنين المنبّهات في وقتها.</string>
+    <string name="battery_guide_huawei">على أجهزة Huawei / Honor، افتح البطارية ← تشغيل التطبيقات، وحوّل Mewori إلى الإدارة اليدوية، واسمح بالنشاط في الخلفية.</string>
+    <string name="battery_guide_oppo">على أجهزة Oppo / Realme / OnePlus، افتح إدارة التطبيقات ← Mewori ← استخدام البطارية، واسمح بالنشاط في الخلفية والتشغيل التلقائي.</string>
     <string name="battery_guide_generic">لتجنّب تأخر المنبّهات أثناء سكون الجهاز، اضبط Mewori على «غير مقيّد» ضمن إعدادات تحسين البطارية.</string>
 
     <string name="media_caption_add_short">أضف ملاحظة…</string>
@@ -536,7 +536,7 @@
         <item quantity="one">كلمة واحدة</item>
         <item quantity="two">كلمتان</item>
         <item quantity="few">%1$d كلمات</item>
-        <item quantity="many">%1$d كلمة</item>
+        <item quantity="many">%1$d كلمةً</item>
         <item quantity="other">%1$d كلمة</item>
     </plurals>
     <string name="diary_memories_section">الصور والمذكرات الصوتية</string>
@@ -573,7 +573,7 @@
     <string name="widget_locked_desc">افتح قفل Mewori لعرض المحتوى الخاص.</string>
     <string name="widget_locked_open">فتح القفل</string>
     <string name="widget_preview_today_date">14 مايو</string>
-    <string name="widget_preview_today_count">1 / 3 مكتمل</string>
+    <string name="widget_preview_today_count">1 من 3 مكتمل</string>
     <string name="widget_preview_today_body">✓ مشي صباحي\n○ مراجعة ملاحظات الدراسة\n○ قراءة 20 صفحة</string>
     <string name="widget_preview_planned_count">2</string>
     <string name="widget_preview_planned_item_1">★ عيد ميلاد أمي</string>
@@ -590,7 +590,7 @@
     <string name="widget_preview_mood_calm">🌿</string>
     <string name="widget_preview_mood_loved">🌸</string>
     <string name="widget_preview_cycle_headline">الدورة المتوقعة القادمة بعد 18 يومًا</string>
-    <string name="widget_preview_cycle_sub">اليوم 10 / 28</string>
+    <string name="widget_preview_cycle_sub">اليوم 10 من 28</string>
     <string name="settings_color_palette_title">لوحة الألوان</string>
     <string name="settings_color_palette_desc">اختر لوحة ألوان Material 3 لكامل التطبيق.</string>
     <string name="palette_wallpaper">الخلفية</string>
@@ -609,7 +609,7 @@
         <item quantity="zero">حان موعد %1$s اليوم.</item>
         <item quantity="one">بقي يوم واحد على %1$s.</item>
         <item quantity="two">بقي يومان على %1$s.</item>
-        <item quantity="few">بقي %2$d أيام على %1$s.</item>
+        <item quantity="few">بقيت %2$d أيام على %1$s.</item>
         <item quantity="many">بقي %2$d يومًا على %1$s.</item>
         <item quantity="other">بقي %2$d يوم على %1$s.</item>
     </plurals>
@@ -738,7 +738,7 @@
         <item quantity="many">%1$d يومًا</item>
         <item quantity="other">%1$d يوم</item>
     </plurals>
-    <string name="cycle_log_interval_short">دورة %1$d يومًا</string>
+    <string name="cycle_log_interval_short">دورة (%1$d يوم)</string>
     <string name="cycle_log_edit_duration_title">تعديل مدة الحيض</string>
     <string name="cd_delete_cycle_log">حذف سجل الدورة</string>
     <string name="settings_backup_last_date">آخر نسخة احتياطية: %1$s</string>
@@ -774,7 +774,7 @@
     <string name="editing_locked_banner">التحرير مقفل — اضغط على أيقونة القفل لإجراء تعديلات</string>
 
     <string name="settings_corner_cat_style_title">ملصق قط الزاوية</string>
-    <string name="settings_corner_cat_style_desc">اختر قطة Mewori التي تظهر في زاوية صفحاتك.</string>
+    <string name="settings_corner_cat_style_desc">اختر قط Mewori الذي يظهر في زاوية صفحاتك.</string>
 
     <string name="settings_default_alarm_sound_title">صوت المنبّه الافتراضي</string>
     <string name="settings_default_alarm_sound_desc">يُستخدم تلقائيًا لمنبّهات المهام والتذكيرات الجديدة.</string>
@@ -784,7 +784,7 @@
     <string name="cd_seek_voice_note">التقديم أو الترجيع في الصوت</string>
 
     <string name="settings_auto_backup_title">النسخ التلقائي ومجلد المزامنة</string>
-    <string name="settings_auto_backup_desc">صدّر تلقائيًا ملف نسخ احتياطي بصيغة .mewori إلى مجلد في الذاكرة الداخلية (متوافق مع Syncthing أو المزامنة السحابية) واكتشف النسخ الأحدث عند فتح Mewori.</string>
+    <string name="settings_auto_backup_desc">صدّر تلقائيًا ملف نسخ احتياطي بصيغة &#x2066;.mewori&#x2069; إلى مجلد في الذاكرة الداخلية (متوافق مع Syncthing أو المزامنة السحابية) واكتشف النسخ الأحدث عند فتح Mewori.</string>
     <string name="settings_auto_backup_pick_folder">اختيار مجلد المزامنة</string>
     <string name="settings_auto_backup_change_folder">تغيير المجلد</string>
     <string name="settings_auto_backup_clear_folder">فصل المجلد</string>
@@ -863,7 +863,7 @@
     <string name="habit_editor_title_hint">مثلًا: قراءة 20 صفحة، شرب الماء</string>
     <string name="habit_unit_label">الوحدة</string>
     <string name="habit_unit_hint">صفحة، دقيقة…</string>
-    <string name="habit_step_label">الخطوة</string>
+    <string name="habit_step_label">مقدار الزيادة</string>
     <string name="habit_custom_states_title">حالات مخصّصة (اختياري)</string>
     <string name="habit_custom_states_desc">أضف حالات يومية مخصّصة مثل: جزئي أو مريض أو سفر. اضغط على شارة الحالة لتحديد ما إذا كانت تُحسب كمكتملة.</string>
     <string name="habit_custom_state_hint">اسم الحالة المخصّصة</string>
@@ -876,11 +876,11 @@
     <string name="habit_stat_rate_30d">معدل 30 يومًا</string>
     <string name="habit_stat_total_done">إجمالي الإنجاز</string>
     <string name="habit_stat_total_30d">مجموع 30 يومًا</string>
-    <string name="habit_stat_avg_30d">المتوسط اليومي (30ي)</string>
+    <string name="habit_stat_avg_30d">المتوسط اليومي (30 يومًا)</string>
     <string name="habit_history_title">آخر 8 أسابيع</string>
     <string name="habit_history_tap_hint">اضغط على يوم للتعديل</string>
-    <string name="habit_target_at_least">على الأقل (≥)</string>
-    <string name="habit_target_at_most">على الأكثر (≤)</string>
+    <string name="habit_target_at_least">على الأقل (&#x2066;≥&#x2069;)</string>
+    <string name="habit_target_at_most">على الأكثر (&#x2066;≤&#x2069;)</string>
     <string name="habit_status_over_limit">تجاوز الحد</string>
     <string name="habit_frequency_mode_label">نمط الجدولة</string>
     <string name="habit_freq_fixed">أيام محددة</string>
@@ -890,8 +890,8 @@
     <string name="habit_freq_monthly_goal_label">الهدف: %1$d× في الشهر</string>
     <string name="habit_freq_weekly_short">%1$d× / أسبوع</string>
     <string name="habit_freq_monthly_short">%1$d× / شهر</string>
-    <string name="habit_period_progress_week">هذا الأسبوع: %1$d / %2$d</string>
-    <string name="habit_period_progress_month">هذا الشهر: %1$d / %2$d</string>
+    <string name="habit_period_progress_week">هذا الأسبوع: %1$d من %2$d</string>
+    <string name="habit_period_progress_month">هذا الشهر: %1$d من %2$d</string>
     <string name="habit_day_note_label">ملاحظة اليوم</string>
     <string name="habit_day_note_hint">أضف ملاحظة قصيرة لهذا اليوم…</string>
     <string name="habit_chart_monthly_title">آخر 6 أشهر</string>
@@ -902,4 +902,11 @@
     <string name="widget_habits_desc">علّم عادات اليوم أو زِد تقدّمها مباشرة من شاشتك الرئيسية.</string>
     <string name="widget_habits_empty">لا توجد عادات نشطة لليوم.</string>
     <string name="widget_habits_preview_body">✓ تأمّل\n+1 قراءة (12/20)\n○ شرب الماء</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">تصدير كملف PDF</string>
+    <string name="export_pdf_save">حفظ كملف PDF</string>
+    <string name="export_pdf_share">مشاركة ملف PDF</string>
+    <string name="export_pdf_success">تم حفظ ملف PDF</string>
+    <string name="export_pdf_error">تعذّر تصدير ملف PDF</string>
 </resources>

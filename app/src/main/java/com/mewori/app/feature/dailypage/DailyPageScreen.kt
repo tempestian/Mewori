@@ -38,13 +38,18 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -101,9 +106,11 @@ import com.mewori.app.core.media.VoicePlaybackSession
 import com.mewori.app.core.permission.AlarmPermissionDialog
 import com.mewori.app.core.permission.AlarmPermissionHelper
 import com.mewori.app.core.util.AssetFontLoader
+import com.mewori.app.core.util.DailyPagePdfRequest
 import com.mewori.app.core.util.LocalCalendarSystem
 import com.mewori.app.core.util.LocalPhotoStorage
 import com.mewori.app.core.util.MeworiDateFormatter
+import com.mewori.app.core.util.MeworiPdfExporter
 import com.mewori.app.data.local.datastore.PageTurnStyle
 import com.mewori.app.domain.model.DailyPageInputMode
 import com.mewori.app.domain.model.ExtraPage
@@ -311,6 +318,34 @@ fun DailyPageScreen(
         }
     }
 
+    var showExportPdfMenu by remember { mutableStateOf(false) }
+    var isExportingPdf by remember { mutableStateOf(false) }
+    var pendingPdfRequest by remember { mutableStateOf<DailyPagePdfRequest?>(null) }
+    val pdfSavedMessage = stringResource(id = R.string.export_pdf_success)
+    val pdfErrorMessage = stringResource(id = R.string.export_pdf_error)
+    val pdfShareTitle = stringResource(id = R.string.export_pdf_share)
+
+    val createPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf"),
+    ) { uri ->
+        val req = pendingPdfRequest
+        pendingPdfRequest = null
+        if (uri != null && req != null) {
+            isExportingPdf = true
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    MeworiPdfExporter.exportDailyPageToUri(context, uri, req)
+                }
+                isExportingPdf = false
+                android.widget.Toast.makeText(
+                    context,
+                    if (result.isSuccess) pdfSavedMessage else pdfErrorMessage,
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -449,6 +484,95 @@ fun DailyPageScreen(
                     }
                 },
                 actions = {
+                    Box {
+                        IconButton(
+                            enabled = !isExportingPdf,
+                            onClick = { showExportPdfMenu = true },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PictureAsPdf,
+                                contentDescription = stringResource(id = R.string.cd_export_pdf),
+                                tint = colors.inkPrimary,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showExportPdfMenu,
+                            onDismissRequest = { showExportPdfMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(id = R.string.export_pdf_save)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Download,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showExportPdfMenu = false
+                                    val req = DailyPagePdfRequest(
+                                        date = uiState.date,
+                                        noteText = uiState.page.noteText,
+                                        mainPageStrokes = uiState.mainPageStrokes,
+                                        extraPages = uiState.extraPages,
+                                        tasks = uiState.tasks,
+                                        habits = uiState.habits,
+                                        stickers = uiState.stickers,
+                                        mediaAttachments = uiState.mediaAttachments,
+                                        pageTemplate = uiState.pageTemplate,
+                                        fontAssetName = uiState.page.fontAssetName,
+                                        calendarSystem = calendarSystem,
+                                        locale = currentLocale,
+                                    )
+                                    pendingPdfRequest = req
+                                    createPdfLauncher.launch(
+                                        MeworiPdfExporter.buildDailyPagePdfFileName(req.date),
+                                    )
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(id = R.string.export_pdf_share)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Share,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showExportPdfMenu = false
+                                    val req = DailyPagePdfRequest(
+                                        date = uiState.date,
+                                        noteText = uiState.page.noteText,
+                                        mainPageStrokes = uiState.mainPageStrokes,
+                                        extraPages = uiState.extraPages,
+                                        tasks = uiState.tasks,
+                                        habits = uiState.habits,
+                                        stickers = uiState.stickers,
+                                        mediaAttachments = uiState.mediaAttachments,
+                                        pageTemplate = uiState.pageTemplate,
+                                        fontAssetName = uiState.page.fontAssetName,
+                                        calendarSystem = calendarSystem,
+                                        locale = currentLocale,
+                                    )
+                                    isExportingPdf = true
+                                    scope.launch {
+                                        val result = withContext(Dispatchers.IO) {
+                                            MeworiPdfExporter.exportDailyPageToShareFile(context, req)
+                                        }
+                                        isExportingPdf = false
+                                        result.onSuccess { file ->
+                                            MeworiPdfExporter.sharePdfFile(context, file, pdfShareTitle)
+                                        }.onFailure {
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                pdfErrorMessage,
+                                                android.widget.Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
                     IconButton(onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         isEditingLocked = !isEditingLocked

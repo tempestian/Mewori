@@ -170,7 +170,7 @@
     <string name="sticker_cookie_music">Music Cookie</string>
     <string name="sticker_cookie_reading">Reading Cookie</string>
     <string name="sticker_cookie_coffee">Coffee Cookie</string>
-    <string name="sticker_cookie_bitten">Bitten Prank</string>
+    <string name="sticker_cookie_bitten">Bitten Cookie</string>
     <string name="sticker_cookie_chocochip">Choco-Chip Buddy</string>
     <string name="sticker_cake_happy">Happy Cake</string>
     <string name="sticker_cake_laugh">Giggling Cupcake</string>
@@ -220,7 +220,7 @@
     <string name="repeat_monthly">Monthly</string>
     <string name="repeat_yearly">Yearly</string>
     <string name="special_day_remind_me_label">Remind me</string>
-    <string name="special_day_days_before_label">Start reminding daily how many days before?</string>
+    <string name="special_day_days_before_label">How many days before should daily reminders start?</string>
     <string name="special_day_same_day_only">Same day only</string>
     <plurals name="special_day_days_option">
         <item quantity="one">%1$d d</item>
@@ -302,7 +302,7 @@
     <string name="cd_delete_page">Delete page</string>
 
     <string name="settings_notebook_section">Notebook</string>
-    <string name="settings_page_turn_style_title">Next Page Style</string>
+    <string name="settings_page_turn_style_title">Page Turn Style</string>
     <string name="settings_page_turn_horizontal">Horizontal Flip</string>
     <string name="settings_page_turn_vertical">Vertical Scroll</string>
     <string name="settings_page_turn_sound_title">Sound Effects</string>
@@ -332,7 +332,7 @@
     <string name="settings_calendar_section">Calendar</string>
     <string name="settings_about_section">About</string>
     <string name="settings_version_label">Mewori v%1$s</string>
-    <string name="settings_offline_note" formatted="false">100% offline. Your notes, drawings, and voice memos stay only on your device.</string>
+    <string name="settings_offline_note" formatted="false">100% offline. Your notes, drawings, and voice notes stay only on your device.</string>
 
     <string name="media_add_photo">Photo</string>
     <string name="media_add_video">Video</string>
@@ -437,7 +437,7 @@
     <string name="settings_app_lock_desc">Require fingerprint, face, or device PIN when opening Mewori.</string>
     <string name="settings_app_lock_unavailable">Set up a screen lock in Android settings first.</string>
     <string name="settings_backup_title">Local Backup &amp; Restore</string>
-    <string name="settings_backup_desc">Export all notes, drawings, photos, voice memos, and settings into one .mewori backup file (legacy .zip backups can also be restored).</string>
+    <string name="settings_backup_desc">Export all notes, drawings, photos, voice notes, and settings into one .mewori backup file (legacy .zip backups can also be restored).</string>
     <string name="settings_backup_export">Export Backup</string>
     <string name="settings_backup_import">Restore Backup</string>
     <string name="settings_backup_busy">Working…</string>
@@ -587,7 +587,7 @@
     <string name="gallery_section_photos_videos">Photos &amp; Videos</string>
     <string name="gallery_section_voice_notes">Voice Notes</string>
     <string name="peek_audio_playing">Playing preview…</string>
-    <string name="peek_hold_hint">Hold any photo, video, or audio for quick preview</string>
+    <string name="peek_hold_hint">Hold any photo, video, or audio for a quick preview</string>
     <string name="search_filter_all">All</string>
     <string name="search_filter_diary">Diary</string>
     <string name="search_filter_notes">Notes</string>
@@ -673,7 +673,7 @@
     <string name="task_action_move_down">Move down</string>
     <string name="task_action_move_to_tomorrow">Move to tomorrow</string>
     <string name="task_action_move_to_next_day">Move to next day</string>
-    <string name="settings_snooze_duration_title">Alarm snooze duration</string>
+    <string name="settings_snooze_duration_title">Alarm Snooze Duration</string>
     <string name="settings_snooze_minutes_option">%1$d min</string>
     <string name="cd_preview_alarm_sound">Preview alarm sound</string>
     <string name="cd_stop_preview_alarm_sound">Stop sound preview</string>
@@ -775,7 +775,7 @@
     <string name="voice_playback_notification_title">Playing voice note</string>
     <string name="voice_playback_paused">Paused</string>
 
-    <string name="settings_time_format_12h_title">12-hour time format (AM/PM)</string>
+    <string name="settings_time_format_12h_title">12-Hour Time Format (AM/PM)</string>
     <string name="settings_time_format_12h_desc">Display and pick times in 12-hour (AM/PM) format instead of 24-hour.</string>
 
     <string name="upcoming_filter_habits">Habits</string>
@@ -850,4 +850,11 @@
     <string name="widget_habits_desc">Check off or increment today\'s habits directly from your home screen.</string>
     <string name="widget_habits_empty">No active habits for today.</string>
     <string name="widget_habits_preview_body">✓ Meditate\n+1 Read (12/20)\n○ Hydrate</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">Export as PDF</string>
+    <string name="export_pdf_save">Save as PDF</string>
+    <string name="export_pdf_share">Share PDF</string>
+    <string name="export_pdf_success">PDF saved</string>
+    <string name="export_pdf_error">Could not export PDF</string>
 </resources>

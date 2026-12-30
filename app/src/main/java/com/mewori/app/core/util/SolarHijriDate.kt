@@ -93,6 +93,96 @@ data class SolarHijriDate(
             "اسفند",
         )
 
+        private val MONTH_NAMES_ARABIC = listOf(
+            "فروردين",
+            "أرديبهشت",
+            "خرداد",
+            "تير",
+            "مرداد",
+            "شهريور",
+            "مهر",
+            "آبان",
+            "آذر",
+            "دي",
+            "بهمن",
+            "إسفند",
+        )
+
+        private val MONTH_NAMES_TR = listOf(
+            "Ferverdin",
+            "Ordibeheşt",
+            "Hordad",
+            "Tir",
+            "Mordad",
+            "Şehriver",
+            "Mehr",
+            "Aban",
+            "Azer",
+            "Dey",
+            "Behmen",
+            "İsfend",
+        )
+
+        private val MONTH_NAMES_RU = listOf(
+            "Фарвардин",
+            "Ордибехешт",
+            "Хордад",
+            "Тир",
+            "Мордад",
+            "Шахривар",
+            "Мехр",
+            "Абан",
+            "Азар",
+            "Дей",
+            "Бахман",
+            "Эсфанд",
+        )
+
+        private val MONTH_NAMES_JA = listOf(
+            "ファルヴァルディーン",
+            "オルディーベヘシュト",
+            "ホルダード",
+            "ティール",
+            "モルダード",
+            "シャフリーヴァル",
+            "メフル",
+            "アーバーン",
+            "アーザル",
+            "デイ",
+            "バフマン",
+            "エスファンド",
+        )
+
+        private val MONTH_NAMES_KO = listOf(
+            "파르바르딘",
+            "오르디베헤슈트",
+            "호르다드",
+            "티르",
+            "모르다드",
+            "샤흐리바르",
+            "메흐르",
+            "아반",
+            "아자르",
+            "데이",
+            "바흐만",
+            "에스판드",
+        )
+
+        private val MONTH_NAMES_ZH = listOf(
+            "法尔瓦丁月",
+            "奥尔迪贝赫什特月",
+            "霍尔达德月",
+            "提尔月",
+            "莫尔达德月",
+            "沙赫里瓦尔月",
+            "梅赫尔月",
+            "阿班月",
+            "阿扎尔月",
+            "代伊月",
+            "巴赫曼月",
+            "埃斯凡德月",
+        )
+
         fun fromLocalDate(date: LocalDate): SolarHijriDate {
             return d2j(g2d(date.year, date.monthValue, date.dayOfMonth))
         }
@@ -116,10 +206,16 @@ data class SolarHijriDate(
 
         fun monthName(month: Int, locale: Locale, short: Boolean = false): String {
             val idx = (month - 1).coerceIn(0, 11)
-            if (locale.language.equals("fa", ignoreCase = true)) {
-                return MONTH_NAMES_PERSIAN[idx]
+            return when (locale.language.lowercase(Locale.ROOT)) {
+                "fa" -> MONTH_NAMES_PERSIAN[idx]
+                "ar" -> MONTH_NAMES_ARABIC[idx]
+                "tr" -> if (short) MONTH_NAMES_SHORT_LATIN[idx] else MONTH_NAMES_TR[idx]
+                "ru" -> MONTH_NAMES_RU[idx]
+                "ja" -> MONTH_NAMES_JA[idx]
+                "ko" -> MONTH_NAMES_KO[idx]
+                "zh" -> MONTH_NAMES_ZH[idx]
+                else -> if (short) MONTH_NAMES_SHORT_LATIN[idx] else MONTH_NAMES_LATIN[idx]
             }
-            return if (short) MONTH_NAMES_SHORT_LATIN[idx] else MONTH_NAMES_LATIN[idx]
         }
 
         private data class JalCalResult(
@@ -365,6 +461,111 @@ data class LunarHijriDate(
             "Zulh",
         )
 
+        private val MONTH_NAMES_FR = listOf(
+            "Mouharram",
+            "Safar",
+            "Rabia al-awal",
+            "Rabia ath-thani",
+            "Joumada al-oula",
+            "Joumada ath-thania",
+            "Rajab",
+            "Chaabane",
+            "Ramadan",
+            "Chawwal",
+            "Dhou al-qi'da",
+            "Dhou al-hijja",
+        )
+
+        private val MONTH_NAMES_ES = listOf(
+            "Muharram",
+            "Safar",
+            "Rabi' al-Awwal",
+            "Rabi' al-Thani",
+            "Yumada al-Ula",
+            "Yumada al-Ajira",
+            "Rayab",
+            "Sha'ban",
+            "Ramadán",
+            "Shawwal",
+            "Dhu al-Qa'da",
+            "Dhu al-Hiyya",
+        )
+
+        private val MONTH_NAMES_PT = listOf(
+            "Muharram",
+            "Safar",
+            "Rabi al-Awwal",
+            "Rabi al-Thani",
+            "Jumada al-Ula",
+            "Jumada al-Thani",
+            "Rajab",
+            "Sha'ban",
+            "Ramadã",
+            "Shawwal",
+            "Dhu al-Qi'dah",
+            "Dhu al-Hijjah",
+        )
+
+        private val MONTH_NAMES_RU = listOf(
+            "Мухаррам",
+            "Сафар",
+            "Раби аль-авваль",
+            "Раби ас-сани",
+            "Джумада аль-уля",
+            "Джумада ас-сани",
+            "Раджаб",
+            "Шаабан",
+            "Рамадан",
+            "Шавваль",
+            "Зуль-каада",
+            "Зуль-хиджа",
+        )
+
+        private val MONTH_NAMES_JA = listOf(
+            "ムハッラム",
+            "サファル",
+            "ラビー・アル＝アッワル",
+            "ラビー・アッ＝サーニー",
+            "ジュマーダー・アル＝ウーラー",
+            "ジュマーダー・アッ＝サーニー",
+            "ラジャブ",
+            "シャアバーン",
+            "ラマダーン",
+            "シャウワール",
+            "ズルカアダ",
+            "ズルヒッジャ",
+        )
+
+        private val MONTH_NAMES_KO = listOf(
+            "무하람",
+            "사파르",
+            "라비 알아왈",
+            "라비 알타니",
+            "주마다 알울라",
+            "주마다 알타니",
+            "라잡",
+            "샤반",
+            "라마단",
+            "샤왈",
+            "둘카다",
+            "둘히자",
+        )
+
+        private val MONTH_NAMES_ZH = listOf(
+            "穆哈兰姆月",
+            "色法尔月",
+            "赖比尔·敖外鲁月",
+            "赖比尔·阿色尼月",
+            "主马达·敖外鲁月",
+            "主马达·阿色尼月",
+            "赖哲卜月",
+            "舍尔邦月",
+            "赖买丹月",
+            "闪瓦鲁月",
+            "都尔喀尔德月",
+            "都尔黑哲月",
+        )
+
         fun fromLocalDate(date: LocalDate): LunarHijriDate {
             runCatching { HijrahDate.from(date) }
                 .getOrNull()
@@ -401,6 +602,13 @@ data class LunarHijriDate(
                 "ar" -> MONTH_NAMES_AR[idx]
                 "de" -> if (short) MONTH_NAMES_SHORT_EN[idx] else MONTH_NAMES_DE[idx]
                 "id", "in" -> if (short) MONTH_NAMES_SHORT_ID[idx] else MONTH_NAMES_ID[idx]
+                "fr" -> if (short) MONTH_NAMES_SHORT_EN[idx] else MONTH_NAMES_FR[idx]
+                "es" -> if (short) MONTH_NAMES_SHORT_EN[idx] else MONTH_NAMES_ES[idx]
+                "pt" -> if (short) MONTH_NAMES_SHORT_EN[idx] else MONTH_NAMES_PT[idx]
+                "ru" -> MONTH_NAMES_RU[idx]
+                "ja" -> MONTH_NAMES_JA[idx]
+                "ko" -> MONTH_NAMES_KO[idx]
+                "zh" -> MONTH_NAMES_ZH[idx]
                 else -> if (short) MONTH_NAMES_SHORT_EN[idx] else MONTH_NAMES_EN[idx]
             }
         }
@@ -656,25 +864,35 @@ object MeworiDateFormatter {
         hour: Int,
         minute: Int,
         use24Hour: Boolean = true,
+        locale: Locale = Locale.US,
     ): String {
         val clampedHour = hour.coerceIn(0, 23)
         val clampedMinute = minute.coerceIn(0, 59)
         return if (use24Hour) {
             String.format(Locale.US, "%02d:%02d", clampedHour, clampedMinute)
         } else {
-            val period = if (clampedHour < 12) "AM" else "PM"
+            val isAm = clampedHour < 12
             val hour12 = when (val mod = clampedHour % 12) {
                 0 -> 12
                 else -> mod
             }
-            String.format(Locale.US, "%d:%02d %s", hour12, clampedMinute, period)
+            val lang = locale.language.lowercase(Locale.ROOT)
+            when (lang) {
+                "ja" -> "${if (isAm) "午前" else "午後"}${String.format(Locale.US, "%d:%02d", hour12, clampedMinute)}"
+                "zh" -> "${if (isAm) "上午" else "下午"}${String.format(Locale.US, "%d:%02d", hour12, clampedMinute)}"
+                "ko" -> "${if (isAm) "오전" else "오후"} ${String.format(Locale.US, "%d:%02d", hour12, clampedMinute)}"
+                "ar" -> "${String.format(Locale.US, "%d:%02d", hour12, clampedMinute)} ${if (isAm) "ص" else "م"}"
+                "tr" -> "${if (isAm) "ÖÖ" else "ÖS"} ${String.format(Locale.US, "%d:%02d", hour12, clampedMinute)}"
+                else -> String.format(Locale.US, "%d:%02d %s", hour12, clampedMinute, if (isAm) "AM" else "PM")
+            }
         }
     }
 
     fun formatTime(
         time: LocalTime,
         use24Hour: Boolean = true,
-    ): String = formatTime(time.hour, time.minute, use24Hour)
+        locale: Locale = Locale.US,
+    ): String = formatTime(time.hour, time.minute, use24Hour, locale)
 
     fun formatDateTime(
         instant: Instant,
@@ -684,7 +902,7 @@ object MeworiDateFormatter {
         use24Hour: Boolean = true,
     ): String {
         val zoned = instant.atZone(zoneId)
-        val timeText = formatTime(zoned.toLocalTime(), use24Hour)
+        val timeText = formatTime(zoned.toLocalTime(), use24Hour, locale)
         return "${formatFullDate(zoned.toLocalDate(), calendarSystem, locale)}, $timeText"
     }
 

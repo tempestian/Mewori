@@ -171,7 +171,7 @@
     <string name="sticker_cookie_reading">Biscoito Leitor</string>
     <string name="sticker_cookie_coffee">Biscoito Cafezeiro</string>
     <string name="sticker_cookie_bitten">Biscoito Mordido</string>
-    <string name="sticker_cookie_chocochip">Cookie Gotas de Choco</string>
+    <string name="sticker_cookie_chocochip">Biscoito com Gotas</string>
     <string name="sticker_cake_happy">Bolinho Feliz</string>
     <string name="sticker_cake_laugh">Cupcake Risonho</string>
     <string name="sticker_cake_cry">Bolinho Chorão</string>
@@ -270,7 +270,7 @@
 
     <string name="alarm_notification_default_text">Hora da sua tarefa agendada.</string>
     <string name="alarm_missed_notification_title">Alarme perdido: %1$s</string>
-    <string name="alarm_missed_notification_text">Este lembrete tocou enquanto não foi atendido.</string>
+    <string name="alarm_missed_notification_text">Este lembrete tocou sem ser atendido.</string>
     <string name="permission_camera_denied">A permissão da câmera é necessária para tirar fotos ou gravar vídeos.</string>
     <string name="permission_microphone_denied">A permissão do microfone é necessária para gravar notas de voz.</string>
     <string name="alarm_action_dismiss">Dispensar</string>
@@ -397,7 +397,7 @@
     <string name="onboarding_permissions_finish">Começar</string>
 
     <string name="cycle_legend_logged">Menstruação</string>
-    <string name="cycle_legend_predicted">Previsto</string>
+    <string name="cycle_legend_predicted">Prevista</string>
     <string name="cycle_legend_fertile">Período fértil</string>
     <string name="cycle_day_progress_short">Dia %1$d / %2$d</string>
     <string name="cycle_phase_menstrual">Menstrual</string>
@@ -546,7 +546,7 @@
     <string name="widget_locked_desc">Desbloqueie o Mewori para ver o conteúdo privado.</string>
     <string name="widget_locked_open">Desbloquear</string>
     <string name="widget_preview_today_date">14 de mai.</string>
-    <string name="widget_preview_today_count">1 / 3 feitas</string>
+    <string name="widget_preview_today_count">1 / 3 feita</string>
     <string name="widget_preview_today_body">✓ Caminhada matinal\n○ Revisar anotações\n○ Ler 20 páginas</string>
     <string name="widget_preview_planned_count">2</string>
     <string name="widget_preview_planned_item_1">★ Aniversário da mamãe</string>
@@ -631,7 +631,7 @@
     <string name="repeat_weekends">Fins de semana</string>
     <string name="special_day_select_weekdays_hint">Escolha os dias de repetição</string>
     <string name="settings_paper_tone_title">Tom do papel do caderno</string>
-    <string name="settings_paper_tone_desc">Mantenha o papel clássico aquecido em qualquer tema ou tinja o papel para combinar com o tema.</string>
+    <string name="settings_paper_tone_desc">Mantenha o papel clássico em tom quente em qualquer tema ou adapte a cor do papel para combinar com o tema.</string>
     <string name="settings_paper_tone_classic">Papel clássico</string>
     <string name="settings_paper_tone_themed">Cor do tema</string>
     <string name="diary_paper_lined">Pautado</string>
@@ -819,7 +819,7 @@
     <string name="habit_editor_new_title">Novo hábito</string>
     <string name="habit_editor_edit_title">Editar hábito</string>
     <string name="habit_type_yes_no">Sim / Não</string>
-    <string name="habit_type_countable">Contável</string>
+    <string name="habit_type_countable">Com contagem</string>
     <string name="habit_editor_title_label">Nome do hábito</string>
     <string name="habit_editor_title_hint">ex.: Ler 20 páginas, Beber água</string>
     <string name="habit_unit_label">Unidade</string>
@@ -863,4 +863,11 @@
     <string name="widget_habits_desc">Marque ou atualize os hábitos de hoje direto na sua tela inicial.</string>
     <string name="widget_habits_empty">Nenhum hábito ativo para hoje.</string>
     <string name="widget_habits_preview_body">✓ Meditar\n+1 Ler (12/20)\n○ Beber água</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">Exportar como PDF</string>
+    <string name="export_pdf_save">Salvar como PDF</string>
+    <string name="export_pdf_share">Compartilhar PDF</string>
+    <string name="export_pdf_success">PDF salvo</string>
+    <string name="export_pdf_error">Não foi possível exportar o PDF</string>
 </resources>

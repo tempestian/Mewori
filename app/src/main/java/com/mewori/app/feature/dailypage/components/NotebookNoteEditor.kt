@@ -172,9 +172,18 @@ fun NotebookNoteEditor(
         platformStyle = PlatformTextStyle(includeFontPadding = false),
     )
     val textMeasurer = rememberTextMeasurer()
-    val measuredLineStepPx = remember(alignedTextStyle, density) {
+    val currentLanguage = androidx.compose.ui.text.intl.Locale.current.language.lowercase(java.util.Locale.ROOT)
+    val lineMetricSample = when (currentLanguage) {
+        "ar" -> "ا\nا"
+        "ja" -> "あ\nあ"
+        "ko" -> "한\n한"
+        "zh" -> "字\n字"
+        else -> "A\nA"
+    }
+    val usesTallScriptGap = currentLanguage in setOf("ar", "ja", "ko", "zh")
+    val measuredLineStepPx = remember(alignedTextStyle, density, lineMetricSample) {
         val sample = textMeasurer.measure(
-            text = "A\nA",
+            text = lineMetricSample,
             style = alignedTextStyle,
         )
         if (sample.lineCount >= 2) {
@@ -213,7 +222,7 @@ fun NotebookNoteEditor(
                     val stepPx = metrics.lineSpacing.toPx()
                     val effectiveStepPx = measuredLineStepPx ?: stepPx
                     val topPx = topPadding.toPx()
-                    val baselineGapPx = 3.dp.toPx()
+                    val baselineGapPx = if (usesTallScriptGap) 4.dp.toPx() else 3.dp.toPx()
                     val strokePx = 1.dp.toPx()
                     val layout = if (fieldValue.text.isEmpty()) {
                         hintLayoutResult ?: lastLayoutResult

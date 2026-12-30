@@ -137,7 +137,7 @@
     <string name="sticker_cafe_tulip_tea">郁金香茶杯</string>
     <string name="sticker_cafe_iced_latte">冰拿铁</string>
     <string name="sticker_cafe_boba_milk">珍珠奶茶</string>
-    <string name="sticker_cafe_frappe_cream">奶油星冰乐</string>
+    <string name="sticker_cafe_frappe_cream">奶油冰沙</string>
     <string name="sticker_cafe_strawberry_milk">草莓牛奶</string>
     <string name="sticker_cafe_iced_matcha">冰抹茶</string>
     <string name="sticker_cafe_takeaway_cup">外带咖啡</string>
@@ -147,7 +147,7 @@
     <string name="sticker_cafe_bear_glass">小熊玻璃杯</string>
     <string name="sticker_cafe_cat_mug">猫耳马克杯</string>
     <string name="sticker_cafe_ribbed_amber">竖纹冷萃杯</string>
-    <string name="sticker_cafe_mojito_mint">薄荷莫吉托</string>
+    <string name="sticker_cafe_mojito_mint">薄荷冰饮</string>
     <string name="sticker_cafe_french_press">法压壶</string>
     <string name="sticker_cafe_chemex">手冲咖啡壶</string>
     <string name="sticker_cafe_milkshake">马卡龙奶昔</string>
@@ -329,7 +329,7 @@
     <string name="settings_calendar_section">日历</string>
     <string name="settings_about_section">关于</string>
     <string name="settings_version_label">Mewori v%1$s</string>
-    <string name="settings_offline_note" formatted="false">100% 离线运行。你的笔记、手绘和语音备忘录仅保存在你的设备上。</string>
+    <string name="settings_offline_note" formatted="false">100% 离线运行。你的笔记、手绘和语音备忘仅保存在你的设备上。</string>
 
     <string name="media_add_photo">照片</string>
     <string name="media_add_video">视频</string>
@@ -381,7 +381,7 @@
     <string name="onboarding_option_continue">继续</string>
     <string name="onboarding_option_skip">暂时跳过</string>
     <string name="onboarding_permissions_title">设置必要权限</string>
-    <string name="onboarding_permissions_desc">允许通知、精准闹钟与无限制耗电，确保你的提醒始终准时响起。</string>
+    <string name="onboarding_permissions_desc">允许通知、精准闹钟与无限制电池使用，确保你的提醒始终准时响起。</string>
     <string name="onboarding_battery_title">无限制电池使用</string>
     <string name="onboarding_battery_reason">防止 Android 延迟后台提醒。</string>
     <string name="onboarding_permissions_finish">开始使用</string>
@@ -430,7 +430,7 @@
     <string name="settings_app_lock_desc">打开 Mewori 时需要指纹、面部或设备密码验证。</string>
     <string name="settings_app_lock_unavailable">请先在系统设置中开启锁屏密码。</string>
     <string name="settings_backup_title">本地备份与恢复</string>
-    <string name="settings_backup_desc">将所有笔记、手绘、照片、语音备忘录和设置导出为一个 .mewori 备份文件（也支持恢复旧版 .zip 备份）。</string>
+    <string name="settings_backup_desc">将所有笔记、手绘、照片、语音备忘和设置导出为一个 .mewori 备份文件（也支持恢复旧版 .zip 备份）。</string>
     <string name="settings_backup_export">导出备份</string>
     <string name="settings_backup_import">恢复备份</string>
     <string name="settings_backup_busy">处理中…</string>
@@ -559,7 +559,7 @@
     <string name="alarm_ringtone_picker_title">选择闹钟铃声</string>
     <string name="alarm_sound_custom">自定义铃声</string>
     <string name="alarm_special_day_today">今天：%1$s（%2$s）</string>
-    <string name="alarm_special_day_tomorrow">明天：%1$s — 仅剩 1 天！</string>
+    <string name="alarm_special_day_tomorrow">明天：%1$s——仅剩 1 天！</string>
     <plurals name="alarm_special_day_days_left">
         <item quantity="other">距离%1$s还有 %2$d 天。</item>
     </plurals>
@@ -609,7 +609,7 @@
     <string name="settings_theme_amoled">AMOLED</string>
     <string name="repeat_weekdays">工作日</string>
     <string name="repeat_weekends">周末</string>
-    <string name="special_day_select_weekdays_hint">选择重复日期</string>
+    <string name="special_day_select_weekdays_hint">选择重复的星期</string>
     <string name="settings_paper_tone_title">手帐纸张色调</string>
     <string name="settings_paper_tone_desc">在任意主题下保持经典温润的纸张质感，或让纸张随主题配色变化。</string>
     <string name="settings_paper_tone_classic">经典纸感</string>
@@ -706,7 +706,7 @@
 
     <string name="cd_lock_editing">锁定编辑</string>
     <string name="cd_unlock_editing">解锁编辑</string>
-    <string name="editing_locked_banner">编辑已锁定 — 点击锁图标即可修改</string>
+    <string name="editing_locked_banner">编辑已锁定——点击锁图标即可修改</string>
 
     <string name="settings_corner_cat_style_title">角落小猫贴纸</string>
     <string name="settings_corner_cat_style_desc">选择陪伴在你页面角落的 Mewori 小猫。</string>
@@ -733,10 +733,10 @@
     <string name="auto_import_action_ignore">忽略</string>
 
     <string name="repeat_delete_dialog_title">删除重复任务</string>
-    <string name="repeat_delete_dialog_message">选择要移除的范围。除非删除整个系列，否则过去已完成的记录仍会保留。</string>
+    <string name="repeat_delete_dialog_message">选择要移除的范围。除非删除所有重复项，否则过去已完成的记录仍会保留。</string>
     <string name="repeat_delete_only_this">仅删除这一天</string>
     <string name="repeat_delete_this_and_future">这一天及之后的所有日期</string>
-    <string name="repeat_delete_entire_series">删除整个系列</string>
+    <string name="repeat_delete_entire_series">删除所有重复项</string>
 
     <string name="special_day_end_date_label">结束日期（可选）</string>
     <string name="special_day_clear_end_date">清除</string>
@@ -818,7 +818,7 @@
     <string name="habit_target_at_most">至多（≤）</string>
     <string name="habit_status_over_limit">已超限</string>
     <string name="habit_frequency_mode_label">频率模式</string>
-    <string name="habit_freq_fixed">指定日期</string>
+    <string name="habit_freq_fixed">指定星期</string>
     <string name="habit_freq_times_per_week">每周次数</string>
     <string name="habit_freq_times_per_month">每月次数</string>
     <string name="habit_freq_weekly_goal_label">目标：每周 %1$d 次</string>
@@ -830,11 +830,18 @@
     <string name="habit_day_note_label">当日备注</string>
     <string name="habit_day_note_hint">为这一天添一句简短记录…</string>
     <string name="habit_chart_monthly_title">近 6 个月趋势</string>
-    <string name="habit_chart_weekday_title">星期坚持度</string>
+    <string name="habit_chart_weekday_title">每周各天完成率</string>
     <string name="habit_today_summary_title">今日习惯</string>
     <string name="habit_today_all_done">今天的习惯全部打卡完成啦！</string>
     <string name="widget_habits_name">Mewori 习惯</string>
-    <string name="widget_habits_desc">直接在主屏幕上勾选或递增今天的习惯打卡。</string>
+    <string name="widget_habits_desc">直接在主屏幕上勾选或增加今日习惯计数。</string>
     <string name="widget_habits_empty">今天没有进行中的习惯。</string>
     <string name="widget_habits_preview_body">✓ 冥想\n+1 阅读（12/20）\n○ 喝水</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">导出为 PDF</string>
+    <string name="export_pdf_save">保存为 PDF</string>
+    <string name="export_pdf_share">分享 PDF</string>
+    <string name="export_pdf_success">PDF 已保存</string>
+    <string name="export_pdf_error">无法导出 PDF</string>
 </resources>

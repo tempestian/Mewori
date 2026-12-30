@@ -189,7 +189,7 @@
     <string name="sticker_cake_macaron_happy">Радостный макарон</string>
     <string name="sticker_cake_donut_cool">Любопытный пончик</string>
     <string name="sticker_cake_pudding_shy">Нежный пудинг</string>
-    <string name="sticker_cake_croissant_proud">Гордый круассан</string>
+    <string name="sticker_cake_croissant_proud">Весёлый круассан</string>
     <string name="sticker_cake_waffle_love">Добрая вафля</string>
     <string name="sticker_cake_muffin_grumpy">Ворчливый маффин</string>
 
@@ -277,7 +277,7 @@
     <string name="permission_camera_denied">Для съёмки фото и видео нужен доступ к камере.</string>
     <string name="permission_microphone_denied">Для записи голосовых заметок нужен доступ к микрофону.</string>
     <string name="alarm_action_dismiss">Выключить</string>
-    <string name="alarm_action_snooze">Отложить %1$d мин</string>
+    <string name="alarm_action_snooze">Отложить на %1$d мин</string>
 
     <string name="action_save">Сохранить</string>
     <string name="action_cancel">Отмена</string>
@@ -484,10 +484,10 @@
     <string name="nav_tab_upcoming">Планы</string>
 
     <string name="diary_title">Дневник</string>
-    <string name="diary_write_today">Записать сегодня</string>
+    <string name="diary_write_today">Написать сегодня</string>
     <string name="diary_filter_all">Все</string>
     <string name="diary_empty_title">Ваш дневник пока пуст</string>
-    <string name="diary_empty_desc">Нажмите «Записать сегодня», чтобы сохранить настроение и воспоминания в спокойном, уютном пространстве.</string>
+    <string name="diary_empty_desc">Нажмите «Написать сегодня», чтобы сохранить настроение и воспоминания в спокойном, уютном пространстве.</string>
     <string name="diary_empty_filter_title">Нет записей с таким настроением</string>
     <string name="diary_empty_filter_desc">Выберите другое настроение или нажмите «Все», чтобы увидеть все записи.</string>
     <string name="diary_mood_prompt">Как вы себя сегодня чувствуете?</string>
@@ -602,7 +602,7 @@
     <string name="gallery_empty_title">Медиа пока нет</string>
     <string name="gallery_empty_desc">Фото, видео и голосовые заметки, добавленные в дневник или ежедневник, появятся здесь.</string>
     <string name="gallery_source_diary">Дневник</string>
-    <string name="gallery_source_notebook">Блокнот</string>
+    <string name="gallery_source_notebook">Ежедневник</string>
     <string name="gallery_open_day">Открыть день</string>
     <string name="gallery_section_photos_videos">Фото и видео</string>
     <string name="gallery_section_voice_notes">Голосовые заметки</string>
@@ -644,8 +644,8 @@
     <string name="settings_paper_tone_desc">Сохранять классическую тёплую бумагу при любой теме или подстраивать её цвет под тему.</string>
     <string name="settings_paper_tone_classic">Классическая бумага</string>
     <string name="settings_paper_tone_themed">В тон темы</string>
-    <string name="diary_paper_lined">Линейка</string>
-    <string name="diary_paper_dotted">Точки</string>
+    <string name="diary_paper_lined">В линейку</string>
+    <string name="diary_paper_dotted">В точку</string>
     <string name="diary_paper_plain">Чистый</string>
     <string name="plan_type_task">Задача</string>
     <string name="plan_type_reminder">Напоминание</string>
@@ -663,7 +663,7 @@
     <string name="sticker_pack_all">Все</string>
     <string name="sticker_pack_mewori_cats">Котики Mewori</string>
     <string name="sticker_pack_memories_mood">Память и настроение</string>
-    <string name="sticker_pack_planner_washi">Планнер и скотч</string>
+    <string name="sticker_pack_planner_washi">Планер и скотч</string>
     <string name="sticker_pack_seasonal_sakura">Сезоны и сакура</string>
     <string name="sticker_pack_cafe_cups">Кафе и кружки</string>
     <string name="sticker_pack_cookie_buddies">Весёлое печенье</string>
@@ -741,7 +741,7 @@
     <string name="confirm_discard_draft_title">Отменить изменения?</string>
     <string name="confirm_discard_draft_message">Есть несохранённый текст. Закрыть без сохранения?</string>
     <string name="action_discard">Не сохранять</string>
-    <string name="action_keep_editing">Продолжить</string>
+    <string name="action_keep_editing">Продолжить правку</string>
 
     <string name="cd_lock_editing">Заблокировать редактирование</string>
     <string name="cd_unlock_editing">Разблокировать редактирование</string>
@@ -757,7 +757,7 @@
     <string name="cd_resume_voice_note">Продолжить воспроизведение</string>
     <string name="cd_seek_voice_note">Перемотать аудио</string>
 
-    <string name="settings_auto_backup_title">Автобэкап и папка синхронизации</string>
+    <string name="settings_auto_backup_title">Автокопирование и папка синхронизации</string>
     <string name="settings_auto_backup_desc">Автоматически сохраняйте файл .mewori в папку во внутренней памяти (совместимо с Syncthing и облачными сервисами) и обнаруживайте более новые копии при запуске Mewori.</string>
     <string name="settings_auto_backup_pick_folder">Выбрать папку</string>
     <string name="settings_auto_backup_change_folder">Сменить папку</string>
@@ -809,7 +809,7 @@
     <string name="habit_decrement">Уменьшить</string>
     <string name="habit_increment">Увеличить</string>
     <string name="habit_streak_badge">🔥 %1$d</string>
-    <string name="habit_status_done">Готово</string>
+    <string name="habit_status_done">Выполнено</string>
     <string name="habit_status_not_done">Не выполнено</string>
     <string name="habit_status_skipped">Пропущено</string>
     <string name="cd_habit_actions">Действия с привычкой</string>
@@ -839,7 +839,7 @@
     <string name="habit_unit_hint">стр., мин…</string>
     <string name="habit_step_label">Шаг</string>
     <string name="habit_custom_states_title">Свои статусы (необязательно)</string>
-    <string name="habit_custom_states_desc">Добавьте свои статусы дня, например «Частично», «Болею» или «Поездка». Нажмите на чип, чтобы выбрать, засчитывается ли он как выполнение.</string>
+    <string name="habit_custom_states_desc">Добавьте свои статусы дня, например «Частично», «Болею» или «Поездка». Нажмите на метку, чтобы выбрать, засчитывается ли она как выполнение.</string>
     <string name="habit_custom_state_hint">Название статуса</string>
     <string name="habit_custom_state_add">Добавить статус</string>
     <string name="habit_custom_state_counts_as_done">Новый статус засчитывается как выполнение</string>
@@ -858,8 +858,8 @@
     <string name="habit_status_over_limit">Сверх лимита</string>
     <string name="habit_frequency_mode_label">Режим расписания</string>
     <string name="habit_freq_fixed">Выбранные дни</string>
-    <string name="habit_freq_times_per_week">Раз в неделю</string>
-    <string name="habit_freq_times_per_month">Раз в месяц</string>
+    <string name="habit_freq_times_per_week">Раз / неделю</string>
+    <string name="habit_freq_times_per_month">Раз / месяц</string>
     <string name="habit_freq_weekly_goal_label">Цель: %1$d× в неделю</string>
     <string name="habit_freq_monthly_goal_label">Цель: %1$d× в месяц</string>
     <string name="habit_freq_weekly_short">%1$d× / нед.</string>
@@ -876,4 +876,11 @@
     <string name="widget_habits_desc">Отмечайте и обновляйте сегодняшние привычки прямо с главного экрана.</string>
     <string name="widget_habits_empty">На сегодня нет активных привычек.</string>
     <string name="widget_habits_preview_body">✓ Медитация\n+1 Чтение (12/20)\n○ Вода</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">Экспорт в PDF</string>
+    <string name="export_pdf_save">Сохранить как PDF</string>
+    <string name="export_pdf_share">Поделиться PDF</string>
+    <string name="export_pdf_success">PDF сохранён</string>
+    <string name="export_pdf_error">Не удалось экспортировать PDF</string>
 </resources>

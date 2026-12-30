@@ -20,7 +20,7 @@
     <string name="calendar_upcoming_special_days">Mendatang</string>
     <string name="calendar_agenda_open_daily_page">Halaman Harian</string>
     <string name="calendar_agenda_add_task">Tambah Tugas</string>
-    <string name="calendar_agenda_tasks_section">Tugas &amp; Daftar Kerja</string>
+    <string name="calendar_agenda_tasks_section">Tugas &amp; Daftar Tugas</string>
     <string name="calendar_agenda_reminders_events_section">Pengingat &amp; Acara</string>
     <string name="calendar_agenda_note_label">Catatan</string>
     <string name="calendar_agenda_diary_label">Diari</string>
@@ -184,7 +184,7 @@
     <string name="sticker_cake_starry">Cheesecake Berbinar</string>
     <string name="sticker_cake_birthday">Kue Ulang Tahun</string>
     <string name="sticker_cake_dizzy">Kue Lelah</string>
-    <string name="sticker_cake_smug">Matcha Bangga</string>
+    <string name="sticker_cake_smug">Matcha Puas Diri</string>
     <string name="sticker_cake_wink">Tart Mengedip</string>
     <string name="sticker_cake_macaron_happy">Makaron Bahagia</string>
     <string name="sticker_cake_donut_cool">Donat Penasaran</string>
@@ -252,7 +252,7 @@
     <string name="task_editor_pick_song">Pilih Lagu</string>
 
     <string name="permission_alarm_dialog_title">Izin Alarm</string>
-    <string name="permission_alarm_dialog_intro">Agar alarm berbunyi dan membangunkan layar kunci saat tugas jatuh tempo, Mewori memerlukan izin berikut.</string>
+    <string name="permission_alarm_dialog_intro">Agar alarm berbunyi dan membangunkan layar kunci saat jadwal tugas tiba, Mewori memerlukan izin berikut.</string>
     <string name="permission_notifications_title">Notifikasi</string>
     <string name="permission_notifications_reason">Diperlukan untuk menampilkan peringatan alarm di layar.</string>
     <string name="permission_exact_alarm_title">Alarm Tepat Waktu</string>
@@ -469,10 +469,10 @@
     <string name="diary_mood_prompt">Bagaimana perasaanmu hari ini?</string>
     <string name="diary_title_hint">Judul (opsional)…</string>
     <string name="diary_content_hint">Diari tersayang, ceritakan harimu…</string>
-    <string name="diary_open_planner_day">Buka Agenda Hari Ini</string>
+    <string name="diary_open_planner_day">Buka Agenda Tanggal Ini</string>
 
     <string name="channel_alarms_name">Alarm Tugas</string>
-    <string name="channel_alarms_desc">Menampilkan pengingat bersuara layar penuh di layar kunci saat tugas jatuh tempo.</string>
+    <string name="channel_alarms_desc">Menampilkan pengingat bersuara layar penuh di layar kunci saat jadwal tugas tiba.</string>
     <string name="channel_missed_name">Pengingat Terlewat</string>
     <string name="channel_missed_desc">Ringkasan alarm tugas yang dimatikan atau terlewat.</string>
     <string name="battery_guide_xiaomi">Di perangkat Xiaomi / Redmi, buka Pengaturan &gt; Aplikasi &gt; Mewori &gt; Penghemat baterai lalu aktifkan Tanpa pembatasan dan Mulai otomatis.</string>
@@ -490,7 +490,7 @@
     <string name="settings_fertile_color_title">Warna Masa Subur</string>
     <string name="diary_stat_total">Entri</string>
     <string name="diary_stat_this_month">Bulan ini</string>
-    <string name="diary_stat_top_mood">Mood tersering</string>
+    <string name="diary_stat_top_mood">Suasana hati tersering</string>
     <plurals name="diary_word_count">
         <item quantity="other">%1$d kata</item>
     </plurals>
@@ -510,9 +510,9 @@
     <string name="widget_planned_name">Mewori Terjadwal</string>
     <string name="widget_planned_desc">Menampilkan acara terjadwal mendatang beserta warna kustomnya.</string>
     <string name="widget_planned_empty">Belum ada acara mendatang. Ketuk untuk menjadwalkan!</string>
-    <string name="widget_diary_name">Diari Mewori &amp; Mood Mingguan</string>
+    <string name="widget_diary_name">Diari Mewori &amp; Suasana Hati</string>
     <string name="widget_diary_desc">Pantau suasana hatimu minggu ini dan langsung buka diari hari ini.</string>
-    <string name="widget_diary_title">Mood Mingguan &amp; Diari</string>
+    <string name="widget_diary_title">Suasana Hati &amp; Diari</string>
     <string name="widget_diary_weekly_prompt">Bagaimana perasaanmu minggu ini? Tulis catatan hari ini</string>
     <string name="widget_diary_written_today">Entri diari hari ini sudah tersimpan</string>
     <string name="widget_diary_write_now">Tulis</string>
@@ -592,7 +592,7 @@
     <string name="diary_references_section">Kenangan Terhubung</string>
     <string name="diary_references_add">Tautkan hari</string>
     <string name="diary_references_empty">Tautkan entri diari lain untuk menghubungkan kenangan dan cerita yang saling terkait.</string>
-    <string name="diary_references_outgoing">Ditautkan dari hari ini</string>
+    <string name="diary_references_outgoing">Ditautkan dari tanggal ini</string>
     <string name="diary_references_incoming">Dirujuk oleh hari lain</string>
     <string name="diary_references_picker_title">Tautkan Hari Diari</string>
     <string name="diary_references_search_hint">Cari entri diari atau tanggal…</string>
@@ -632,7 +632,7 @@
     <string name="upcoming_filter_cycle">Siklus</string>
     <string name="sticker_pack_all">Semua</string>
     <string name="sticker_pack_mewori_cats">Kucing Mewori</string>
-    <string name="sticker_pack_memories_mood">Kenangan &amp; Mood</string>
+    <string name="sticker_pack_memories_mood">Kenangan &amp; Suasana Hati</string>
     <string name="sticker_pack_planner_washi">Agenda &amp; Washi</string>
     <string name="sticker_pack_seasonal_sakura">Musiman &amp; Sakura</string>
     <string name="sticker_pack_cafe_cups">Kafe &amp; Cangkir</string>
@@ -734,8 +734,8 @@
 
     <string name="repeat_delete_dialog_title">Hapus Tugas Berulang</string>
     <string name="repeat_delete_dialog_message">Pilih kemunculan mana yang ingin dihapus. Riwayat selesai sebelumnya tetap tersimpan kecuali kamu menghapus seluruh rangkaian.</string>
-    <string name="repeat_delete_only_this">Hanya hari ini</string>
-    <string name="repeat_delete_this_and_future">Hari ini dan seterusnya</string>
+    <string name="repeat_delete_only_this">Hanya tanggal ini</string>
+    <string name="repeat_delete_this_and_future">Tanggal ini dan seterusnya</string>
     <string name="repeat_delete_entire_series">Hapus seluruh rangkaian</string>
 
     <string name="special_day_end_date_label">Tanggal berakhir (opsional)</string>
@@ -793,25 +793,25 @@
     <string name="habit_editor_new_title">Kebiasaan baru</string>
     <string name="habit_editor_edit_title">Edit kebiasaan</string>
     <string name="habit_type_yes_no">Ya / Tidak</string>
-    <string name="habit_type_countable">Terhitung</string>
+    <string name="habit_type_countable">Hitungan</string>
     <string name="habit_editor_title_label">Nama kebiasaan</string>
     <string name="habit_editor_title_hint">mis. Baca 20 halaman, Minum air</string>
     <string name="habit_unit_label">Satuan</string>
     <string name="habit_unit_hint">halaman, mnt…</string>
-    <string name="habit_step_label">Langkah</string>
+    <string name="habit_step_label">Kelipatan</string>
     <string name="habit_custom_states_title">Status kustom (opsional)</string>
-    <string name="habit_custom_states_desc">Tambahkan status harian seperti Sebagian, Sakit, atau Bepergian. Ketuk chip status untuk mengatur apakah dihitung selesai.</string>
+    <string name="habit_custom_states_desc">Tambahkan status harian seperti Sebagian, Sakit, atau Bepergian. Ketuk label status untuk mengatur apakah dihitung selesai.</string>
     <string name="habit_custom_state_hint">Nama status kustom</string>
     <string name="habit_custom_state_add">Tambah status kustom</string>
     <string name="habit_custom_state_counts_as_done">Status baru dihitung selesai</string>
     <string name="confirm_delete_habit_title">Hapus kebiasaan?</string>
     <string name="confirm_delete_habit_message">Kebiasaan ini beserta seluruh riwayat progresnya akan dihapus permanen.</string>
-    <string name="habit_stat_current_streak">Runtutan saat ini</string>
-    <string name="habit_stat_best_streak">Runtutan terbaik</string>
-    <string name="habit_stat_rate_30d">Tingkat 30 hari</string>
+    <string name="habit_stat_current_streak">Runtunan saat ini</string>
+    <string name="habit_stat_best_streak">Runtunan terbaik</string>
+    <string name="habit_stat_rate_30d">Capaian 30 hari</string>
     <string name="habit_stat_total_done">Total selesai</string>
     <string name="habit_stat_total_30d">Total 30 hari</string>
-    <string name="habit_stat_avg_30d">Rata-rata harian (30h)</string>
+    <string name="habit_stat_avg_30d">Rata-rata harian (30 hr)</string>
     <string name="habit_history_title">8 minggu terakhir</string>
     <string name="habit_history_tap_hint">Ketuk hari untuk mengedit</string>
     <string name="habit_target_at_least">Minimal (≥)</string>
@@ -837,4 +837,11 @@
     <string name="widget_habits_desc">Centang atau tambah progres kebiasaan hari ini langsung dari layar utama.</string>
     <string name="widget_habits_empty">Tidak ada kebiasaan aktif untuk hari ini.</string>
     <string name="widget_habits_preview_body">✓ Meditasi\n+1 Membaca (12/20)\n○ Minum air</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">Ekspor sebagai PDF</string>
+    <string name="export_pdf_save">Simpan sebagai PDF</string>
+    <string name="export_pdf_share">Bagikan PDF</string>
+    <string name="export_pdf_success">PDF tersimpan</string>
+    <string name="export_pdf_error">Gagal mengekspor PDF</string>
 </resources>

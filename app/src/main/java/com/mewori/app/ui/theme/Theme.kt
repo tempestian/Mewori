@@ -13,14 +13,18 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mewori.app.data.local.datastore.AppColorTheme
@@ -243,6 +247,15 @@ val MeworiTypography = Typography(
         fontSize = 11.sp,
         lineHeight = 14.sp,
     ),
+)
+
+/**
+ * RTL-safe typography variant: clears non-zero letterSpacing so connected scripts
+ * (such as Arabic) never lose cursive ligature joining on Android/Skia.
+ */
+val MeworiRtlTypography = MeworiTypography.copy(
+    displaySmall = MeworiTypography.displaySmall.copy(letterSpacing = TextUnit.Unspecified),
+    titleMedium = MeworiTypography.titleMedium.copy(letterSpacing = TextUnit.Unspecified),
 )
 
 val MeworiShapes = Shapes(
@@ -520,13 +533,18 @@ fun MeworiTheme(
         else -> MeworiPalette
     }
 
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val typography = remember(isRtl) {
+        if (isRtl) MeworiRtlTypography else MeworiTypography
+    }
+
     CompositionLocalProvider(
         LocalMeworiColors provides extendedColors,
         LocalMeworiIsDarkTheme provides darkTheme,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = MeworiTypography,
+            typography = typography,
             shapes = MeworiShapes,
             content = content,
         )

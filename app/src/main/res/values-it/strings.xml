@@ -135,7 +135,7 @@
     <string name="sticker_cafe_porcelain_rose">Porcellana rosa</string>
     <string name="sticker_cafe_turkish_coffee">Caffè turco</string>
     <string name="sticker_cafe_tulip_tea">Bicchiere da tè</string>
-    <string name="sticker_cafe_iced_latte">Latte freddo</string>
+    <string name="sticker_cafe_iced_latte">Caffellatte freddo</string>
     <string name="sticker_cafe_boba_milk">Bubble Tea</string>
     <string name="sticker_cafe_frappe_cream">Frappè alla panna</string>
     <string name="sticker_cafe_strawberry_milk">Latte alla fragola</string>
@@ -384,7 +384,7 @@
     <string name="cycle_predicted_title">Prossimo ciclo stimato</string>
     <string name="cycle_predicted_in_progress">In corso</string>
 
-    <string name="onboarding_title">Benvenuto in Mewori</string>
+    <string name="onboarding_title">Ti diamo il benvenuto in Mewori</string>
     <string name="onboarding_cycle_explanation">Qui puoi attivare, se vuoi, il calendario del ciclo mestruale. Tutti i dati restano solo sul tuo dispositivo e potrai cambiare idea in qualsiasi momento nelle Impostazioni.</string>
     <string name="onboarding_cycle_toggle_title">Attiva monitoraggio ciclo</string>
     <string name="onboarding_cycle_toggle_desc">Segui mestruazioni, finestra fertile e stime del ciclo nel tuo calendario.</string>
@@ -466,7 +466,7 @@
     <string name="widget_no_tasks">Nessuna attività per oggi. Tocca per aprire Mewori.</string>
     <string name="widget_all_done">Tutte le attività di oggi sono completate!</string>
     <plurals name="widget_task_progress">
-        <item quantity="one">%1$d / %2$d completate</item>
+        <item quantity="one">%1$d / %2$d completata</item>
         <item quantity="many">%1$d / %2$d completate</item>
         <item quantity="other">%1$d / %2$d completate</item>
     </plurals>
@@ -506,7 +506,7 @@
     <string name="settings_fertile_color_title">Colore finestra fertile</string>
     <string name="diary_stat_total">Voci</string>
     <string name="diary_stat_this_month">Questo mese</string>
-    <string name="diary_stat_top_mood">Umore top</string>
+    <string name="diary_stat_top_mood">Umore più frequente</string>
     <plurals name="diary_word_count">
         <item quantity="one">%1$d parola</item>
         <item quantity="many">%1$d parole</item>
@@ -546,7 +546,7 @@
     <string name="widget_locked_desc">Sblocca Mewori per vedere i contenuti privati.</string>
     <string name="widget_locked_open">Sblocca</string>
     <string name="widget_preview_today_date">14 mag</string>
-    <string name="widget_preview_today_count">1 / 3 fatte</string>
+    <string name="widget_preview_today_count">1 / 3 fatta</string>
     <string name="widget_preview_today_body">✓ Passeggiata mattutina\n○ Ripassare gli appunti\n○ Leggere 20 pagine</string>
     <string name="widget_preview_planned_count">2</string>
     <string name="widget_preview_planned_item_1">★ Compleanno della mamma</string>
@@ -613,7 +613,7 @@
     <string name="diary_references_add">Collega giorno</string>
     <string name="diary_references_empty">Collega un\'altra voce del diario per unire ricordi correlati e aggiornamenti.</string>
     <string name="diary_references_outgoing">Collegati da questo giorno</string>
-    <string name="diary_references_incoming">Richiamato da altri giorni</string>
+    <string name="diary_references_incoming">Richiamati da altri giorni</string>
     <string name="diary_references_picker_title">Collega un giorno del diario</string>
     <string name="diary_references_search_hint">Cerca voci del diario o date…</string>
     <string name="diary_references_no_entries">Nessun\'altra voce del diario da collegare.</string>
@@ -728,7 +728,7 @@
     <string name="confirm_discard_draft_title">Scartare le modifiche?</string>
     <string name="confirm_discard_draft_message">Hai del testo non salvato. Vuoi davvero chiudere senza salvare?</string>
     <string name="action_discard">Scarta</string>
-    <string name="action_keep_editing">Continua</string>
+    <string name="action_keep_editing">Continua a modificare</string>
 
     <string name="cd_lock_editing">Blocca modifica</string>
     <string name="cd_unlock_editing">Sblocca modifica</string>
@@ -744,9 +744,9 @@
     <string name="cd_resume_voice_note">Riprendi nota vocale</string>
     <string name="cd_seek_voice_note">Sposta posizione audio</string>
 
-    <string name="settings_auto_backup_title">Backup automatico e cartella sync</string>
-    <string name="settings_auto_backup_desc">Esporta automaticamente un file di backup .mewori in una cartella della memoria interna (compatibile con Syncthing o sync cloud) e rileva backup più recenti all\'apertura di Mewori.</string>
-    <string name="settings_auto_backup_pick_folder">Scegli cartella sync</string>
+    <string name="settings_auto_backup_title">Backup automatico e cartella di sincronizzazione</string>
+    <string name="settings_auto_backup_desc">Esporta automaticamente un file di backup .mewori in una cartella della memoria interna (compatibile con Syncthing o sincronizzazione cloud) e rileva backup più recenti all\'apertura di Mewori.</string>
+    <string name="settings_auto_backup_pick_folder">Scegli cartella di sincronizzazione</string>
     <string name="settings_auto_backup_change_folder">Cambia cartella</string>
     <string name="settings_auto_backup_clear_folder">Scollega</string>
     <string name="settings_auto_backup_folder_selected">Cartella collegata: %1$s</string>
@@ -754,7 +754,7 @@
     <string name="settings_auto_backup_sync_now">Esporta ora</string>
     <string name="settings_auto_backup_check_now">Importa da cartella</string>
     <string name="auto_import_prompt_title">Trovato backup più recente</string>
-    <string name="auto_import_prompt_message">Nella cartella sync è stato trovato un backup di Mewori più recente (%1$s). Vuoi ripristinarlo ora?</string>
+    <string name="auto_import_prompt_message">Nella cartella di sincronizzazione è stato trovato un backup di Mewori più recente (%1$s). Vuoi ripristinarlo ora?</string>
     <string name="auto_import_action_restore">Ripristina ora</string>
     <string name="auto_import_action_ignore">Ignora</string>
 
@@ -776,8 +776,8 @@
     <string name="settings_calendar_system_title">Sistema di calendario</string>
     <string name="settings_calendar_system_desc">Scegli quale sistema di calendario usare per le date in Mewori.</string>
     <string name="calendar_system_gregorian">Gregoriano</string>
-    <string name="calendar_system_solar_hijri">Solare Hijri (Jalali)</string>
-    <string name="calendar_system_lunar_hijri">Lunare Hijri (Islamico)</string>
+    <string name="calendar_system_solar_hijri">Egira solare (Jalali)</string>
+    <string name="calendar_system_lunar_hijri">Egira lunare (Islamico)</string>
 
     <string name="channel_voice_recording_name">Registrazione vocale</string>
     <string name="channel_voice_recording_desc">Mostrata mentre registri una nota vocale.</string>
@@ -798,7 +798,7 @@
     <string name="habit_streak_badge">🔥 %1$d</string>
     <string name="habit_status_done">Fatto</string>
     <string name="habit_status_not_done">Non fatto</string>
-    <string name="habit_status_skipped">Saltato</string>
+    <string name="habit_status_skipped">Saltata</string>
     <string name="cd_habit_actions">Azioni abitudine</string>
     <string name="habit_action_view_progress">Vedi progressi</string>
     <string name="habit_action_clear_status">Cancella stato</string>
@@ -829,7 +829,7 @@
     <string name="habit_custom_states_desc">Aggiungi stati giornalieri come Parziale, Malattia o Viaggio. Tocca un\'etichetta per decidere se conta come completata.</string>
     <string name="habit_custom_state_hint">Nome stato personalizzato</string>
     <string name="habit_custom_state_add">Aggiungi stato</string>
-    <string name="habit_custom_state_counts_as_done">Il nuovo stato conta come fatto</string>
+    <string name="habit_custom_state_counts_as_done">Il nuovo stato conta come completata</string>
     <string name="confirm_delete_habit_title">Eliminare l\'abitudine?</string>
     <string name="confirm_delete_habit_message">Questa abitudine e tutta la sua cronologia dei progressi verranno eliminate definitivamente.</string>
     <string name="habit_stat_current_streak">Serie attuale</string>
@@ -863,4 +863,11 @@
     <string name="widget_habits_desc">Spunta o aggiorna le abitudini di oggi direttamente dalla schermata Home.</string>
     <string name="widget_habits_empty">Nessuna abitudine attiva per oggi.</string>
     <string name="widget_habits_preview_body">✓ Medita\n+1 Leggi (12/20)\n○ Bevi acqua</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">Esporta come PDF</string>
+    <string name="export_pdf_save">Salva come PDF</string>
+    <string name="export_pdf_share">Condividi PDF</string>
+    <string name="export_pdf_success">PDF salvato</string>
+    <string name="export_pdf_error">Impossibile esportare il PDF</string>
 </resources>

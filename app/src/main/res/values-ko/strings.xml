@@ -298,7 +298,7 @@
     <string name="cd_add_page">페이지 추가</string>
     <string name="cd_delete_page">페이지 삭제</string>
 
-    <string name="settings_notebook_section">노트북</string>
+    <string name="settings_notebook_section">노트</string>
     <string name="settings_page_turn_style_title">페이지 넘김 방식</string>
     <string name="settings_page_turn_horizontal">가로 넘기기</string>
     <string name="settings_page_turn_vertical">세로 스크롤</string>
@@ -383,7 +383,7 @@
     <string name="onboarding_permissions_title">권한 설정</string>
     <string name="onboarding_permissions_desc">알림이 제시간에 정확히 울리도록 알림, 알람, 배터리 제한 해제 권한을 허용해 주세요.</string>
     <string name="onboarding_battery_title">배터리 제한 해제</string>
-    <string name="onboarding_battery_reason">안드로이드가 백그라운드 알림을 지연시키지 않도록 도와줘요.</string>
+    <string name="onboarding_battery_reason">Android가 백그라운드 알림을 지연시키지 않도록 도와줘요.</string>
     <string name="onboarding_permissions_finish">시작하기</string>
 
     <string name="cycle_legend_logged">생리 기간</string>
@@ -415,7 +415,7 @@
     <string name="cd_search">메모 및 태그 검색</string>
     <string name="search_title">검색</string>
     <string name="search_hint">메모, 할 일, 일정 또는 #태그 검색…</string>
-    <string name="search_empty_prompt">검색어를 입력하거나 위의 #태그를 눌러 메모, 할 일, 예정 일정을 찾아보세요.</string>
+    <string name="search_empty_prompt">검색어를 입력하거나 위의 #태그를 눌러 메모, 할 일, 예정 일정을 찾아 보세요.</string>
     <string name="search_no_results">일치하는 메모, 할 일 또는 일정이 없어요.</string>
 
     <string name="app_lock_prompt_title">Mewori 잠금 해제</string>
@@ -520,7 +520,7 @@
     <string name="widget_cycle_name">Mewori 생리 주기 트래커</string>
     <string name="widget_cycle_desc">현재 주기 일차, 단계, 다음 생리까지 남은 날을 보여줘요.</string>
     <string name="widget_cycle_disabled_title">생리 주기 관리가 꺼져 있어요</string>
-    <string name="widget_cycle_disabled_desc">눌러서 Mewori에서 켜보세요.</string>
+    <string name="widget_cycle_disabled_desc">눌러서 Mewori에서 켜 보세요.</string>
     <string name="widget_cycle_set_prompt">눌러서 최근 생리 시작일을 설정해 주세요.</string>
     <string name="widget_cycle_error_title">주기 정보를 불러올 수 없어요</string>
     <string name="widget_cycle_error_desc">눌러서 Mewori를 열고 새로고침해 주세요.</string>
@@ -549,7 +549,7 @@
     <string name="settings_color_palette_title">색상 팔레트</string>
     <string name="settings_color_palette_desc">앱 전체에 적용할 Material 색상 팔레트를 골라 보세요.</string>
     <string name="palette_wallpaper">배경화면 색상</string>
-    <string name="palette_sakura">사쿠라</string>
+    <string name="palette_sakura">벚꽃</string>
     <string name="palette_crimson">루비 레드</string>
     <string name="palette_coral">코랄</string>
     <string name="palette_amber">앰버</string>
@@ -694,7 +694,7 @@
     <string name="confirm_delete_special_day_message">이 특별한 날을 정말 삭제할까요?</string>
     <string name="confirm_delete_voice_note_message">이 음성 메모를 정말 삭제할까요?</string>
     <string name="confirm_delete_media_message">이 첨부 파일을 정말 삭제할까요?</string>
-    <string name="confirm_delete_reference_message">연결된 추억 링크를 해제할까요?</string>
+    <string name="confirm_delete_reference_message">연결된 추억을 해제할까요?</string>
     <string name="confirm_delete_cycle_log_message">이 생리 기록을 정말 삭제할까요?</string>
     <string name="confirm_delete_notification_message">이 알림 내역을 삭제할까요?</string>
     <string name="confirm_clear_all_notifications_message">모든 알림 기록을 삭제할까요?</string>
@@ -712,14 +712,14 @@
     <string name="settings_corner_cat_style_desc">페이지 모서리에 함께할 Mewori 고양이를 골라 보세요.</string>
 
     <string name="settings_default_alarm_sound_title">기본 알람음</string>
-    <string name="settings_default_alarm_sound_desc">새로 만드는 할 일과 알림 알람에 자동으로 사용돼요.</string>
+    <string name="settings_default_alarm_sound_desc">새로 만드는 할 일과 리마인더 알람에 자동으로 사용돼요.</string>
 
     <string name="cd_pause_voice_note">음성 메모 일시정지</string>
     <string name="cd_resume_voice_note">음성 메모 다시 재생</string>
     <string name="cd_seek_voice_note">재생 위치 이동</string>
 
     <string name="settings_auto_backup_title">자동 백업 및 동기화 폴더</string>
-    <string name="settings_auto_backup_desc">내부 저장소 폴더에 .mewori 백업 파일을 자동으로 내보내고(Syncthing 또는 클라우드 동기화와 호환), Mewori를 열 때 더 최신 백업이 있는지 확인해요.</string>
+    <string name="settings_auto_backup_desc">내부 저장소 폴더에 .mewori 백업 파일을 자동으로 내보내고(Syncthing 또는 클라우드 동기화와 호환), Mewori를 열 때 더 새로운 백업이 있는지 확인해요.</string>
     <string name="settings_auto_backup_pick_folder">동기화 폴더 선택</string>
     <string name="settings_auto_backup_change_folder">폴더 변경</string>
     <string name="settings_auto_backup_clear_folder">연결 해제</string>
@@ -727,13 +727,13 @@
     <string name="settings_auto_backup_folder_none">선택된 동기화 폴더가 없어요</string>
     <string name="settings_auto_backup_sync_now">지금 내보내기</string>
     <string name="settings_auto_backup_check_now">폴더에서 가져오기</string>
-    <string name="auto_import_prompt_title">더 최신 동기화 백업을 찾았어요</string>
-    <string name="auto_import_prompt_message">동기화 폴더에서 더 최신 Mewori 백업(%1$s)을 발견했어요. 지금 복원할까요?</string>
+    <string name="auto_import_prompt_title">더 새로운 동기화 백업을 찾았어요</string>
+    <string name="auto_import_prompt_message">동기화 폴더에서 더 새로운 Mewori 백업(%1$s)을 발견했어요. 지금 복원할까요?</string>
     <string name="auto_import_action_restore">지금 복원</string>
     <string name="auto_import_action_ignore">무시</string>
 
     <string name="repeat_delete_dialog_title">반복 할 일 삭제</string>
-    <string name="repeat_delete_dialog_message">삭제할 범위를 선택해 주세요. 전체 시리즈를 삭제하지 않는 한 과거 완료 기록은 그대로 유지돼요.</string>
+    <string name="repeat_delete_dialog_message">삭제할 범위를 선택해 주세요. 전체 반복 일정을 삭제하지 않는 한 과거 완료 기록은 그대로 유지돼요.</string>
     <string name="repeat_delete_only_this">이날만 삭제</string>
     <string name="repeat_delete_this_and_future">이날 및 이후 일정 삭제</string>
     <string name="repeat_delete_entire_series">전체 반복 일정 삭제</string>
@@ -827,7 +827,7 @@
     <string name="habit_freq_monthly_short">월 %1$d회</string>
     <string name="habit_period_progress_week">이번 주: %1$d / %2$d</string>
     <string name="habit_period_progress_month">이번 달: %1$d / %2$d</string>
-    <string name="habit_day_note_label">오늘의 메모</string>
+    <string name="habit_day_note_label">이날의 메모</string>
     <string name="habit_day_note_hint">이날에 대한 짧은 메모를 남겨 보세요…</string>
     <string name="habit_chart_monthly_title">최근 6개월</string>
     <string name="habit_chart_weekday_title">요일별 달성률</string>
@@ -837,4 +837,11 @@
     <string name="widget_habits_desc">홈 화면에서 오늘의 습관을 바로 체크하거나 수량을 기록해요.</string>
     <string name="widget_habits_empty">오늘 진행할 습관이 없어요.</string>
     <string name="widget_habits_preview_body">✓ 명상\n+1 독서 (12/20)\n○ 물 마시기</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">PDF로 내보내기</string>
+    <string name="export_pdf_save">PDF로 저장</string>
+    <string name="export_pdf_share">PDF 공유</string>
+    <string name="export_pdf_success">PDF가 저장되었어요</string>
+    <string name="export_pdf_error">PDF를 내보내지 못했어요</string>
 </resources>

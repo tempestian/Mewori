@@ -20,7 +20,7 @@
     <string name="calendar_upcoming_special_days">Anstehend</string>
     <string name="calendar_agenda_open_daily_page">Tagesseite</string>
     <string name="calendar_agenda_add_task">Aufgabe</string>
-    <string name="calendar_agenda_tasks_section">Aufgaben &amp; To-Do</string>
+    <string name="calendar_agenda_tasks_section">Aufgaben</string>
     <string name="calendar_agenda_reminders_events_section">Erinnerungen &amp; Ereignisse</string>
     <string name="calendar_agenda_note_label">Notiz</string>
     <string name="calendar_agenda_diary_label">Tagebuch</string>
@@ -45,11 +45,11 @@
     <string name="pen_tool_highlighter">Textmarker</string>
     <string name="pen_tool_eraser">Radierer</string>
 
-    <string name="template_cream_lined">Creme Liniert</string>
+    <string name="template_cream_lined">Creme liniert</string>
     <string name="template_cream_dotted">Punktraster</string>
-    <string name="template_pastel_grid">Pastell Kariert</string>
+    <string name="template_pastel_grid">Pastell kariert</string>
     <string name="template_sakura_blossom">Kirschblüte</string>
-    <string name="template_lavender_lined">Lavendel Liniert</string>
+    <string name="template_lavender_lined">Lavendel liniert</string>
 
     <string name="sticker_picker_title">Sticker hinzufügen</string>
     <string name="sticker_cat_sleepy">Schlafende Katze</string>
@@ -81,14 +81,14 @@
     <string name="sticker_mood_polaroid">Polaroid</string>
     <string name="sticker_mood_vinyl">Schallplatte</string>
     <string name="sticker_mood_coffee_cup">Warmer Latte</string>
-    <string name="sticker_mood_tea_pot">Teatime</string>
+    <string name="sticker_mood_tea_pot">Teezeit</string>
     <string name="sticker_mood_candle">Duftkerze</string>
     <string name="sticker_mood_book_stack">Bücherstapel</string>
     <string name="sticker_mood_flower_bouquet">Blumenstrauß</string>
     <string name="sticker_mood_butterfly">Schmetterling</string>
     <string name="sticker_mood_clover">Glücksklee</string>
     <string name="sticker_mood_ribbon">Pastellschleife</string>
-    <string name="sticker_mood_diary_lock">Tagebuch</string>
+    <string name="sticker_mood_diary_lock">Geheimtagebuch</string>
     <string name="sticker_mood_ticket">Erinnerungsticket</string>
     <string name="sticker_mood_crystal_heart">Funkelnde Herzen</string>
     <string name="sticker_mood_compass">Reisekompass</string>
@@ -193,7 +193,7 @@
     <string name="sticker_cake_waffle_love">Fröhliche Waffel</string>
     <string name="sticker_cake_muffin_grumpy">Mürrischer Muffin</string>
 
-    <string name="voice_note_record">Sprachnotiz</string>
+    <string name="voice_note_record">Aufnehmen</string>
     <string name="voice_note_stop">Aufnahme stoppen</string>
     <string name="voice_note_attach_audio">Audio anhängen</string>
     <string name="voice_note_default_title">Sprachnotiz (%1$s)</string>
@@ -269,7 +269,7 @@
     <string name="alarm_missed_notification_title">Verpasster Alarm: %1$s</string>
     <string name="alarm_missed_notification_text">Diese Erinnerung wurde nicht bestätigt.</string>
     <string name="permission_camera_denied">Kameraberechtigung ist erforderlich, um Fotos oder Videos aufzunehmen.</string>
-    <string name="permission_microphone_denied">Mikrofonberechtigung ist erforderlich, um Sprachmemos aufzunehmen.</string>
+    <string name="permission_microphone_denied">Mikrofonberechtigung ist erforderlich, um Sprachnotizen aufzunehmen.</string>
     <string name="alarm_action_dismiss">Schließen</string>
     <string name="alarm_action_snooze">%1$d Min. schlummern</string>
 
@@ -332,7 +332,7 @@
     <string name="settings_calendar_section">Kalender</string>
     <string name="settings_about_section">Über</string>
     <string name="settings_version_label">Mewori v%1$s</string>
-    <string name="settings_offline_note">Vollständig offline. Deine Notizen, Zeichnungen und Sprachmemos bleiben ausschließlich auf deinem Gerät.</string>
+    <string name="settings_offline_note">Vollständig offline. Deine Notizen, Zeichnungen und Sprachnotizen bleiben ausschließlich auf deinem Gerät.</string>
 
     <string name="media_add_photo">Foto</string>
     <string name="media_add_video">Video</string>
@@ -360,7 +360,7 @@
     <string name="settings_link_previews_desc">Zeigt gerahmte Vorschaukarten für Links in Notizen an.</string>
     <string name="settings_wellness_section">Persönlich &amp; Zyklus</string>
     <string name="settings_cycle_tracking_title">Zyklus-Tracking</string>
-    <string name="settings_cycle_tracking_desc">Markiert letzte und voraussichtliche Periodentage im Kalender und in der Übersicht.</string>
+    <string name="settings_cycle_tracking_desc">Markiert eingetragene und voraussichtliche Periodentage im Kalender und in der Übersicht.</string>
 
     <string name="cycle_card_title">Zykluskalender</string>
     <string name="cycle_last_start_label">Letzter Periodenbeginn: %1$s</string>
@@ -414,7 +414,7 @@
 
     <string name="mood_happy">Glücklich</string>
     <string name="mood_calm">Ruhig</string>
-    <string name="mood_loved">Wohl</string>
+    <string name="mood_loved">Geliebt</string>
     <string name="mood_tired">Müde</string>
     <string name="mood_stressed">Gestresst</string>
     <string name="mood_sad">Traurig</string>
@@ -437,7 +437,7 @@
     <string name="settings_app_lock_desc">Verlangt beim Öffnen von Mewori Fingerabdruck, Gesicht oder Geräte-PIN.</string>
     <string name="settings_app_lock_unavailable">Richte zuerst eine Displaysperre in den Android-Einstellungen ein.</string>
     <string name="settings_backup_title">Lokale Sicherung &amp; Wiederherstellung</string>
-    <string name="settings_backup_desc">Exportiere alle Notizen, Zeichnungen, Fotos, Sprachmemos und Einstellungen in eine .mewori-Sicherungsdatei (ältere .zip-Sicherungen werden ebenfalls unterstützt).</string>
+    <string name="settings_backup_desc">Exportiere alle Notizen, Zeichnungen, Fotos, Sprachnotizen und Einstellungen in eine .mewori-Sicherungsdatei (ältere .zip-Sicherungen werden ebenfalls unterstützt).</string>
     <string name="settings_backup_export">Sicherung exportieren</string>
     <string name="settings_backup_import">Wiederherstellen</string>
     <string name="settings_backup_busy">Wird ausgeführt…</string>
@@ -451,7 +451,7 @@
     <string name="settings_backup_password_too_short">Das Passwort muss mindestens 8 Zeichen lang sein.</string>
     <string name="settings_backup_password_lost">Das Sicherungspasswort wurde während der Dateiauswahl zurückgesetzt. Bitte starte den Export erneut.</string>
     <string name="db_downgrade_title">Update zum Öffnen der Daten erforderlich</string>
-    <string name="db_downgrade_desc">Deine lokalen Notizbuchdaten (v%1$d) wurden mit einer neueren Mewori-Version erstellt als diese Version unterstützt (v%2$d). Deine Daten sind sicher und unverändert. Bitte aktualisiere Mewori oder erstelle unten eine Notfallsicherung.</string>
+    <string name="db_downgrade_desc">Deine lokalen Notizbuchdaten (v%1$d) wurden mit einer neueren Mewori-Version erstellt, als diese Version unterstützt (v%2$d). Deine Daten sind sicher und unverändert. Bitte aktualisiere Mewori oder erstelle unten eine Notfallsicherung.</string>
     <string name="db_downgrade_export_action">Notfallsicherung exportieren</string>
 
     <string name="widget_name">Mewori Heute</string>
@@ -476,7 +476,7 @@
     <string name="diary_empty_filter_desc">Wähle eine andere Stimmung oder tippe auf Alle, um alle Einträge zu sehen.</string>
     <string name="diary_mood_prompt">Wie fühlst du dich heute?</string>
     <string name="diary_title_hint">Titel (optional)…</string>
-    <string name="diary_content_hint">Liebes Tagebuch, wie war dein Tag…</string>
+    <string name="diary_content_hint">Liebes Tagebuch, schreib über deinen Tag…</string>
     <string name="diary_open_planner_day">Tagesplaner öffnen</string>
 
     <string name="channel_alarms_name">Aufgaben-Alarme</string>
@@ -609,11 +609,11 @@
     <string name="diary_references_no_entries">Keine anderen Tagebucheinträge zum Verknüpfen gefunden.</string>
     <string name="diary_references_note_hint">Kontextnotiz (optional)</string>
     <string name="diary_references_link_action">Verknüpfen</string>
-    <string name="diary_references_pick_date">Beliebiges Datum aus Kalender wählen</string>
+    <string name="diary_references_pick_date">Beliebiges Datum aus dem Kalender wählen</string>
     <string name="diary_references_source_diary">Tagebuch</string>
     <string name="diary_references_source_planner">Planer</string>
     <string name="diary_delete_confirm_title">Tagebucheintrag löschen?</string>
-    <string name="diary_delete_confirm_message">Der Text, Sticker, Fotos und Sprachnotizen dieses Tages werden gelöscht.</string>
+    <string name="diary_delete_confirm_message">Text, Sticker, Fotos und Sprachnotizen dieses Tages werden gelöscht.</string>
     <string name="page_delete_confirm_title">Zusatzseite löschen?</string>
     <string name="page_delete_confirm_message">Diese Zusatzseite samt Notizen, Zeichnungen, Stickern und Medien wird dauerhaft entfernt.</string>
     <string name="settings_theme_amoled">AMOLED</string>
@@ -621,9 +621,9 @@
     <string name="repeat_weekends">Wochenende</string>
     <string name="special_day_select_weekdays_hint">Wochentage wählen</string>
     <string name="settings_paper_tone_title">Notizbuch-Papierton</string>
-    <string name="settings_paper_tone_desc">Behalte klassisches warmes Papier bei jedem Farbthema bei oder färbe das Papier passend zum Thema.</string>
+    <string name="settings_paper_tone_desc">Behalte klassisches warmes Papier bei jedem Farbdesign bei oder färbe das Papier passend zum Design.</string>
     <string name="settings_paper_tone_classic">Klassisches Notizbuch</string>
-    <string name="settings_paper_tone_themed">Themenfarben</string>
+    <string name="settings_paper_tone_themed">Designfarben</string>
     <string name="diary_paper_lined">Liniert</string>
     <string name="diary_paper_dotted">Gepunktet</string>
     <string name="diary_paper_plain">Blanko</string>
@@ -642,7 +642,7 @@
     <string name="upcoming_filter_cycle">Zyklus</string>
     <string name="sticker_pack_all">Alle</string>
     <string name="sticker_pack_mewori_cats">Mewori-Katzen</string>
-    <string name="sticker_pack_memories_mood">Erinnerungen</string>
+    <string name="sticker_pack_memories_mood">Momente &amp; Stimmung</string>
     <string name="sticker_pack_planner_washi">Planer &amp; Washi</string>
     <string name="sticker_pack_seasonal_sakura">Saisonal &amp; Sakura</string>
     <string name="sticker_pack_cafe_cups">Café &amp; Tassen</string>
@@ -672,7 +672,7 @@
     <string name="task_action_move_up">Nach oben</string>
     <string name="task_action_move_down">Nach unten</string>
     <string name="task_action_move_to_tomorrow">Auf morgen verschieben</string>
-    <string name="task_action_move_to_next_day">Auf nächsten Tag verschieben</string>
+    <string name="task_action_move_to_next_day">Auf den nächsten Tag verschieben</string>
     <string name="settings_snooze_duration_title">Schlummerdauer</string>
     <string name="settings_snooze_minutes_option">%1$d Min.</string>
     <string name="cd_preview_alarm_sound">Weckton anhören</string>
@@ -691,7 +691,7 @@
     <string name="cd_delete_cycle_log">Periodeneintrag löschen</string>
     <string name="settings_backup_last_date">Letzte Sicherung: %1$s</string>
     <string name="settings_backup_never">Noch keine Sicherung erstellt</string>
-    <string name="settings_backup_password_export_title">Sicherung schützen (Optional)</string>
+    <string name="settings_backup_password_export_title">Sicherung schützen (optional)</string>
     <string name="settings_backup_password_export_desc">Gib ein Passwort ein, um diese Sicherung mit AES-256 zu verschlüsseln, oder lass das Feld für eine unverschlüsselte Sicherung leer.</string>
     <string name="settings_backup_password_import_title">Verschlüsselte Sicherung</string>
     <string name="settings_backup_password_import_desc">Gib das Passwort ein, das beim Erstellen dieser Sicherung verwendet wurde.</string>
@@ -721,7 +721,7 @@
     <string name="cd_unlock_editing">Bearbeitung entsperren</string>
     <string name="editing_locked_banner">Bearbeitung gesperrt — tippe auf das Schloss zum Entsperren</string>
 
-    <string name="settings_corner_cat_style_title">Eckenkatzen-Sticker</string>
+    <string name="settings_corner_cat_style_title">Katzen-Sticker</string>
     <string name="settings_corner_cat_style_desc">Wähle, welche Mewori-Katze in der Ecke deiner Seiten erscheint.</string>
 
     <string name="settings_default_alarm_sound_title">Standard-Alarmton</string>
@@ -731,7 +731,7 @@
     <string name="cd_resume_voice_note">Sprachnotiz fortsetzen</string>
     <string name="cd_seek_voice_note">Audioposition ändern</string>
 
-    <string name="settings_auto_backup_title">Auto-Backup &amp; Sync-Ordner</string>
+    <string name="settings_auto_backup_title">Auto-Sicherung &amp; Sync-Ordner</string>
     <string name="settings_auto_backup_desc">Exportiert automatisch eine .mewori-Sicherung in einen Ordner im internen Speicher (kompatibel mit Syncthing oder Cloud-Sync) und erkennt beim Start neuere Sicherungen.</string>
     <string name="settings_auto_backup_pick_folder">Sync-Ordner wählen</string>
     <string name="settings_auto_backup_change_folder">Ordner ändern</string>
@@ -813,7 +813,7 @@
     <string name="habit_unit_hint">Seiten, Min.…</string>
     <string name="habit_step_label">Schritt</string>
     <string name="habit_custom_states_title">Eigene Status (optional)</string>
-    <string name="habit_custom_states_desc">Füge eigene Tagesstatus wie Teilweise, Krank oder Reise hinzu. Tippe auf einen Chip, um festzulegen, ob er als erledigt zählt.</string>
+    <string name="habit_custom_states_desc">Füge eigene Tagesstatus wie Teilweise, Krank oder Reise hinzu. Tippe auf einen Status, um festzulegen, ob er als erledigt zählt.</string>
     <string name="habit_custom_state_hint">Statusname</string>
     <string name="habit_custom_state_add">Eigenen Status hinzufügen</string>
     <string name="habit_custom_state_counts_as_done">Neuer Status zählt als erledigt</string>
@@ -824,7 +824,7 @@
     <string name="habit_stat_rate_30d">30-Tage-Quote</string>
     <string name="habit_stat_total_done">Gesamt</string>
     <string name="habit_stat_total_30d">30-Tage-Summe</string>
-    <string name="habit_stat_avg_30d">Tagesdurchschnitt</string>
+    <string name="habit_stat_avg_30d">Ø / Tag (30 T.)</string>
     <string name="habit_history_title">Letzte 8 Wochen</string>
     <string name="habit_history_tap_hint">Tag zum Bearbeiten antippen</string>
     <string name="habit_target_at_least">Mindestens (≥)</string>
@@ -850,4 +850,11 @@
     <string name="widget_habits_desc">Heutige Gewohnheiten direkt auf dem Startbildschirm abhaken oder erhöhen.</string>
     <string name="widget_habits_empty">Heute keine aktiven Gewohnheiten.</string>
     <string name="widget_habits_preview_body">✓ Meditieren\n+1 Lesen (12/20)\n○ Wasser trinken</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">Als PDF exportieren</string>
+    <string name="export_pdf_save">Als PDF speichern</string>
+    <string name="export_pdf_share">PDF teilen</string>
+    <string name="export_pdf_success">PDF gespeichert</string>
+    <string name="export_pdf_error">PDF konnte nicht exportiert werden</string>
 </resources>

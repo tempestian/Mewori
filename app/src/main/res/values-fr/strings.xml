@@ -19,7 +19,7 @@
     <string name="calendar_today_pill">Aujourd\'hui</string>
     <string name="calendar_upcoming_special_days">À venir</string>
     <string name="calendar_agenda_open_daily_page">Page du jour</string>
-    <string name="calendar_agenda_add_task">Tâche</string>
+    <string name="calendar_agenda_add_task">Ajouter une tâche</string>
     <string name="calendar_agenda_tasks_section">Tâches &amp; À faire</string>
     <string name="calendar_agenda_reminders_events_section">Rappels &amp; Événements</string>
     <string name="calendar_agenda_note_label">Note</string>
@@ -183,7 +183,7 @@
     <string name="sticker_cake_shy">Gâteau timide</string>
     <string name="sticker_cake_starry">Cheesecake étoilé</string>
     <string name="sticker_cake_birthday">Gâteau d\'anniversaire</string>
-    <string name="sticker_cake_dizzy">Gâteau étourdi</string>
+    <string name="sticker_cake_dizzy">Gâteau fatigué</string>
     <string name="sticker_cake_smug">Matcha malicieux</string>
     <string name="sticker_cake_wink">Tarte clin d\'œil</string>
     <string name="sticker_cake_macaron_happy">Macaron joyeux</string>
@@ -193,7 +193,7 @@
     <string name="sticker_cake_waffle_love">Gaufre joyeuse</string>
     <string name="sticker_cake_muffin_grumpy">Muffin grognon</string>
 
-    <string name="voice_note_record">Enregistrer</string>
+    <string name="voice_note_record">Enregistrer la voix</string>
     <string name="voice_note_stop">Arrêter</string>
     <string name="voice_note_attach_audio">Joindre un audio</string>
     <string name="voice_note_default_title">Note vocale (%1$s)</string>
@@ -255,7 +255,7 @@
     <string name="task_editor_sound_default">Son : alarme par défaut</string>
     <string name="task_editor_sound_reset">Réinitialiser</string>
     <string name="task_editor_pick_ringtone">Sonnerie</string>
-    <string name="task_editor_pick_song">Choisir un son</string>
+    <string name="task_editor_pick_song">Choisir une musique</string>
 
     <string name="permission_alarm_dialog_title">Autorisations d\'alarme</string>
     <string name="permission_alarm_dialog_intro">Pour sonner et afficher l\'alerte sur l\'écran verrouillé à l\'heure prévue, Mewori a besoin des autorisations ci-dessous.</string>
@@ -335,7 +335,7 @@
     <string name="settings_calendar_section">Calendrier</string>
     <string name="settings_about_section">À propos</string>
     <string name="settings_version_label">Mewori v%1$s</string>
-    <string name="settings_offline_note" formatted="false">100 % hors ligne. Vos notes, dessins et mémos vocaux restent uniquement sur votre appareil.</string>
+    <string name="settings_offline_note" formatted="false">100 % hors ligne. Vos notes, dessins et notes vocales restent uniquement sur votre appareil.</string>
 
     <string name="media_add_photo">Photo</string>
     <string name="media_add_video">Vidéo</string>
@@ -444,7 +444,7 @@
     <string name="settings_app_lock_desc">Exige empreinte, reconnaissance faciale ou code PIN à l\'ouverture de Mewori.</string>
     <string name="settings_app_lock_unavailable">Configurez d\'abord un verrouillage d\'écran dans les paramètres Android.</string>
     <string name="settings_backup_title">Sauvegarde locale &amp; Restauration</string>
-    <string name="settings_backup_desc">Exportez toutes vos notes, dessins, photos, mémos vocaux et paramètres dans un fichier .mewori (les anciennes sauvegardes .zip peuvent aussi être restaurées).</string>
+    <string name="settings_backup_desc">Exportez toutes vos notes, dessins, photos, notes vocales et paramètres dans un fichier .mewori (les anciennes sauvegardes .zip peuvent aussi être restaurées).</string>
     <string name="settings_backup_export">Exporter</string>
     <string name="settings_backup_import">Restaurer</string>
     <string name="settings_backup_busy">En cours…</string>
@@ -602,7 +602,7 @@
     <string name="search_filter_diary">Journal</string>
     <string name="search_filter_notes">Notes</string>
     <string name="search_filter_tasks">Tâches</string>
-    <string name="search_filter_events">Prévus</string>
+    <string name="search_filter_events">À venir</string>
     <string name="search_filter_media">Médias</string>
     <string name="search_media_photo_label">Photo</string>
     <string name="search_media_video_label">Vidéo</string>
@@ -728,7 +728,7 @@
     <string name="confirm_discard_draft_title">Abandonner les modifications ?</string>
     <string name="confirm_discard_draft_message">Vous avez du texte non enregistré. Voulez-vous vraiment fermer sans enregistrer ?</string>
     <string name="action_discard">Abandonner</string>
-    <string name="action_keep_editing">Continuer</string>
+    <string name="action_keep_editing">Continuer à éditer</string>
 
     <string name="cd_lock_editing">Verrouiller l\'édition</string>
     <string name="cd_unlock_editing">Déverrouiller l\'édition</string>
@@ -826,7 +826,7 @@
     <string name="habit_unit_hint">pages, min…</string>
     <string name="habit_step_label">Incrément</string>
     <string name="habit_custom_states_title">États personnalisés (facultatif)</string>
-    <string name="habit_custom_states_desc">Ajoutez des états quotidiens comme Partiel, Malade ou Voyage. Appuyez sur une puce pour définir s\'il compte comme fait.</string>
+    <string name="habit_custom_states_desc">Ajoutez des états quotidiens comme Partiel, Malade ou Voyage. Appuyez sur une puce pour définir si l\'état compte comme fait.</string>
     <string name="habit_custom_state_hint">Nom de l\'état personnalisé</string>
     <string name="habit_custom_state_add">Ajouter un état</string>
     <string name="habit_custom_state_counts_as_done">Ce nouvel état compte comme fait</string>
@@ -841,7 +841,7 @@
     <string name="habit_history_title">8 dernières semaines</string>
     <string name="habit_history_tap_hint">Appuyez sur un jour pour modifier</string>
     <string name="habit_target_at_least">Au moins (≥)</string>
-    <string name="habit_target_at_most">Au plus (≤)</string>
+    <string name="habit_target_at_most">Au maximum (≤)</string>
     <string name="habit_status_over_limit">Limite dépassée</string>
     <string name="habit_frequency_mode_label">Fréquence</string>
     <string name="habit_freq_fixed">Jours précis</string>
@@ -863,4 +863,11 @@
     <string name="widget_habits_desc">Cochez ou incrémentez vos habitudes du jour directement depuis votre écran d\'accueil.</string>
     <string name="widget_habits_empty">Aucune habitude active aujourd\'hui.</string>
     <string name="widget_habits_preview_body">✓ Méditer\n+1 Lire (12/20)\n○ Boire de l\'eau</string>
+
+    <!-- PDF Export -->
+    <string name="cd_export_pdf">Exporter en PDF</string>
+    <string name="export_pdf_save">Enregistrer en PDF</string>
+    <string name="export_pdf_share">Partager le PDF</string>
+    <string name="export_pdf_success">PDF enregistré</string>
+    <string name="export_pdf_error">Impossible d\'exporter le PDF</string>
 </resources>
