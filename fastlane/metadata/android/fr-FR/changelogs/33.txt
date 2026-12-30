@@ -1,0 +1,5 @@
+- 10 nouvelles langues (13 au total) : ES, FR, IT, PT-BR, ID, RU, AR (RTL), JA, KO et ZH-CN
+- Exportation PDF native pour le Journal et la Page du jour (modèles pastel, autocollants, dessins et photos)
+- Contraste WCAG, accessibilité et finitions UI dans Calendrier, Journal, Habitudes, Paramètres et widgets
+- Fiabilité : collisions d'alarmes, sonnerie active, liste blanche WAL et récupération DataStore
+- Suppression de l'import Loop Habit Tracker au profit des sauvegardes natives .mewori

@@ -1,0 +1,5 @@
+- 10 bahasa baru (total 13): ES, FR, IT, PT-BR, ID, RU, AR (RTL), JA, KO & ZH-CN + format tanggal CJK/Hijriah
+- Ekspor PDF asli untuk Buku Harian & Halaman Harian dengan templat pastel, stiker, gambar & foto
+- Peningkatan kontras WCAG, aksesibilitas & UI di Kalender, Buku Harian, Kebiasaan, Pengaturan & widget
+- Stabilitas: bentrokan ID alarm, status berdering aktif, keamanan cadangan WAL & pemulihan DataStore
+- Impor Loop Habit Tracker dihapus demi cadangan asli .mewori

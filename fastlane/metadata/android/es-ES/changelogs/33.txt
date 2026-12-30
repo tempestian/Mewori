@@ -1,0 +1,5 @@
+- 10 nuevos idiomas (13 en total): ES, FR, IT, PT-BR, ID, RU, AR (RTL), JA, KO y ZH-CN
+- Exportación nativa a PDF para Diario y Página diaria con plantillas pastel, pegatinas, dibujos y fotos
+- Mejoras de contraste WCAG, accesibilidad e interfaz en Calendario, Diario, Hábitos, Ajustes y widgets
+- Estabilidad: colisiones de ID de alarmas, estado activo, validación de copias WAL y recuperación DataStore
+- Se eliminó el importador de Loop Habit Tracker en favor de copias nativas .mewori
