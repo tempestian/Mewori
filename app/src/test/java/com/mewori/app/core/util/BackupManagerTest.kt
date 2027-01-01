@@ -1156,4 +1156,187 @@ class BackupManagerTest {
         assertEquals("current-remote-sig", merged[lastSyncSigKey])
         assertNull(merged[lastExportedKey])
     }
+
+    @Test
+    fun executeTransactionalSwap_replacesDbPrefsAndMediaAndCleansUpTxnDir() {
+        val filesDir = tempFolder.newFolder("swap_ok_files")
+        val targetDb = File(tempFolder.newFolder("swap_ok_db"), "mewori.db").apply { writeText("old-db") }
+        val targetPrefs = File(filesDir, BackupManager.PREFS_ENTRY).apply {
+            parentFile?.mkdirs()
+            writeText("old-prefs")
+        }
+        File(filesDir, "note_media/old_photo.jpg").apply {
+            parentFile?.mkdirs()
+            writeText("old-photo-bytes")
+        }
+
+        val staging = tempFolder.newFolder("swap_ok_staging")
+        val restoredDb = File(staging, "restored.db").apply { writeText("new-db") }
+        val restoredPrefs = File(staging, "restored.pb").apply { writeText("new-prefs") }
+        val stagingMedia = File(staging, "media")
+        File(stagingMedia, "note_media/new_photo.jpg").apply {
+            parentFile?.mkdirs()
+            writeText("new-photo-bytes")
+        }
+        val txnDir = File(filesDir, BackupManager.RESTORE_TXN_DIR_NAME)
+
+        val ok = BackupManager.executeTransactionalSwap(
+            filesDir = filesDir,
+            targetDb = targetDb,
+            targetPrefs = targetPrefs,
+            restoredDb = restoredDb,
+            restoredPrefs = restoredPrefs,
+            stagingMediaRoot = stagingMedia,
+            txnDir = txnDir,
+        )
+
+        assertTrue(ok)
+        assertFalse(txnDir.exists())
+        assertEquals("new-db", targetDb.readText())
+        assertEquals("new-prefs", targetPrefs.readText())
+        assertFalse(File(filesDir, "note_media/old_photo.jpg").exists())
+        assertEquals("new-photo-bytes", File(filesDir, "note_media/new_photo.jpg").readText())
+    }
+
+    @Test
+    fun executeTransactionalSwap_rollsBackMediaAndDbWhenInterruptedMidSwap() {
+        val filesDir = tempFolder.newFolder("swap_fail_files")
+        val targetDb = File(tempFolder.newFolder("swap_fail_db"), "mewori.db").apply { writeText("live-db") }
+        val targetPrefs = File(filesDir, BackupManager.PREFS_ENTRY).apply {
+            parentFile?.mkdirs()
+            writeText("live-prefs")
+        }
+        File(filesDir, "page_images/bg.jpg").apply {
+            parentFile?.mkdirs()
+            writeText("live-bg")
+        }
+        File(filesDir, "note_media/pic.jpg").apply {
+            parentFile?.mkdirs()
+            writeText("live-pic")
+        }
+
+        val staging = tempFolder.newFolder("swap_fail_staging")
+        val restoredDb = File(staging, "restored.db").apply { writeText("incoming-db") }
+        val restoredPrefs = File(staging, "restored.pb").apply { writeText("incoming-prefs") }
+        val stagingMedia = File(staging, "media")
+        File(stagingMedia, "page_images/incoming_bg.jpg").apply {
+            parentFile?.mkdirs()
+            writeText("incoming-bg")
+        }
+        File(stagingMedia, "voice_notes/incoming_voice.m4a").apply {
+            parentFile?.mkdirs()
+            writeText("incoming-voice")
+        }
+        val txnDir = File(filesDir, BackupManager.RESTORE_TXN_DIR_NAME)
+
+        val ok = BackupManager.executeTransactionalSwap(
+            filesDir = filesDir,
+            targetDb = targetDb,
+            targetPrefs = targetPrefs,
+            restoredDb = restoredDb,
+            restoredPrefs = restoredPrefs,
+            stagingMediaRoot = stagingMedia,
+            txnDir = txnDir,
+            onAfterMediaFolderMoved = { folder ->
+                if (folder == "note_media") throw java.io.IOException("Simulated mid-swap crash")
+            },
+        )
+
+        assertFalse(ok)
+        assertFalse(txnDir.exists())
+        assertEquals("live-db", targetDb.readText())
+        assertEquals("live-prefs", targetPrefs.readText())
+        assertEquals("live-bg", File(filesDir, "page_images/bg.jpg").readText())
+        assertEquals("live-pic", File(filesDir, "note_media/pic.jpg").readText())
+        assertFalse(File(filesDir, "voice_notes").exists())
+    }
+
+    @Test
+    fun executeTransactionalSwap_preservesRollbackDirWhenRollbackFailsAndRecoversOnStartup() {
+        val filesDir = tempFolder.newFolder("swap_rb_fail_files")
+        val targetDb = File(tempFolder.newFolder("swap_rb_fail_db"), "mewori.db").apply { writeText("original-db") }
+        val targetPrefs = File(filesDir, BackupManager.PREFS_ENTRY).apply {
+            parentFile?.mkdirs()
+            writeText("original-prefs")
+        }
+        File(filesDir, "note_media/precious.jpg").apply {
+            parentFile?.mkdirs()
+            writeText("precious-photo")
+        }
+
+        val staging = tempFolder.newFolder("swap_rb_fail_staging")
+        val restoredDb = File(staging, "restored.db").apply { writeText("new-db") }
+        val restoredPrefs = File(staging, "restored.pb").apply { writeText("new-prefs") }
+        val stagingMedia = File(staging, "media")
+        File(stagingMedia, "note_media/other.jpg").apply {
+            parentFile?.mkdirs()
+            writeText("other-photo")
+        }
+        val txnDir = File(filesDir, BackupManager.RESTORE_TXN_DIR_NAME)
+
+        val ok = BackupManager.executeTransactionalSwap(
+            filesDir = filesDir,
+            targetDb = targetDb,
+            targetPrefs = targetPrefs,
+            restoredDb = restoredDb,
+            restoredPrefs = restoredPrefs,
+            stagingMediaRoot = stagingMedia,
+            txnDir = txnDir,
+            onAfterMediaFolderMoved = { folder ->
+                if (folder == "note_media") throw java.io.IOException("Swap interrupted")
+            },
+            onBeforeRollbackMediaRestore = { folder ->
+                if (folder == "note_media") throw java.io.IOException("Rollback temporarily blocked")
+            },
+        )
+
+        // Swap failed AND rollback failed -> txnDir MUST still exist on disk with the original media intact!
+        assertFalse(ok)
+        assertTrue(txnDir.exists())
+        assertTrue(File(txnDir, "old/media/note_media/precious.jpg").exists())
+
+        // Simulated next app startup: startup recovery retries and restores everything cleanly!
+        val outcome = BackupManager.recoverIncompleteRestore(
+            filesDir = filesDir,
+            targetDb = targetDb,
+            targetPrefs = targetPrefs,
+            txnDir = txnDir,
+        )
+        assertEquals(BackupManager.RestoreRecoveryOutcome.ROLLED_BACK, outcome)
+        assertFalse(txnDir.exists())
+        assertEquals("original-db", targetDb.readText())
+        assertEquals("original-prefs", targetPrefs.readText())
+        assertEquals("precious-photo", File(filesDir, "note_media/precious.jpg").readText())
+    }
+
+    @Test
+    fun recoverIncompleteRestore_handlesPreparingAndCommittedCrashStatesCleanly() {
+        val filesDir = tempFolder.newFolder("recover_states_files")
+        val targetDb = File(tempFolder.newFolder("recover_states_db"), "mewori.db").apply { writeText("current-db") }
+        val targetPrefs = File(filesDir, BackupManager.PREFS_ENTRY).apply {
+            parentFile?.mkdirs()
+            writeText("current-prefs")
+        }
+        val txnDir = File(filesDir, BackupManager.RESTORE_TXN_DIR_NAME)
+
+        // Crash during PREPARING -> leaves live files untouched and removes txnDir
+        txnDir.mkdirs()
+        File(txnDir, "state").writeText("PREPARING")
+        assertEquals(
+            BackupManager.RestoreRecoveryOutcome.CLEANED_PREPARING,
+            BackupManager.recoverIncompleteRestore(filesDir, targetDb, targetPrefs, txnDir),
+        )
+        assertFalse(txnDir.exists())
+        assertEquals("current-db", targetDb.readText())
+
+        // Crash after COMMITTED -> keeps committed live files and cleans up txnDir
+        txnDir.mkdirs()
+        File(txnDir, "state").writeText("COMMITTED")
+        assertEquals(
+            BackupManager.RestoreRecoveryOutcome.CLEANED_COMMITTED,
+            BackupManager.recoverIncompleteRestore(filesDir, targetDb, targetPrefs, txnDir),
+        )
+        assertFalse(txnDir.exists())
+        assertEquals("current-db", targetDb.readText())
+    }
 }

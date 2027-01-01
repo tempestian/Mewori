@@ -13,6 +13,7 @@ import androidx.room.Room
 import com.mewori.app.BuildConfig
 import com.mewori.app.MainActivity
 import com.mewori.app.core.alarm.AlarmScheduler
+import com.mewori.app.core.alarm.PendingSnoozeStore
 import com.mewori.app.core.media.VoicePlaybackService
 import com.mewori.app.core.media.VoiceRecordingService
 import com.mewori.app.data.local.datastore.UserPreferences
@@ -165,6 +166,20 @@ object BackupManager {
     internal const val DB_ENTRY = "db/mewori.db"
     internal const val PREFS_ENTRY = "datastore/mewori_preferences.preferences_pb"
     internal val MEDIA_FOLDERS = listOf("page_images", "note_media", "voice_notes", "alarm_sounds")
+    internal const val RESTORE_TXN_DIR_NAME = "mewori_restore_txn"
+    private const val RESTORE_TXN_STATE_FILE = "state"
+    private const val RESTORE_TXN_LIVE_FOLDERS_FILE = "live_folders.txt"
+    private const val RESTORE_TXN_STATE_PREPARING = "PREPARING"
+    private const val RESTORE_TXN_STATE_SWAPPING = "SWAPPING"
+    private const val RESTORE_TXN_STATE_COMMITTED = "COMMITTED"
+
+    internal enum class RestoreRecoveryOutcome {
+        NONE,
+        CLEANED_PREPARING,
+        ROLLED_BACK,
+        ROLLBACK_FAILED_PRESERVED,
+        CLEANED_COMMITTED,
+    }
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -654,6 +669,355 @@ object BackupManager {
         }
     }
 
+    fun recoverIncompleteRestoreIfNeeded(context: Context): Boolean {
+        val appContext = context.applicationContext
+        val txnDir = File(appContext.filesDir, RESTORE_TXN_DIR_NAME)
+        val targetDb = appContext.getDatabasePath(MeworiDatabase.DATABASE_NAME)
+        val targetPrefs = File(appContext.filesDir, PREFS_ENTRY)
+        val outcome = recoverIncompleteRestore(
+            filesDir = appContext.filesDir,
+            targetDb = targetDb,
+            targetPrefs = targetPrefs,
+            txnDir = txnDir,
+        )
+        if (outcome == RestoreRecoveryOutcome.CLEANED_COMMITTED) {
+            markAlarmsNeedReschedule(appContext)
+            if (targetPrefs.exists()) {
+                runCatching {
+                    val parsed = FileInputStream(targetPrefs).use { input ->
+                        kotlinx.coroutines.runBlocking {
+                            PreferencesFileSerializer.readFrom(input)
+                        }
+                    }
+                    val restoredPrefs = UserPreferencesDataStore.parsePreferences(parsed)
+                    ThemePrefsCache.saveSync(
+                        context = appContext,
+                        mode = restoredPrefs.themeMode,
+                        colorTheme = restoredPrefs.colorTheme,
+                        paperToneMode = restoredPrefs.paperToneMode,
+                        appLockEnabled = restoredPrefs.appLockEnabled,
+                        alarmSnoozeMinutes = restoredPrefs.alarmSnoozeMinutes,
+                        showCornerCat = restoredPrefs.showCornerCat,
+                        appIconShowCat = restoredPrefs.appIconShowCat,
+                        cornerCatStickerId = restoredPrefs.cornerCatStickerId,
+                        calendarSystem = restoredPrefs.calendarSystem,
+                        use24HourTime = restoredPrefs.use24HourTime,
+                        weekStartsOnMonday = restoredPrefs.weekStartsOnMonday,
+                    )
+                    AppIconManager.applyIcon(appContext, restoredPrefs.resolvedAppIconVariant)
+                    AppLocaleManager.syncRestoredLanguage(appContext, restoredPrefs.appLanguage.tag)
+                }
+            }
+        }
+        return outcome != RestoreRecoveryOutcome.NONE
+    }
+
+    internal fun recoverIncompleteRestore(
+        filesDir: File,
+        targetDb: File,
+        targetPrefs: File,
+        txnDir: File,
+        onBeforeRollbackMediaRestore: ((String) -> Unit)? = null,
+    ): RestoreRecoveryOutcome {
+        if (!txnDir.exists()) return RestoreRecoveryOutcome.NONE
+        val state = readRestoreStateMarker(txnDir)
+        return when (state) {
+            RESTORE_TXN_STATE_COMMITTED -> {
+                txnDir.deleteRecursively()
+                RestoreRecoveryOutcome.CLEANED_COMMITTED
+            }
+            RESTORE_TXN_STATE_SWAPPING -> {
+                val rolledBack = rollbackTransactionalSwap(
+                    filesDir = filesDir,
+                    targetDb = targetDb,
+                    targetPrefs = targetPrefs,
+                    txnDir = txnDir,
+                    onBeforeRollbackMediaRestore = onBeforeRollbackMediaRestore,
+                )
+                if (rolledBack) {
+                    txnDir.deleteRecursively()
+                    RestoreRecoveryOutcome.ROLLED_BACK
+                } else {
+                    // Preserve txnDir so the next app startup can retry recovery without losing user data.
+                    RestoreRecoveryOutcome.ROLLBACK_FAILED_PRESERVED
+                }
+            }
+            else -> {
+                // Crashed before SWAPPING began; live files were never modified.
+                txnDir.deleteRecursively()
+                RestoreRecoveryOutcome.CLEANED_PREPARING
+            }
+        }
+    }
+
+    internal fun executeTransactionalSwap(
+        filesDir: File,
+        targetDb: File,
+        targetPrefs: File,
+        restoredDb: File,
+        restoredPrefs: File?,
+        stagingMediaRoot: File,
+        txnDir: File,
+        onAfterMediaFolderMoved: ((String) -> Unit)? = null,
+        onBeforeRollbackMediaRestore: ((String) -> Unit)? = null,
+    ): Boolean {
+        if (txnDir.exists()) {
+            val recovery = recoverIncompleteRestore(
+                filesDir = filesDir,
+                targetDb = targetDb,
+                targetPrefs = targetPrefs,
+                txnDir = txnDir,
+            )
+            if (recovery == RestoreRecoveryOutcome.ROLLBACK_FAILED_PRESERVED) {
+                return false
+            }
+        }
+        if (!txnDir.mkdirs() && !txnDir.isDirectory) return false
+
+        var enteredSwapping = false
+        return try {
+            writeRestoreStateMarker(txnDir, RESTORE_TXN_STATE_PREPARING)
+
+            // 1. Stage new DB, prefs, and media into txnDir (same filesystem as filesDir) BEFORE touching live data.
+            val stagedNewDb = File(txnDir, "new/$DB_ENTRY")
+            copyFileWithSync(restoredDb, stagedNewDb)
+
+            val stagedNewPrefs = File(txnDir, "new/$PREFS_ENTRY")
+            if (restoredPrefs != null && restoredPrefs.exists()) {
+                copyFileWithSync(restoredPrefs, stagedNewPrefs)
+            }
+
+            MEDIA_FOLDERS.forEach { folderName ->
+                val srcFolder = File(stagingMediaRoot, folderName)
+                if (srcFolder.exists() && srcFolder.isDirectory) {
+                    val stagedNewFolder = File(txnDir, "new/media/$folderName")
+                    stagedNewFolder.mkdirs()
+                    srcFolder.listFiles()?.forEach { child ->
+                        if (child.isFile) {
+                            copyFileWithSync(child, File(stagedNewFolder, child.name))
+                        }
+                    }
+                }
+            }
+
+            // 2. Snapshot live DB & prefs and record which live media folders existed prior to swap.
+            val targetWal = File("${targetDb.absolutePath}-wal")
+            val targetShm = File("${targetDb.absolutePath}-shm")
+            val oldDb = File(txnDir, "old/$DB_ENTRY")
+            if (targetDb.exists()) {
+                copyFileWithSync(targetDb, oldDb)
+            } else {
+                writeTextFileWithSync(File(txnDir, "old/db_absent"), "1")
+            }
+            if (targetWal.exists()) {
+                copyFileWithSync(targetWal, File(txnDir, "old/$DB_ENTRY-wal"))
+            }
+            if (targetShm.exists()) {
+                copyFileWithSync(targetShm, File(txnDir, "old/$DB_ENTRY-shm"))
+            }
+            val oldPrefs = File(txnDir, "old/$PREFS_ENTRY")
+            if (targetPrefs.exists()) {
+                copyFileWithSync(targetPrefs, oldPrefs)
+            } else {
+                writeTextFileWithSync(File(txnDir, "old/prefs_absent"), "1")
+            }
+            val originallyExistingFolders = MEDIA_FOLDERS.filter { folderName ->
+                File(filesDir, folderName).exists()
+            }
+            writeTextFileWithSync(
+                File(txnDir, RESTORE_TXN_LIVE_FOLDERS_FILE),
+                originallyExistingFolders.joinToString("\n"),
+            )
+            File(txnDir, "old/media").mkdirs()
+
+            // 3. Enter SWAPPING state durably on disk before mutating any live file or directory.
+            writeRestoreStateMarker(txnDir, RESTORE_TXN_STATE_SWAPPING)
+            enteredSwapping = true
+
+            targetDb.parentFile?.mkdirs()
+            targetWal.delete()
+            targetShm.delete()
+            File("${targetDb.absolutePath}-journal").delete()
+            copyFileWithSync(stagedNewDb, targetDb)
+
+            if (stagedNewPrefs.exists()) {
+                targetPrefs.parentFile?.mkdirs()
+                copyFileWithSync(stagedNewPrefs, targetPrefs)
+            }
+
+            // Rename live media folders into txnDir/old/media instead of deleting them.
+            MEDIA_FOLDERS.forEach { folderName ->
+                val liveFolder = File(filesDir, folderName)
+                val oldFolder = File(txnDir, "old/media/$folderName")
+                val newFolder = File(txnDir, "new/media/$folderName")
+                if (liveFolder.exists()) {
+                    oldFolder.parentFile?.mkdirs()
+                    if (!liveFolder.renameTo(oldFolder)) {
+                        throw IOException("Unable to rename live media folder $folderName to rollback location")
+                    }
+                    onAfterMediaFolderMoved?.invoke(folderName)
+                }
+                if (newFolder.exists() && newFolder.isDirectory) {
+                    if (!newFolder.renameTo(liveFolder)) {
+                        throw IOException("Unable to promote staged media folder $folderName")
+                    }
+                }
+            }
+
+            // 4. Commit durably, then remove the transaction folder.
+            writeRestoreStateMarker(txnDir, RESTORE_TXN_STATE_COMMITTED)
+            txnDir.deleteRecursively()
+            true
+        } catch (_: Throwable) {
+            if (enteredSwapping) {
+                val rolledBack = rollbackTransactionalSwap(
+                    filesDir = filesDir,
+                    targetDb = targetDb,
+                    targetPrefs = targetPrefs,
+                    txnDir = txnDir,
+                    onBeforeRollbackMediaRestore = onBeforeRollbackMediaRestore,
+                )
+                if (rolledBack) {
+                    txnDir.deleteRecursively()
+                }
+                // If rollback failed, keep txnDir on disk for startup recovery!
+            } else {
+                txnDir.deleteRecursively()
+            }
+            false
+        }
+    }
+
+    private fun rollbackTransactionalSwap(
+        filesDir: File,
+        targetDb: File,
+        targetPrefs: File,
+        txnDir: File,
+        onBeforeRollbackMediaRestore: ((String) -> Unit)? = null,
+    ): Boolean {
+        var allRestored = true
+        val targetWal = File("${targetDb.absolutePath}-wal")
+        val targetShm = File("${targetDb.absolutePath}-shm")
+
+        runCatching {
+            targetWal.delete()
+            targetShm.delete()
+            File("${targetDb.absolutePath}-journal").delete()
+            val oldDb = File(txnDir, "old/$DB_ENTRY")
+            val oldDbAbsent = File(txnDir, "old/db_absent")
+            if (oldDb.exists()) {
+                copyFileWithSync(oldDb, targetDb)
+            } else if (oldDbAbsent.exists() && targetDb.exists()) {
+                if (!targetDb.delete()) throw IOException("Unable to remove newly created DB during rollback")
+            }
+            val oldWal = File(txnDir, "old/$DB_ENTRY-wal")
+            if (oldWal.exists()) {
+                copyFileWithSync(oldWal, targetWal)
+            }
+            val oldShm = File(txnDir, "old/$DB_ENTRY-shm")
+            if (oldShm.exists()) {
+                copyFileWithSync(oldShm, targetShm)
+            }
+        }.onFailure {
+            allRestored = false
+        }
+
+        runCatching {
+            val oldPrefs = File(txnDir, "old/$PREFS_ENTRY")
+            val oldPrefsAbsent = File(txnDir, "old/prefs_absent")
+            if (oldPrefs.exists()) {
+                copyFileWithSync(oldPrefs, targetPrefs)
+            } else if (oldPrefsAbsent.exists() && targetPrefs.exists()) {
+                if (!targetPrefs.delete()) throw IOException("Unable to remove newly created prefs during rollback")
+            }
+        }.onFailure {
+            allRestored = false
+        }
+
+        val originallyExistingFolders = runCatching {
+            val marker = File(txnDir, RESTORE_TXN_LIVE_FOLDERS_FILE)
+            if (marker.exists()) {
+                marker.readLines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+            } else {
+                emptySet()
+            }
+        }.getOrDefault(emptySet())
+
+        val discardRoot = File(txnDir, "discard_media")
+        MEDIA_FOLDERS.forEach { folderName ->
+            runCatching {
+                onBeforeRollbackMediaRestore?.invoke(folderName)
+                val liveFolder = File(filesDir, folderName)
+                val oldFolder = File(txnDir, "old/media/$folderName")
+                if (oldFolder.exists()) {
+                    var movedAside: File? = null
+                    if (liveFolder.exists()) {
+                        discardRoot.mkdirs()
+                        val aside = File(discardRoot, "${folderName}_${System.nanoTime()}")
+                        if (liveFolder.renameTo(aside)) {
+                            movedAside = aside
+                        } else if (!liveFolder.deleteRecursively()) {
+                            throw IOException("Unable to vacate live media folder $folderName during rollback")
+                        }
+                    }
+                    if (!oldFolder.renameTo(liveFolder)) {
+                        if (!oldFolder.copyRecursively(liveFolder, overwrite = true)) {
+                            throw IOException("Unable to restore media folder $folderName during rollback")
+                        }
+                    }
+                    movedAside?.deleteRecursively()
+                } else if (folderName !in originallyExistingFolders && liveFolder.exists()) {
+                    discardRoot.mkdirs()
+                    val aside = File(discardRoot, "${folderName}_${System.nanoTime()}")
+                    if (liveFolder.renameTo(aside)) {
+                        aside.deleteRecursively()
+                    } else if (!liveFolder.deleteRecursively()) {
+                        throw IOException("Unable to remove newly promoted media folder $folderName during rollback")
+                    }
+                }
+            }.onFailure {
+                allRestored = false
+            }
+        }
+        return allRestored
+    }
+
+    private fun writeRestoreStateMarker(txnDir: File, state: String) {
+        val stateFile = File(txnDir, RESTORE_TXN_STATE_FILE)
+        val tmpFile = File(txnDir, "$RESTORE_TXN_STATE_FILE.tmp")
+        writeTextFileWithSync(tmpFile, state)
+        if (!tmpFile.renameTo(stateFile)) {
+            copyFileWithSync(tmpFile, stateFile)
+            tmpFile.delete()
+        }
+    }
+
+    private fun readRestoreStateMarker(txnDir: File): String? {
+        val stateFile = File(txnDir, RESTORE_TXN_STATE_FILE)
+        if (!stateFile.exists()) return null
+        return runCatching { stateFile.readText(Charsets.UTF_8).trim() }.getOrNull()
+    }
+
+    private fun writeTextFileWithSync(target: File, content: String) {
+        target.parentFile?.mkdirs()
+        FileOutputStream(target).use { out ->
+            out.write(content.toByteArray(Charsets.UTF_8))
+            out.flush()
+            runCatching { out.fd.sync() }
+        }
+    }
+
+    private fun copyFileWithSync(source: File, target: File) {
+        target.parentFile?.mkdirs()
+        FileInputStream(source).use { input ->
+            FileOutputStream(target).use { output ->
+                input.copyTo(output)
+                output.flush()
+                runCatching { output.fd.sync() }
+            }
+        }
+    }
+
     private suspend fun importBackupWithResultLocked(
         context: Context,
         database: MeworiDatabase,
@@ -664,9 +1028,10 @@ object BackupManager {
         acknowledgedExportedAtMillis: Long?,
     ): BackupImportResult {
         activeBackupOperations.incrementAndGet()
+        recoverIncompleteRestoreIfNeeded(context)
         val timestamp = System.currentTimeMillis()
         val stagingDir = File(context.cacheDir, "mewori_restore_$timestamp")
-        val rollbackDir = File(context.cacheDir, "mewori_rollback_$timestamp")
+        val txnDir = File(context.filesDir, RESTORE_TXN_DIR_NAME)
         var dbClosed = false
 
         return try {
@@ -745,130 +1110,52 @@ object BackupManager {
                     cursor.moveToFirst()
                 }
             }
-            rollbackDir.mkdirs()
             database.close()
             dbClosed = true
             restartPending.set(true)
 
-            // Snapshot existing live data into rollback directory before mutating anything
-            val rollbackDb = File(rollbackDir, DB_ENTRY)
-            if (targetDb.exists()) {
-                rollbackDb.parentFile?.mkdirs()
-                targetDb.copyTo(rollbackDb, overwrite = true)
-            }
-            val targetWal = File("${targetDb.absolutePath}-wal")
-            val rollbackWal = File("${rollbackDb.absolutePath}-wal")
-            if (targetWal.exists()) {
-                rollbackWal.parentFile?.mkdirs()
-                targetWal.copyTo(rollbackWal, overwrite = true)
-            }
-            val targetShm = File("${targetDb.absolutePath}-shm")
-            val rollbackShm = File("${rollbackDb.absolutePath}-shm")
-            if (targetShm.exists()) {
-                rollbackShm.parentFile?.mkdirs()
-                targetShm.copyTo(rollbackShm, overwrite = true)
-            }
-            val rollbackPrefs = File(rollbackDir, PREFS_ENTRY)
-            if (targetPrefs.exists()) {
-                rollbackPrefs.parentFile?.mkdirs()
-                targetPrefs.copyTo(rollbackPrefs, overwrite = true)
-            }
-            MEDIA_FOLDERS.forEach { folderName ->
-                val liveFolder = File(context.filesDir, folderName)
-                if (liveFolder.exists() && liveFolder.isDirectory) {
-                    val rbFolder = File(rollbackDir, "media/$folderName")
-                    liveFolder.copyRecursively(rbFolder, overwrite = true)
-                }
+            val swapped = executeTransactionalSwap(
+                filesDir = context.filesDir,
+                targetDb = targetDb,
+                targetPrefs = targetPrefs,
+                restoredDb = restoredDb,
+                restoredPrefs = restoredPrefs.takeIf { it.exists() },
+                stagingMediaRoot = File(stagingDir, "media"),
+                txnDir = txnDir,
+            )
+            if (!swapped) {
+                return BackupImportResult(success = false, requiresRestart = dbClosed)
             }
 
-            try {
-                targetDb.parentFile?.mkdirs()
-                targetWal.delete()
-                targetShm.delete()
-                File("${targetDb.absolutePath}-journal").delete()
-                restoredDb.copyTo(targetDb, overwrite = true)
-
-                if (restoredPrefs.exists()) {
-                    targetPrefs.parentFile?.mkdirs()
-                    restoredPrefs.copyTo(targetPrefs, overwrite = true)
-                }
-
-                MEDIA_FOLDERS.forEach { folderName ->
-                    val destFolder = File(context.filesDir, folderName)
-                    if (destFolder.exists()) {
-                        destFolder.deleteRecursively()
-                    }
-                    val srcFolder = File(stagingDir, "media/$folderName")
-                    if (srcFolder.exists() && srcFolder.isDirectory) {
-                        destFolder.mkdirs()
-                        srcFolder.listFiles()?.forEach { child ->
-                            if (child.isFile) {
-                                child.copyTo(File(destFolder, child.name), overwrite = true)
-                            }
-                        }
-                    }
-                }
-                preRestoreTaskIds.forEach { alarmScheduler.cancelTaskAlarm(it) }
-                preRestoreSpecialDayIds.forEach { alarmScheduler.cancelSpecialDayReminders(it) }
-                preRestoreHabitIds.forEach { alarmScheduler.cancelHabitAlarm(it) }
-                if (parsedRestoredPrefs != null) {
-                    ThemePrefsCache.saveSync(
-                        context = context,
-                        mode = parsedRestoredPrefs.themeMode,
-                        colorTheme = parsedRestoredPrefs.colorTheme,
-                        paperToneMode = parsedRestoredPrefs.paperToneMode,
-                        appLockEnabled = parsedRestoredPrefs.appLockEnabled,
-                        alarmSnoozeMinutes = parsedRestoredPrefs.alarmSnoozeMinutes,
-                        showCornerCat = parsedRestoredPrefs.showCornerCat,
-                        appIconShowCat = parsedRestoredPrefs.appIconShowCat,
-                        cornerCatStickerId = parsedRestoredPrefs.cornerCatStickerId,
-                        calendarSystem = parsedRestoredPrefs.calendarSystem,
-                        use24HourTime = parsedRestoredPrefs.use24HourTime,
-                    )
-                    AppIconManager.applyIcon(context, parsedRestoredPrefs.resolvedAppIconVariant)
-                    AppLocaleManager.syncRestoredLanguage(context, parsedRestoredPrefs.appLanguage.tag)
-                }
-                LocalBitmapCache.evictAll()
-                markAlarmsNeedReschedule(context)
-                BackupImportResult(success = true, requiresRestart = true)
-            } catch (_: Throwable) {
-                // Roll back live DB, prefs, and media folders from rollbackDir
-                runCatching {
-                    targetWal.delete()
-                    targetShm.delete()
-                    File("${targetDb.absolutePath}-journal").delete()
-                    if (rollbackDb.exists()) {
-                        rollbackDb.copyTo(targetDb, overwrite = true)
-                    } else {
-                        targetDb.delete()
-                    }
-                    if (rollbackWal.exists()) {
-                        rollbackWal.copyTo(targetWal, overwrite = true)
-                    }
-                    if (rollbackShm.exists()) {
-                        rollbackShm.copyTo(targetShm, overwrite = true)
-                    }
-                    if (rollbackPrefs.exists()) {
-                        rollbackPrefs.copyTo(targetPrefs, overwrite = true)
-                    } else {
-                        targetPrefs.delete()
-                    }
-                    MEDIA_FOLDERS.forEach { folderName ->
-                        val destFolder = File(context.filesDir, folderName)
-                        if (destFolder.exists()) destFolder.deleteRecursively()
-                        val rbFolder = File(rollbackDir, "media/$folderName")
-                        if (rbFolder.exists() && rbFolder.isDirectory) {
-                            rbFolder.copyRecursively(destFolder, overwrite = true)
-                        }
-                    }
-                }
-                BackupImportResult(success = false, requiresRestart = dbClosed)
+            preRestoreTaskIds.forEach { alarmScheduler.cancelTaskAlarm(it) }
+            preRestoreSpecialDayIds.forEach { alarmScheduler.cancelSpecialDayReminders(it) }
+            preRestoreHabitIds.forEach { alarmScheduler.cancelHabitAlarm(it) }
+            PendingSnoozeStore.clearAll(context)
+            if (parsedRestoredPrefs != null) {
+                ThemePrefsCache.saveSync(
+                    context = context,
+                    mode = parsedRestoredPrefs.themeMode,
+                    colorTheme = parsedRestoredPrefs.colorTheme,
+                    paperToneMode = parsedRestoredPrefs.paperToneMode,
+                    appLockEnabled = parsedRestoredPrefs.appLockEnabled,
+                    alarmSnoozeMinutes = parsedRestoredPrefs.alarmSnoozeMinutes,
+                    showCornerCat = parsedRestoredPrefs.showCornerCat,
+                    appIconShowCat = parsedRestoredPrefs.appIconShowCat,
+                    cornerCatStickerId = parsedRestoredPrefs.cornerCatStickerId,
+                    calendarSystem = parsedRestoredPrefs.calendarSystem,
+                    use24HourTime = parsedRestoredPrefs.use24HourTime,
+                    weekStartsOnMonday = parsedRestoredPrefs.weekStartsOnMonday,
+                )
+                AppIconManager.applyIcon(context, parsedRestoredPrefs.resolvedAppIconVariant)
+                AppLocaleManager.syncRestoredLanguage(context, parsedRestoredPrefs.appLanguage.tag)
             }
+            LocalBitmapCache.evictAll()
+            markAlarmsNeedReschedule(context)
+            BackupImportResult(success = true, requiresRestart = true)
         } catch (_: Throwable) {
             BackupImportResult(success = false, requiresRestart = dbClosed)
         } finally {
             stagingDir.deleteRecursively()
-            rollbackDir.deleteRecursively()
             activeBackupOperations.decrementAndGet()
         }
     }

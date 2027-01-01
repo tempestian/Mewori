@@ -41,6 +41,7 @@ class MeworiApplication : Application() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
+        BackupManager.recoverIncompleteRestoreIfNeeded(this)
         super.onCreate()
         ThemePrefsCache.syncPlatformNightMode(this, ThemePrefsCache.read(this).themeMode)
         AlarmNotificationChannels.createAll(this)
@@ -59,11 +60,14 @@ class MeworiApplication : Application() {
         if (BackupManager.needsAlarmsReschedule(this)) {
             appScope.launch {
                 runCatching {
-                    val todayEpoch = LocalDate.now().toEpochDay()
+                    val today = LocalDate.now()
+                    val todayEpoch = today.toEpochDay()
+                    val weekStartsOnMonday = ThemePrefsCache.readWeekStartsOnMonday(this@MeworiApplication)
                     val completedByTask = taskRepository.getCompletedEpochDaysMapFrom(todayEpoch)
                     taskRepository.getAllActiveAlarmTasks().forEach { task ->
                         alarmScheduler.scheduleTaskAlarm(
                             task = task,
+                            fromDate = today,
                             completedEpochDays = completedByTask[task.id].orEmpty(),
                             cancelExistingSnooze = false,
                         )
@@ -71,17 +75,26 @@ class MeworiApplication : Application() {
                     specialDayRepository.getAllActiveReminders().forEach { specialDay ->
                         alarmScheduler.scheduleSpecialDayReminders(
                             specialDay = specialDay,
+                            fromDate = today,
                             cancelExistingSnooze = false,
                         )
                     }
                     habitRepository.getAllActiveAlarmHabits().forEach { habit ->
-                        val completedOrSkipped = habitRepository.getCompletedOrSkippedEpochDaysFrom(
+                        val queryStart = AlarmScheduler.habitCompletionQueryStartDate(
+                            habit = habit,
+                            fromDate = today,
+                            weekStartsOnMonday = weekStartsOnMonday,
+                        )
+                        val completions = habitRepository.getAlarmCompletionsFrom(
                             habitId = habit.id,
-                            fromEpochDay = todayEpoch,
+                            fromEpochDay = queryStart.toEpochDay(),
                         )
                         alarmScheduler.scheduleHabitAlarm(
                             habit = habit,
-                            completedOrSkippedEpochDays = completedOrSkipped,
+                            fromDate = today,
+                            completedOrSkippedEpochDays = completions.completedOrSkippedEpochDays,
+                            completedEpochDays = completions.completedEpochDays,
+                            weekStartsOnMonday = weekStartsOnMonday,
                             cancelExistingSnooze = false,
                         )
                     }
