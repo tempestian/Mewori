@@ -857,4 +857,11 @@
     <string name="export_pdf_share">PDF teilen</string>
     <string name="export_pdf_success">PDF gespeichert</string>
     <string name="export_pdf_error">PDF konnte nicht exportiert werden</string>
+
+    <!-- Alarm Privacy & Queue -->
+    <string name="alarm_locked_notification_title">Mewori-Wecker</string>
+    <string name="alarm_locked_notification_text">Entsperre Mewori, um Weckerdetails anzuzeigen.</string>
+    <string name="alarm_missed_locked_notification_title">Verpasster Wecker</string>
+    <string name="alarm_missed_locked_notification_text">Entsperre Mewori, um Details zum verpassten Wecker anzuzeigen.</string>
+    <string name="alarm_queued_more_badge">+%1$d wartend</string>
 </resources>

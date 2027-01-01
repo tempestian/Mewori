@@ -909,4 +909,11 @@
     <string name="export_pdf_share">مشاركة ملف PDF</string>
     <string name="export_pdf_success">تم حفظ ملف PDF</string>
     <string name="export_pdf_error">تعذّر تصدير ملف PDF</string>
+
+    <!-- Alarm Privacy & Queue -->
+    <string name="alarm_locked_notification_title">منبّه Mewori</string>
+    <string name="alarm_locked_notification_text">افتح قفل Mewori لعرض تفاصيل المنبّه.</string>
+    <string name="alarm_missed_locked_notification_title">منبّه فائت</string>
+    <string name="alarm_missed_locked_notification_text">افتح قفل Mewori لعرض تفاصيل المنبّه الفائت.</string>
+    <string name="alarm_queued_more_badge">+%1$d بالانتظار</string>
 </resources>

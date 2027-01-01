@@ -34,14 +34,12 @@ import com.mewori.app.feature.alarm.AlarmAlertActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -52,41 +50,17 @@ class AlarmPlaybackService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeGeneration = AtomicLong(0L)
-    private var activeRecordJob: Job? = null
+    private val queue = AlarmPlaybackQueue()
     private var mediaPlayer: MediaPlayer? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     @Volatile
     private var isDestroyed = false
-    private var activeTaskId: Long = -1L
-    private var activeTitle: String = ""
-    private var activeNotes: String = ""
+    private var lastStartId: Int = -1
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private val autoStopRunnable = Runnable {
-        val missedId = currentHistoryId
-        currentHistoryId = -1L
-        val missedTaskId = activeTaskId
-        val missedTitle = activeTitle
-        val missedNotes = activeNotes
-        val appContext = applicationContext
-        if (missedId <= 0L) {
-            recordPendingEarlyStatus(AlarmHistoryStatus.MISSED)
-        }
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            if (missedId > 0L) {
-                runCatching {
-                    alarmHistoryRepository.updateStatus(missedId, AlarmHistoryStatus.MISSED)
-                }
-            }
-            AlarmNotificationChannels.postMissedAlarmNotification(
-                context = appContext,
-                taskId = missedTaskId,
-                title = missedTitle,
-                notes = missedNotes,
-            )
-        }
-        stopSelf()
+        handleActiveAlarmTimeout()
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -99,30 +73,10 @@ class AlarmPlaybackService : Service() {
         VoiceRecordingService.stop(this)
         VoicePlaybackService.stop(this)
         isDestroyed = false
+        lastStartId = startId
+        activeInstance = this
         isRunning = true
-        val gen = activeGeneration.incrementAndGet()
-        activeRecordJob?.cancel()
-        val supersededHistoryId = currentHistoryId
-        val supersededTaskId = activeTaskId
-        val supersededTitle = activeTitle
-        val supersededNotes = activeNotes
-        if (supersededHistoryId > 0L) {
-            serviceScope.launch {
-                withContext(NonCancellable) {
-                    runCatching {
-                        alarmHistoryRepository.updateStatus(supersededHistoryId, AlarmHistoryStatus.MISSED)
-                    }
-                    AlarmNotificationChannels.postMissedAlarmNotification(
-                        context = applicationContext,
-                        taskId = supersededTaskId,
-                        title = supersededTitle,
-                        notes = supersededNotes,
-                    )
-                }
-            }
-        }
-        pendingEarlyStatus.set(null)
-        currentHistoryId = -1L
+
         val taskId = intent?.getLongExtra(AlarmExtras.EXTRA_TASK_ID, -1L) ?: -1L
         val title = intent?.getStringExtra(AlarmExtras.EXTRA_TASK_TITLE)
             ?.takeIf { it.isNotBlank() }
@@ -130,140 +84,284 @@ class AlarmPlaybackService : Service() {
         val notes = intent?.getStringExtra(AlarmExtras.EXTRA_TASK_NOTES).orEmpty()
         val epochDay = intent?.getLongExtra(AlarmExtras.EXTRA_EPOCH_DAY, 0L) ?: 0L
         val soundUriString = intent?.getStringExtra(AlarmExtras.EXTRA_SOUND_URI)
-        activeTaskId = taskId
-        activeTitle = title
-        activeNotes = notes
-
-        acquireWakeLock()
-
-        val initialNotification = buildAlarmNotification(
+        val item = AlarmPlaybackItem(
             taskId = taskId,
-            historyId = -1L,
             title = title,
             notes = notes,
             epochDay = epochDay,
             soundUri = soundUriString,
+            generation = activeGeneration.incrementAndGet(),
         )
 
-        val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-        } else {
-            0
-        }
-        val foregroundStarted = runCatching {
-            ServiceCompat.startForeground(this, FOREGROUND_NOTIFICATION_ID, initialNotification, serviceType)
-            true
-        }.getOrDefault(false)
-        if (!foregroundStarted) {
-            isRunning = false
-            releaseWakeLock()
-            val appContext = applicationContext
-            AlarmNotificationChannels.postMissedAlarmNotification(
-                context = appContext,
-                taskId = taskId,
-                title = title,
-                notes = notes,
-            )
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                runCatching {
-                    val historyId = alarmHistoryRepository.recordTriggeredAlarm(
+        when (val result = queue.enqueueOrActivate(item)) {
+            is AlarmEnqueueResult.ActivateNow -> {
+                acquireWakeLock()
+                val initialNotification = buildAlarmNotification(
+                    item = item,
+                    queuedCount = queue.queuedCount,
+                    isUpdate = false,
+                )
+                val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                } else {
+                    0
+                }
+                val foregroundStarted = runCatching {
+                    ServiceCompat.startForeground(this, FOREGROUND_NOTIFICATION_ID, initialNotification, serviceType)
+                    true
+                }.getOrDefault(false)
+                if (!foregroundStarted) {
+                    queue.completeActive()
+                    isRunning = false
+                    activeInstance = null
+                    currentSnapshot = null
+                    releaseWakeLock()
+                    val appContext = applicationContext
+                    AlarmNotificationChannels.postMissedAlarmNotification(
+                        context = appContext,
                         taskId = taskId,
-                        epochDay = epochDay,
                         title = title,
                         notes = notes,
                     )
-                    if (historyId > 0L) {
-                        alarmHistoryRepository.updateStatus(historyId, AlarmHistoryStatus.MISSED)
+                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                        runCatching {
+                            alarmHistoryRepository.recordMissedAlarm(
+                                taskId = taskId,
+                                epochDay = epochDay,
+                                title = title,
+                                notes = notes,
+                                triggeredAtMillis = System.currentTimeMillis(),
+                            )
+                        }
                     }
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
+                activateItemPlayback(item = item, alreadyStartedForeground = true)
+            }
+
+            is AlarmEnqueueResult.Queued -> {
+                val active = queue.active
+                if (active != null) {
+                    currentSnapshot = ActiveAlarmSnapshot(active, result.queuedCount)
+                    val refreshedNotification = buildAlarmNotification(
+                        item = active,
+                        queuedCount = result.queuedCount,
+                        isUpdate = true,
+                    )
+                    runCatching {
+                        getSystemService(NotificationManager::class.java)
+                            ?.notify(FOREGROUND_NOTIFICATION_ID, refreshedNotification)
+                    }
+                    broadcastAlarmUpdated(active, result.queuedCount)
                 }
             }
-            stopSelf(startId)
-            return START_NOT_STICKY
-        }
-        broadcastAlarmUpdated(
-            taskId = taskId,
-            historyId = -1L,
-            title = title,
-            notes = notes,
-            epochDay = epochDay,
-            soundUri = soundUriString,
-        )
 
-        activeRecordJob = serviceScope.launch {
+            AlarmEnqueueResult.DuplicateIgnored -> {
+                // Already ringing or queued for this exact alarm.
+            }
+        }
+
+        return START_NOT_STICKY
+    }
+
+    private fun activateItemPlayback(
+        item: AlarmPlaybackItem,
+        alreadyStartedForeground: Boolean,
+    ) {
+        currentHistoryId = item.historyId
+        currentSnapshot = ActiveAlarmSnapshot(item, queue.queuedCount)
+        acquireWakeLock()
+
+        if (!alreadyStartedForeground) {
+            val notification = buildAlarmNotification(
+                item = item,
+                queuedCount = queue.queuedCount,
+                isUpdate = false,
+            )
+            runCatching {
+                getSystemService(NotificationManager::class.java)
+                    ?.notify(FOREGROUND_NOTIFICATION_ID, notification)
+            }
+        }
+        broadcastAlarmUpdated(item, queue.queuedCount)
+
+        serviceScope.launch {
             withContext(NonCancellable) {
                 val historyId = runCatching {
                     alarmHistoryRepository.recordTriggeredAlarm(
-                        taskId = taskId,
-                        epochDay = epochDay,
-                        title = title,
-                        notes = notes,
+                        taskId = item.taskId,
+                        epochDay = item.epochDay,
+                        title = item.title,
+                        notes = item.notes,
                     )
                 }.getOrDefault(-1L)
                 if (historyId <= 0L) return@withContext
-                val (earlyStatus, notifySupersededMissed) = withContext(Dispatchers.Main.immediate) {
-                    if (activeGeneration.get() != gen) {
-                        return@withContext AlarmHistoryStatus.MISSED to true
+                val resolvedEarlyStatus = withContext(Dispatchers.Main.immediate) {
+                    item.historyId = historyId
+                    val early = item.earlyStatus.getAndSet(null)
+                    if (early != null) {
+                        return@withContext early
                     }
-                    val pending = pendingEarlyStatus.getAndSet(null)
-                    if (pending != null || isDestroyed) {
-                        return@withContext (pending ?: AlarmHistoryStatus.MISSED) to false
+                    if (isDestroyed || queue.active?.generation != item.generation) {
+                        return@withContext AlarmHistoryStatus.MISSED
                     }
                     currentHistoryId = historyId
+                    currentSnapshot = ActiveAlarmSnapshot(item, queue.queuedCount)
                     val updatedNotification = buildAlarmNotification(
-                        taskId = taskId,
-                        historyId = historyId,
-                        title = title,
-                        notes = notes,
-                        epochDay = epochDay,
-                        soundUri = soundUriString,
+                        item = item,
+                        queuedCount = queue.queuedCount,
                         isUpdate = true,
                     )
-                    getSystemService(NotificationManager::class.java)
-                        ?.notify(FOREGROUND_NOTIFICATION_ID, updatedNotification)
-                    broadcastAlarmUpdated(
-                        taskId = taskId,
-                        historyId = historyId,
-                        title = title,
-                        notes = notes,
-                        epochDay = epochDay,
-                        soundUri = soundUriString,
-                    )
-                    null to false
-                }
-                if (earlyStatus != null) {
                     runCatching {
-                        alarmHistoryRepository.updateStatus(historyId, earlyStatus)
+                        getSystemService(NotificationManager::class.java)
+                            ?.notify(FOREGROUND_NOTIFICATION_ID, updatedNotification)
                     }
+                    broadcastAlarmUpdated(item, queue.queuedCount)
+                    null
                 }
-                if (notifySupersededMissed) {
-                    AlarmNotificationChannels.postMissedAlarmNotification(
-                        context = applicationContext,
-                        taskId = taskId,
-                        title = title,
-                        notes = notes,
-                    )
+                if (resolvedEarlyStatus != null) {
+                    runCatching {
+                        alarmHistoryRepository.updateStatus(historyId, resolvedEarlyStatus)
+                    }
                 }
             }
         }
 
-        startAlarmSound(soundUriString)
+        startAlarmSound(item.soundUri)
         startVibration()
 
         timeoutHandler.removeCallbacks(autoStopRunnable)
         timeoutHandler.postDelayed(autoStopRunnable, AUTO_STOP_TIMEOUT_MS)
+    }
 
-        return START_NOT_STICKY
+    private fun handleActiveAlarmTimeout() {
+        val (timedOut, next) = queue.completeActive()
+        if (timedOut != null) {
+            val missedId = timedOut.historyId.takeIf { it > 0L } ?: currentHistoryId
+            if (missedId <= 0L) {
+                timedOut.earlyStatus.set(AlarmHistoryStatus.MISSED)
+            }
+            if (currentHistoryId == missedId) {
+                currentHistoryId = -1L
+            }
+            val appContext = applicationContext
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                if (missedId > 0L) {
+                    runCatching {
+                        alarmHistoryRepository.updateStatus(missedId, AlarmHistoryStatus.MISSED)
+                    }
+                }
+                AlarmNotificationChannels.postMissedAlarmNotification(
+                    context = appContext,
+                    taskId = timedOut.taskId,
+                    title = timedOut.title,
+                    notes = timedOut.notes,
+                )
+            }
+        }
+        if (next != null) {
+            activateItemPlayback(item = next, alreadyStartedForeground = false)
+        } else {
+            currentSnapshot = null
+            stopSelfSafely()
+        }
+    }
+
+    internal fun completeActiveAlarm(
+        status: AlarmHistoryStatus,
+        expectedTaskId: Long = -1L,
+        explicitHistoryId: Long = -1L,
+    ): Boolean {
+        val currentActive = queue.active
+        if (currentActive != null &&
+            expectedTaskId != -1L &&
+            expectedTaskId != 0L &&
+            currentActive.taskId != expectedTaskId
+        ) {
+            // Stale duplicate click for an already-completed alarm; do not dismiss the newly active alarm.
+            return true
+        }
+        val (completed, next) = queue.completeActive()
+        val effectiveHistoryId = when {
+            explicitHistoryId > 0L -> explicitHistoryId
+            completed != null && completed.historyId > 0L -> completed.historyId
+            else -> currentHistoryId
+        }
+        if (completed != null && completed.historyId <= 0L) {
+            completed.earlyStatus.set(status)
+        }
+        if (effectiveHistoryId > 0L && currentHistoryId == effectiveHistoryId) {
+            currentHistoryId = -1L
+        }
+        if (effectiveHistoryId > 0L) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                runCatching {
+                    alarmHistoryRepository.updateStatus(effectiveHistoryId, status)
+                }
+            }
+        }
+        if (next != null) {
+            activateItemPlayback(item = next, alreadyStartedForeground = false)
+            return true
+        }
+        currentSnapshot = null
+        timeoutHandler.removeCallbacks(autoStopRunnable)
+        stopAlarmSound()
+        stopVibration()
+        runCatching {
+            getSystemService(NotificationManager::class.java)?.cancel(FOREGROUND_NOTIFICATION_ID)
+        }
+        stopSelfSafely()
+        return false
+    }
+
+    private fun stopSelfSafely() {
+        val id = lastStartId
+        if (id > 0) {
+            stopSelf(id)
+        } else {
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
         isDestroyed = true
         isRunning = false
-        val orphanedHistoryId = currentHistoryId
+        if (activeInstance === this) {
+            activeInstance = null
+        }
+        currentSnapshot = null
+        val (orphanedActive, orphanedQueued) = queue.drainAll()
+        val orphanedHistoryId = orphanedActive?.historyId?.takeIf { it > 0L } ?: currentHistoryId
+        if (orphanedActive != null && orphanedActive.historyId <= 0L && orphanedActive.earlyStatus.get() == null) {
+            orphanedActive.earlyStatus.set(AlarmHistoryStatus.MISSED)
+        }
         currentHistoryId = -1L
-        if (orphanedHistoryId > 0L) {
+        val appContext = applicationContext
+        if (orphanedHistoryId > 0L || orphanedQueued.isNotEmpty()) {
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                runCatching {
-                    alarmHistoryRepository.updateStatus(orphanedHistoryId, AlarmHistoryStatus.MISSED)
+                if (orphanedHistoryId > 0L) {
+                    runCatching {
+                        alarmHistoryRepository.updateStatus(orphanedHistoryId, AlarmHistoryStatus.MISSED)
+                    }
+                }
+                orphanedQueued.forEach { queued ->
+                    runCatching {
+                        alarmHistoryRepository.recordMissedAlarm(
+                            taskId = queued.taskId,
+                            epochDay = queued.epochDay,
+                            title = queued.title,
+                            notes = queued.notes,
+                            triggeredAtMillis = System.currentTimeMillis(),
+                        )
+                    }
+                    AlarmNotificationChannels.postMissedAlarmNotification(
+                        context = appContext,
+                        taskId = queued.taskId,
+                        title = queued.title,
+                        notes = queued.notes,
+                    )
                 }
             }
         }
@@ -282,51 +380,76 @@ class AlarmPlaybackService : Service() {
     }
 
     private fun broadcastAlarmUpdated(
-        taskId: Long,
-        historyId: Long,
-        title: String,
-        notes: String,
-        epochDay: Long,
-        soundUri: String?,
+        item: AlarmPlaybackItem,
+        queuedCount: Int,
     ) {
         sendBroadcast(
             Intent(AlarmExtras.ACTION_ALARM_UPDATED).setPackage(packageName).apply {
-                putExtra(AlarmExtras.EXTRA_TASK_ID, taskId)
-                putExtra(AlarmExtras.EXTRA_HISTORY_ID, historyId)
-                putExtra(AlarmExtras.EXTRA_TASK_TITLE, title)
-                putExtra(AlarmExtras.EXTRA_TASK_NOTES, notes)
-                putExtra(AlarmExtras.EXTRA_EPOCH_DAY, epochDay)
-                putExtra(AlarmExtras.EXTRA_SOUND_URI, soundUri)
+                putExtra(AlarmExtras.EXTRA_TASK_ID, item.taskId)
+                putExtra(AlarmExtras.EXTRA_HISTORY_ID, item.historyId)
+                putExtra(AlarmExtras.EXTRA_TASK_TITLE, item.title)
+                putExtra(AlarmExtras.EXTRA_TASK_NOTES, item.notes)
+                putExtra(AlarmExtras.EXTRA_EPOCH_DAY, item.epochDay)
+                putExtra(AlarmExtras.EXTRA_SOUND_URI, item.soundUri)
+                putExtra(AlarmExtras.EXTRA_QUEUED_COUNT, queuedCount)
             },
         )
     }
 
     private fun buildAlarmNotification(
-        taskId: Long,
-        historyId: Long,
-        title: String,
-        notes: String,
-        epochDay: Long,
-        soundUri: String?,
+        item: AlarmPlaybackItem,
+        queuedCount: Int,
         isUpdate: Boolean = false,
     ): android.app.Notification {
-        val alertIntent = createFullScreenPendingIntent(taskId, historyId, title, notes, epochDay, soundUri)
+        val alertIntent = createFullScreenPendingIntent(
+            taskId = item.taskId,
+            historyId = item.historyId,
+            title = item.title,
+            notes = item.notes,
+            epochDay = item.epochDay,
+            soundUri = item.soundUri,
+            queuedCount = queuedCount,
+        )
+        val display = AlarmPrivacy.resolveActiveDisplay(
+            appLockEnabled = AlarmPrivacy.shouldRedactAlarmContent(this),
+            rawTitle = item.title,
+            rawNotes = item.notes,
+            fallbackAppName = getString(R.string.app_name),
+            defaultText = getString(R.string.alarm_notification_default_text),
+            lockedTitle = getString(R.string.alarm_locked_notification_title),
+            lockedText = getString(R.string.alarm_locked_notification_text),
+        )
+        val displayText = if (queuedCount > 0) {
+            "${display.text} (${getString(R.string.alarm_queued_more_badge, queuedCount)})"
+        } else {
+            display.text
+        }
         val builder = NotificationCompat.Builder(this, AlarmNotificationChannels.ALARM_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_alarm_notification)
-            .setContentTitle(title)
-            .setContentText(
-                notes.ifBlank { getString(R.string.alarm_notification_default_text) },
-            )
+            .setContentTitle(display.title)
+            .setContentText(displayText)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(display.visibility)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(isUpdate)
             .setContentIntent(alertIntent)
             .setFullScreenIntent(alertIntent, true)
         if (isUpdate) {
             builder.setSilent(true)
+        }
+        if (display.isRedacted) {
+            val publicVersion = NotificationCompat.Builder(this, AlarmNotificationChannels.ALARM_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_alarm_notification)
+                .setContentTitle(display.title)
+                .setContentText(displayText)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setOngoing(true)
+                .setContentIntent(alertIntent)
+                .build()
+            builder.setPublicVersion(publicVersion)
         }
         return builder
             .addAction(
@@ -335,12 +458,12 @@ class AlarmPlaybackService : Service() {
                 createActionPendingIntent(
                     action = AlarmExtras.ACTION_ALARM_DISMISS,
                     requestCode = REQUEST_CODE_DISMISS,
-                    taskId = taskId,
-                    historyId = historyId,
-                    title = title,
-                    notes = notes,
-                    epochDay = epochDay,
-                    soundUri = soundUri,
+                    taskId = item.taskId,
+                    historyId = item.historyId,
+                    title = item.title,
+                    notes = item.notes,
+                    epochDay = item.epochDay,
+                    soundUri = item.soundUri,
                 ),
             )
             .addAction(
@@ -349,12 +472,12 @@ class AlarmPlaybackService : Service() {
                 createActionPendingIntent(
                     action = AlarmExtras.ACTION_ALARM_SNOOZE,
                     requestCode = REQUEST_CODE_SNOOZE,
-                    taskId = taskId,
-                    historyId = historyId,
-                    title = title,
-                    notes = notes,
-                    epochDay = epochDay,
-                    soundUri = soundUri,
+                    taskId = item.taskId,
+                    historyId = item.historyId,
+                    title = item.title,
+                    notes = item.notes,
+                    epochDay = item.epochDay,
+                    soundUri = item.soundUri,
                 ),
             )
             .build()
@@ -367,6 +490,7 @@ class AlarmPlaybackService : Service() {
         notes: String,
         epochDay: Long,
         soundUri: String?,
+        queuedCount: Int,
     ): PendingIntent {
         val fullScreenIntent = Intent(this, AlarmAlertActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -376,6 +500,7 @@ class AlarmPlaybackService : Service() {
             putExtra(AlarmExtras.EXTRA_TASK_NOTES, notes)
             putExtra(AlarmExtras.EXTRA_EPOCH_DAY, epochDay)
             putExtra(AlarmExtras.EXTRA_SOUND_URI, soundUri)
+            putExtra(AlarmExtras.EXTRA_QUEUED_COUNT, queuedCount)
         }
         return PendingIntent.getActivity(
             this,
@@ -616,6 +741,26 @@ class AlarmPlaybackService : Service() {
         vibrator = null
     }
 
+    data class ActiveAlarmSnapshot(
+        val taskId: Long,
+        val historyId: Long,
+        val title: String,
+        val notes: String,
+        val epochDay: Long,
+        val soundUri: String?,
+        val queuedCount: Int,
+    ) {
+        internal constructor(item: AlarmPlaybackItem, queuedCount: Int) : this(
+            taskId = item.taskId,
+            historyId = item.historyId,
+            title = item.title,
+            notes = item.notes,
+            epochDay = item.epochDay,
+            soundUri = item.soundUri,
+            queuedCount = queuedCount,
+        )
+    }
+
     companion object {
         const val FOREGROUND_NOTIFICATION_ID = 4001
         private const val REQUEST_CODE_FULL_SCREEN = 4002
@@ -624,21 +769,42 @@ class AlarmPlaybackService : Service() {
         private const val AUTO_STOP_TIMEOUT_MS = 60_000L
 
         @Volatile
+        private var activeInstance: AlarmPlaybackService? = null
+
+        @Volatile
         var isRunning: Boolean = false
 
         @Volatile
         var currentHistoryId: Long = -1L
 
-        private val pendingEarlyStatus = AtomicReference<AlarmHistoryStatus?>(null)
+        @Volatile
+        var currentSnapshot: ActiveAlarmSnapshot? = null
+            private set
 
-        fun recordPendingEarlyStatus(status: AlarmHistoryStatus) {
-            pendingEarlyStatus.set(status)
-        }
+        fun hasQueuedAlarms(): Boolean = (currentSnapshot?.queuedCount ?: 0) > 0
 
-        fun clearActiveHistoryId(expectedHistoryId: Long) {
-            if (expectedHistoryId <= 0L || currentHistoryId == expectedHistoryId) {
-                currentHistoryId = -1L
+        fun completeActiveAlarmIfRunning(
+            status: AlarmHistoryStatus,
+            expectedTaskId: Long = -1L,
+            explicitHistoryId: Long = -1L,
+        ): Boolean {
+            val service = activeInstance ?: return false
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                service.completeActiveAlarm(
+                    status = status,
+                    expectedTaskId = expectedTaskId,
+                    explicitHistoryId = explicitHistoryId,
+                )
+            } else {
+                Handler(Looper.getMainLooper()).post {
+                    activeInstance?.completeActiveAlarm(
+                        status = status,
+                        expectedTaskId = expectedTaskId,
+                        explicitHistoryId = explicitHistoryId,
+                    )
+                }
             }
+            return true
         }
     }
 }

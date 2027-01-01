@@ -870,4 +870,11 @@
     <string name="export_pdf_share">Partager le PDF</string>
     <string name="export_pdf_success">PDF enregistré</string>
     <string name="export_pdf_error">Impossible d\'exporter le PDF</string>
+
+    <!-- Alarm Privacy & Queue -->
+    <string name="alarm_locked_notification_title">Alarme Mewori</string>
+    <string name="alarm_locked_notification_text">Déverrouillez Mewori pour voir les détails de l\'alarme.</string>
+    <string name="alarm_missed_locked_notification_title">Alarme manquée</string>
+    <string name="alarm_missed_locked_notification_text">Déverrouillez Mewori pour voir les détails de l\'alarme manquée.</string>
+    <string name="alarm_queued_more_badge">+%1$d en attente</string>
 </resources>

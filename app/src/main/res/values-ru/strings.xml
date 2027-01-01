@@ -883,4 +883,11 @@
     <string name="export_pdf_share">Поделиться PDF</string>
     <string name="export_pdf_success">PDF сохранён</string>
     <string name="export_pdf_error">Не удалось экспортировать PDF</string>
+
+    <!-- Alarm Privacy & Queue -->
+    <string name="alarm_locked_notification_title">Будильник Mewori</string>
+    <string name="alarm_locked_notification_text">Разблокируйте Mewori, чтобы увидеть подробности будильника.</string>
+    <string name="alarm_missed_locked_notification_title">Пропущенный будильник</string>
+    <string name="alarm_missed_locked_notification_text">Разблокируйте Mewori, чтобы увидеть подробности пропущенного будильника.</string>
+    <string name="alarm_queued_more_badge">+%1$d в очереди</string>
 </resources>

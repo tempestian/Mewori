@@ -844,4 +844,11 @@
     <string name="export_pdf_share">PDF 공유</string>
     <string name="export_pdf_success">PDF가 저장되었어요</string>
     <string name="export_pdf_error">PDF를 내보내지 못했어요</string>
+
+    <!-- Alarm Privacy & Queue -->
+    <string name="alarm_locked_notification_title">Mewori 알람</string>
+    <string name="alarm_locked_notification_text">알람 세부 정보를 보려면 Mewori 잠금을 해제하세요.</string>
+    <string name="alarm_missed_locked_notification_title">놓친 알람</string>
+    <string name="alarm_missed_locked_notification_text">놓친 알람 세부 정보를 보려면 Mewori 잠금을 해제하세요.</string>
+    <string name="alarm_queued_more_badge">+%1$d개 대기 중</string>
 </resources>

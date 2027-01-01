@@ -54,6 +54,10 @@ class AlarmReceiver : BroadcastReceiver() {
 
         when (intent.action) {
             AlarmExtras.ACTION_ALARM_TRIGGER -> {
+                val isSnooze = intent.getBooleanExtra(AlarmExtras.EXTRA_IS_SNOOZE, false)
+                if (isSnooze && taskId != 0L && intent.hasExtra(AlarmExtras.EXTRA_TASK_ID)) {
+                    alarmScheduler.clearPersistedSnooze(taskId)
+                }
                 val serviceIntent = Intent(context, AlarmPlaybackService::class.java).apply {
                     action = AlarmExtras.ACTION_ALARM_TRIGGER
                     putExtra(AlarmExtras.EXTRA_TASK_ID, taskId)
@@ -67,7 +71,6 @@ class AlarmReceiver : BroadcastReceiver() {
                     true
                 }.getOrDefault(false)
 
-                val isSnooze = intent.getBooleanExtra(AlarmExtras.EXTRA_IS_SNOOZE, false)
                 val reminderOffset = intent.getIntExtra(AlarmExtras.EXTRA_REMINDER_OFFSET, 0)
                 val isSpecialDay = taskId < 0L && intent.hasExtra(AlarmExtras.EXTRA_TASK_ID)
                 val isHabit = AlarmScheduler.isHabitAlarmTaskId(taskId)
@@ -128,15 +131,23 @@ class AlarmReceiver : BroadcastReceiver() {
                                 val habit = habitRepository.getHabitById(AlarmScheduler.extractHabitId(taskId))
                                 if (habit != null && habit.alarmEnabled && !habit.isArchived) {
                                     val resolvedEpoch = if (epochDay > 0L) epochDay else LocalDate.now().toEpochDay()
-                                    val nextFromEpoch = LocalDate.ofEpochDay(resolvedEpoch).plusDays(1).toEpochDay()
-                                    val completedOrSkipped = habitRepository.getCompletedOrSkippedEpochDaysFrom(
+                                    val nextFromDate = LocalDate.ofEpochDay(resolvedEpoch).plusDays(1)
+                                    val weekStartsOnMonday = ThemePrefsCache.readWeekStartsOnMonday(context)
+                                    val queryStart = AlarmScheduler.habitCompletionQueryStartDate(
+                                        habit = habit,
+                                        fromDate = nextFromDate,
+                                        weekStartsOnMonday = weekStartsOnMonday,
+                                    )
+                                    val completions = habitRepository.getAlarmCompletionsFrom(
                                         habitId = habit.id,
-                                        fromEpochDay = nextFromEpoch,
+                                        fromEpochDay = queryStart.toEpochDay(),
                                     )
                                     alarmScheduler.scheduleNextHabitAlarm(
                                         habit = habit,
                                         triggeredEpochDay = resolvedEpoch,
-                                        completedOrSkippedEpochDays = completedOrSkipped,
+                                        completedOrSkippedEpochDays = completions.completedOrSkippedEpochDays,
+                                        completedEpochDays = completions.completedEpochDays,
+                                        weekStartsOnMonday = weekStartsOnMonday,
                                     )
                                 }
                             } else if (!isSnooze && isTask) {
@@ -163,26 +174,28 @@ class AlarmReceiver : BroadcastReceiver() {
 
             AlarmExtras.ACTION_ALARM_DISMISS -> {
                 cancelFallbackAlarmNotification(context, taskId)
-                runCatching {
-                    context.getSystemService(NotificationManager::class.java)
-                        ?.cancel(AlarmPlaybackService.FOREGROUND_NOTIFICATION_ID)
-                }
-                val effectiveHistoryId = if (historyId > 0L) historyId else AlarmPlaybackService.currentHistoryId
-                if (effectiveHistoryId <= 0L) {
-                    AlarmPlaybackService.recordPendingEarlyStatus(AlarmHistoryStatus.DISMISSED)
-                } else {
-                    AlarmPlaybackService.clearActiveHistoryId(effectiveHistoryId)
-                }
-                context.stopService(Intent(context, AlarmPlaybackService::class.java))
-                if (effectiveHistoryId > 0L) {
-                    val pendingResult = goAsync()
-                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                        try {
-                            alarmHistoryRepository.updateStatus(effectiveHistoryId, AlarmHistoryStatus.DISMISSED)
-                        } catch (_: Throwable) {
-                            // Ignore DB update failure
-                        } finally {
-                            pendingResult.finish()
+                val handledByService = AlarmPlaybackService.completeActiveAlarmIfRunning(
+                    status = AlarmHistoryStatus.DISMISSED,
+                    expectedTaskId = taskId,
+                    explicitHistoryId = historyId,
+                )
+                if (!handledByService) {
+                    runCatching {
+                        context.getSystemService(NotificationManager::class.java)
+                            ?.cancel(AlarmPlaybackService.FOREGROUND_NOTIFICATION_ID)
+                    }
+                    context.stopService(Intent(context, AlarmPlaybackService::class.java))
+                    val effectiveHistoryId = if (historyId > 0L) historyId else AlarmPlaybackService.currentHistoryId
+                    if (effectiveHistoryId > 0L) {
+                        val pendingResult = goAsync()
+                        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                            try {
+                                alarmHistoryRepository.updateStatus(effectiveHistoryId, AlarmHistoryStatus.DISMISSED)
+                            } catch (_: Throwable) {
+                                // Ignore DB update failure
+                            } finally {
+                                pendingResult.finish()
+                            }
                         }
                     }
                 }
@@ -190,17 +203,6 @@ class AlarmReceiver : BroadcastReceiver() {
 
             AlarmExtras.ACTION_ALARM_SNOOZE -> {
                 cancelFallbackAlarmNotification(context, taskId)
-                runCatching {
-                    context.getSystemService(NotificationManager::class.java)
-                        ?.cancel(AlarmPlaybackService.FOREGROUND_NOTIFICATION_ID)
-                }
-                val effectiveHistoryId = if (historyId > 0L) historyId else AlarmPlaybackService.currentHistoryId
-                if (effectiveHistoryId <= 0L) {
-                    AlarmPlaybackService.recordPendingEarlyStatus(AlarmHistoryStatus.SNOOZED)
-                } else {
-                    AlarmPlaybackService.clearActiveHistoryId(effectiveHistoryId)
-                }
-                context.stopService(Intent(context, AlarmPlaybackService::class.java))
                 val snoozeMinutes = intent.getIntExtra(AlarmExtras.EXTRA_SNOOZE_MINUTES, -1)
                     .takeIf { it in UserPreferences.ALLOWED_SNOOZE_MINUTES }
                     ?: ThemePrefsCache.readSnoozeMinutes(context)
@@ -214,15 +216,28 @@ class AlarmReceiver : BroadcastReceiver() {
                         delayMinutes = snoozeMinutes,
                     )
                 }
-                if (effectiveHistoryId > 0L) {
-                    val pendingResult = goAsync()
-                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                        try {
-                            alarmHistoryRepository.updateStatus(effectiveHistoryId, AlarmHistoryStatus.SNOOZED)
-                        } catch (_: Throwable) {
-                            // Ignore DB update failure
-                        } finally {
-                            pendingResult.finish()
+                val handledByService = AlarmPlaybackService.completeActiveAlarmIfRunning(
+                    status = AlarmHistoryStatus.SNOOZED,
+                    expectedTaskId = taskId,
+                    explicitHistoryId = historyId,
+                )
+                if (!handledByService) {
+                    runCatching {
+                        context.getSystemService(NotificationManager::class.java)
+                            ?.cancel(AlarmPlaybackService.FOREGROUND_NOTIFICATION_ID)
+                    }
+                    context.stopService(Intent(context, AlarmPlaybackService::class.java))
+                    val effectiveHistoryId = if (historyId > 0L) historyId else AlarmPlaybackService.currentHistoryId
+                    if (effectiveHistoryId > 0L) {
+                        val pendingResult = goAsync()
+                        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                            try {
+                                alarmHistoryRepository.updateStatus(effectiveHistoryId, AlarmHistoryStatus.SNOOZED)
+                            } catch (_: Throwable) {
+                                // Ignore DB update failure
+                            } finally {
+                                pendingResult.finish()
+                            }
                         }
                     }
                 }
@@ -279,18 +294,39 @@ class AlarmReceiver : BroadcastReceiver() {
 
         val localizedContext = AppLocaleManager.wrapForWidgets(context)
         val snoozeMinutes = ThemePrefsCache.readSnoozeMinutes(context)
-        val notification = NotificationCompat.Builder(context, AlarmNotificationChannels.MISSED_ALARM_CHANNEL_ID)
+        val display = AlarmPrivacy.resolveActiveDisplay(
+            appLockEnabled = AlarmPrivacy.shouldRedactAlarmContent(context),
+            rawTitle = title,
+            rawNotes = notes,
+            fallbackAppName = localizedContext.getString(R.string.app_name),
+            defaultText = localizedContext.getString(R.string.alarm_notification_default_text),
+            lockedTitle = localizedContext.getString(R.string.alarm_locked_notification_title),
+            lockedText = localizedContext.getString(R.string.alarm_locked_notification_text),
+        )
+        val builder = NotificationCompat.Builder(context, AlarmNotificationChannels.MISSED_ALARM_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_alarm_notification)
-            .setContentTitle(title.ifBlank { localizedContext.getString(R.string.app_name) })
-            .setContentText(notes.ifBlank { localizedContext.getString(R.string.alarm_notification_default_text) })
+            .setContentTitle(display.title)
+            .setContentText(display.text)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(display.visibility)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
             .addAction(0, localizedContext.getString(R.string.alarm_action_dismiss), dismissIntent)
             .addAction(0, localizedContext.getString(R.string.alarm_action_snooze, snoozeMinutes), snoozeIntent)
-            .build()
+        if (display.isRedacted) {
+            val publicVersion = NotificationCompat.Builder(context, AlarmNotificationChannels.MISSED_ALARM_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_alarm_notification)
+                .setContentTitle(display.title)
+                .setContentText(display.text)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(contentIntent)
+                .build()
+            builder.setPublicVersion(publicVersion)
+        }
+        val notification = builder.build()
 
         runCatching {
             context.getSystemService(NotificationManager::class.java)?.notify(notificationId, notification)

@@ -16,6 +16,7 @@ object AlarmExtras {
     const val EXTRA_IS_SNOOZE = "extra_is_snooze"
     const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
     const val EXTRA_REMINDER_OFFSET = "extra_reminder_offset"
+    const val EXTRA_QUEUED_COUNT = "extra_queued_count"
 
     const val DEFAULT_SNOOZE_MINUTES = 5
 }

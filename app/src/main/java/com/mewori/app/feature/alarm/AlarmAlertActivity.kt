@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -100,6 +101,7 @@ class AlarmAlertActivity : ComponentActivity() {
     private var alarmNotes by mutableStateOf("")
     private var alarmEpochDay by mutableLongStateOf(0L)
     private var alarmSoundUri by mutableStateOf<String?>(null)
+    private var queuedAlarmCount by mutableIntStateOf(0)
 
     private val alarmStatusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -156,6 +158,29 @@ class AlarmAlertActivity : ComponentActivity() {
         alarmNotes = intent?.getStringExtra(AlarmExtras.EXTRA_TASK_NOTES).orEmpty()
         alarmEpochDay = intent?.getLongExtra(AlarmExtras.EXTRA_EPOCH_DAY, 0L) ?: 0L
         alarmSoundUri = intent?.getStringExtra(AlarmExtras.EXTRA_SOUND_URI)
+        queuedAlarmCount = (intent?.getIntExtra(AlarmExtras.EXTRA_QUEUED_COUNT, 0) ?: 0).coerceAtLeast(0)
+    }
+
+    private fun syncFromRunningServiceSnapshot() {
+        val snapshot = AlarmPlaybackService.currentSnapshot ?: return
+        alarmTaskId = snapshot.taskId
+        alarmHistoryId = snapshot.historyId
+        alarmTitle = snapshot.title.ifBlank { getString(R.string.app_name) }
+        alarmNotes = snapshot.notes
+        alarmEpochDay = snapshot.epochDay
+        alarmSoundUri = snapshot.soundUri
+        queuedAlarmCount = snapshot.queuedCount.coerceAtLeast(0)
+    }
+
+    private fun updateWindowPrivacyFlag(appLockEnabled: Boolean) {
+        if (appLockEnabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!appLockEnabled)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -163,6 +188,7 @@ class AlarmAlertActivity : ComponentActivity() {
         volumeControlStream = AudioManager.STREAM_ALARM
         configureLockScreenDisplay()
         val cachedTheme = ThemePrefsCache.read(this)
+        updateWindowPrivacyFlag(cachedTheme.appLockEnabled)
         val cachedSnoozeMinutes = ThemePrefsCache.readSnoozeMinutes(this)
         val cachedUse24HourTime = ThemePrefsCache.readUse24HourTime(this)
         AppIconManager.applyTaskDescription(this, cachedTheme.resolvedAppIconVariant)
@@ -170,9 +196,11 @@ class AlarmAlertActivity : ComponentActivity() {
             themeMode = cachedTheme.themeMode,
             colorTheme = cachedTheme.colorTheme,
             paperToneMode = cachedTheme.paperToneMode,
+            appLockEnabled = cachedTheme.appLockEnabled,
             alarmSnoozeMinutes = cachedSnoozeMinutes,
             showCornerCat = cachedTheme.showCornerCat,
             appIconShowCat = cachedTheme.appIconShowCat,
+            cornerCatStickerId = cachedTheme.cornerCatStickerId,
             use24HourTime = cachedUse24HourTime,
         )
         val systemDarkNow = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -187,6 +215,7 @@ class AlarmAlertActivity : ComponentActivity() {
         applyAlarmSystemBars(initialDark)
 
         applyAlarmIntent(intent)
+        syncFromRunningServiceSnapshot()
         ContextCompat.registerReceiver(
             this,
             alarmStatusReceiver,
@@ -218,6 +247,10 @@ class AlarmAlertActivity : ComponentActivity() {
                 applyAlarmSystemBars(darkTheme)
             }
 
+            LaunchedEffect(prefs.appLockEnabled) {
+                updateWindowPrivacyFlag(prefs.appLockEnabled)
+            }
+
             val resolvedIconVariant = prefs.resolvedAppIconVariant
             LaunchedEffect(resolvedIconVariant) {
                 AppIconManager.applyTaskDescription(this@AlarmAlertActivity, resolvedIconVariant)
@@ -230,14 +263,24 @@ class AlarmAlertActivity : ComponentActivity() {
                 paperToneMode = prefs.paperToneMode,
             ) {
                 AlarmAlertScreen(
-                    title = alarmTitle,
-                    notes = alarmNotes,
+                    title = if (prefs.appLockEnabled) {
+                        stringResource(id = R.string.alarm_locked_notification_title)
+                    } else {
+                        alarmTitle
+                    },
+                    notes = if (prefs.appLockEnabled) {
+                        stringResource(id = R.string.alarm_locked_notification_text)
+                    } else {
+                        alarmNotes
+                    },
+                    queuedCount = queuedAlarmCount,
                     snoozeMinutes = prefs.alarmSnoozeMinutes,
                     use24HourTime = prefs.use24HourTime,
                     showCornerCat = prefs.showCornerCat,
                     cornerCatStickerId = prefs.cornerCatStickerId,
                     appIconVariant = resolvedIconVariant,
                     onDismiss = {
+                        val hasQueued = AlarmPlaybackService.hasQueuedAlarms()
                         val effectiveHistoryId = if (alarmHistoryId > 0L) {
                             alarmHistoryId
                         } else {
@@ -253,9 +296,12 @@ class AlarmAlertActivity : ComponentActivity() {
                             soundUri = alarmSoundUri,
                             snoozeMinutes = prefs.alarmSnoozeMinutes,
                         )
-                        finish()
+                        if (!hasQueued) {
+                            finish()
+                        }
                     },
                     onSnooze = {
+                        val hasQueued = AlarmPlaybackService.hasQueuedAlarms()
                         val effectiveHistoryId = if (alarmHistoryId > 0L) {
                             alarmHistoryId
                         } else {
@@ -271,7 +317,9 @@ class AlarmAlertActivity : ComponentActivity() {
                             soundUri = alarmSoundUri,
                             snoozeMinutes = prefs.alarmSnoozeMinutes,
                         )
-                        finish()
+                        if (!hasQueued) {
+                            finish()
+                        }
                     },
                 )
             }
@@ -305,6 +353,8 @@ class AlarmAlertActivity : ComponentActivity() {
         super.onResume()
         if (!AlarmPlaybackService.isRunning) {
             finish()
+        } else {
+            syncFromRunningServiceSnapshot()
         }
     }
 
@@ -327,6 +377,7 @@ class AlarmAlertActivity : ComponentActivity() {
 private fun AlarmAlertScreen(
     title: String,
     notes: String,
+    queuedCount: Int,
     snoozeMinutes: Int,
     use24HourTime: Boolean,
     showCornerCat: Boolean,
@@ -424,6 +475,20 @@ private fun AlarmAlertScreen(
                                 color = colors.inkSecondary,
                                 textAlign = TextAlign.Center,
                             )
+                        }
+                        if (queuedCount > 0) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = colors.sakuraSoft,
+                            ) {
+                                Text(
+                                    text = stringResource(id = R.string.alarm_queued_more_badge, queuedCount),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.sakuraDeep,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                            }
                         }
                     }
                 }

@@ -1,5 +1,8 @@
 package com.mewori.app.core.alarm
 
+import androidx.core.app.NotificationCompat
+import com.mewori.app.domain.model.HabitFrequencyMode
+import com.mewori.app.domain.model.HabitItem
 import com.mewori.app.domain.model.PlanItemType
 import com.mewori.app.domain.model.SpecialDay
 import com.mewori.app.domain.model.SpecialDayRepeat
@@ -7,6 +10,7 @@ import com.mewori.app.domain.model.TaskItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -260,6 +264,7 @@ class AlarmSchedulerLogicTest {
             alarmHour = 8,
             alarmMinute = 0,
             isCompleted = false,
+            createdAtMillis = scheduledMillis - 60L * 60L * 1000L,
         )
 
         // 2 hours past -> detected as missed
@@ -394,5 +399,322 @@ class AlarmSchedulerLogicTest {
         )!!
         assertEquals(LocalDate.of(2027, 12, 20), nextYear.targetDate)
         assertEquals(3, nextYear.reminderOffset)
+    }
+
+    @Test
+    fun resolveMissedOneShotTaskTriggerMillis_skipsTaskCreatedAfterAlarmTime() {
+        val day = LocalDate.of(2026, 12, 13)
+        val createdAt1500 = ZonedDateTime.of(2026, 12, 13, 15, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val nowAt1600 = ZonedDateTime.of(2026, 12, 13, 16, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val task = TaskItem(
+            id = 51L,
+            epochDay = day.toEpochDay(),
+            title = "Retroactive entry",
+            itemType = PlanItemType.TASK,
+            repeatRule = SpecialDayRepeat.NONE,
+            alarmEnabled = true,
+            alarmHour = 9,
+            alarmMinute = 0,
+            isCompleted = false,
+            createdAtMillis = createdAt1500,
+        )
+
+        assertNull(
+            AlarmScheduler.resolveMissedOneShotTaskTriggerMillis(
+                task = task,
+                nowMillis = nowAt1600,
+                zoneId = zone,
+            ),
+        )
+    }
+
+    @Test
+    fun resolveMissedRepeatingTaskTrigger_detectsRecentUncompletedAndSkipsCompletedOrCreatedLate() {
+        val start = LocalDate.of(2026, 12, 10)
+        val dec13 = LocalDate.of(2026, 12, 13)
+        val createdEarly = ZonedDateTime.of(2026, 12, 10, 7, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val dec13At11 = ZonedDateTime.of(2026, 12, 13, 11, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val expectedDec13At9 = ZonedDateTime.of(2026, 12, 13, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
+
+        val dailyTask = TaskItem(
+            id = 52L,
+            epochDay = start.toEpochDay(),
+            title = "Daily vitamins",
+            itemType = PlanItemType.TASK,
+            repeatRule = SpecialDayRepeat.DAILY,
+            alarmEnabled = true,
+            alarmHour = 9,
+            alarmMinute = 0,
+            createdAtMillis = createdEarly,
+        )
+
+        val missed = AlarmScheduler.resolveMissedRepeatingTaskTrigger(
+            task = dailyTask,
+            nowMillis = dec13At11,
+            zoneId = zone,
+        )!!
+        assertEquals(dec13.toEpochDay(), missed.epochDay)
+        assertEquals(expectedDec13At9, missed.triggerAtMillis)
+
+        // Completed today -> not missed today
+        assertNull(
+            AlarmScheduler.resolveMissedRepeatingTaskTrigger(
+                task = dailyTask,
+                nowMillis = dec13At11,
+                zoneId = zone,
+                completedEpochDays = setOf(dec13.toEpochDay()),
+            ),
+        )
+
+        // Created at 10:30 today (after 09:00 alarm) -> not falsely marked missed
+        assertNull(
+            AlarmScheduler.resolveMissedRepeatingTaskTrigger(
+                task = dailyTask.copy(createdAtMillis = dec13At11 - 30 * 60_000L),
+                nowMillis = dec13At11,
+                zoneId = zone,
+            ),
+        )
+    }
+
+    @Test
+    fun resolveMissedSpecialDayReminder_detectsMissedEventAndPreReminderAndRespectsCreatedAt() {
+        val eventDay = LocalDate.of(2026, 12, 20)
+        val createdEarly = ZonedDateTime.of(2026, 12, 1, 10, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val specialDay = SpecialDay(
+            id = 80L,
+            epochDay = eventDay.toEpochDay(),
+            title = "Birthday",
+            repeatRule = SpecialDayRepeat.YEARLY,
+            remindMe = true,
+            remindDaysBefore = 2,
+            remindHour = 9,
+            remindMinute = 0,
+            createdAtMillis = createdEarly,
+        )
+
+        // Dec 18 11:00 -> offset 2 reminder (Dec 18 09:00) was missed 2h ago
+        val dec18At11 = ZonedDateTime.of(2026, 12, 18, 11, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val expectedDec18Trigger = ZonedDateTime.of(2026, 12, 18, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val missedPre = AlarmScheduler.resolveMissedSpecialDayReminder(specialDay, dec18At11, zone)!!
+        assertEquals(eventDay, missedPre.targetDate)
+        assertEquals(2, missedPre.reminderOffset)
+        assertEquals(expectedDec18Trigger, missedPre.triggerAtMillis)
+
+        // Dec 20 12:00 -> event day reminder (Dec 20 09:00) was missed 3h ago
+        val dec20At12 = ZonedDateTime.of(2026, 12, 20, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val missedMain = AlarmScheduler.resolveMissedSpecialDayReminder(specialDay, dec20At12, zone)!!
+        assertEquals(eventDay, missedMain.targetDate)
+        assertEquals(0, missedMain.reminderOffset)
+
+        // Created AFTER Dec 20 09:00 -> NOT considered missed
+        val createdLate = specialDay.copy(
+            createdAtMillis = ZonedDateTime.of(2026, 12, 20, 11, 0, 0, 0, zone).toInstant().toEpochMilli(),
+        )
+        assertNull(AlarmScheduler.resolveMissedSpecialDayReminder(createdLate, dec20At12, zone))
+
+        // 26h after event day -> outside 24h lookback -> null
+        val dec21At11 = ZonedDateTime.of(2026, 12, 21, 11, 0, 0, 0, zone).toInstant().toEpochMilli()
+        assertNull(AlarmScheduler.resolveMissedSpecialDayReminder(specialDay, dec21At11, zone))
+    }
+
+    @Test
+    fun resolveMissedHabitTrigger_detectsRecentUncompletedAndSkipsDoneOrFlexibleGoalMet() {
+        val mon = LocalDate.of(2026, 6, 15) // Monday
+        val thu = LocalDate.of(2026, 6, 18) // Thursday
+        val createdBefore = ZonedDateTime.of(2026, 6, 1, 8, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val thuAt11 = ZonedDateTime.of(2026, 6, 18, 11, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val expectedThu9 = ZonedDateTime.of(2026, 6, 18, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
+
+        val dailyHabit = HabitItem(
+            id = 90L,
+            title = "Read",
+            startEpochDay = mon.toEpochDay(),
+            repeatRule = SpecialDayRepeat.DAILY,
+            alarmEnabled = true,
+            alarmHour = 9,
+            alarmMinute = 0,
+            createdAtMillis = createdBefore,
+        )
+
+        val missed = AlarmScheduler.resolveMissedHabitTrigger(
+            habit = dailyHabit,
+            nowMillis = thuAt11,
+            zoneId = zone,
+        )!!
+        assertEquals(thu.toEpochDay(), missed.epochDay)
+        assertEquals(expectedThu9, missed.triggerAtMillis)
+
+        // Already completed today -> not missed today
+        assertNull(
+            AlarmScheduler.resolveMissedHabitTrigger(
+                habit = dailyHabit,
+                nowMillis = thuAt11,
+                zoneId = zone,
+                completedOrSkippedEpochDays = setOf(thu.toEpochDay()),
+            ),
+        )
+
+        // Flexible 3x/week habit already completed Mon, Tue, Wed -> goal met -> Thu NOT missed
+        val flexibleHabit = dailyHabit.copy(
+            frequencyMode = HabitFrequencyMode.FLEXIBLE_WEEKLY,
+            frequencyTargetCount = 3,
+        )
+        val threeDaysDone = setOf(
+            mon.toEpochDay(),
+            mon.plusDays(1).toEpochDay(),
+            mon.plusDays(2).toEpochDay(),
+        )
+        assertNull(
+            AlarmScheduler.resolveMissedHabitTrigger(
+                habit = flexibleHabit,
+                nowMillis = thuAt11,
+                zoneId = zone,
+                completedOrSkippedEpochDays = threeDaysDone,
+                completedEpochDays = threeDaysDone,
+                weekStartsOnMonday = true,
+            ),
+        )
+
+        // Created after 09:00 -> not falsely marked as missed
+        assertNull(
+            AlarmScheduler.resolveMissedHabitTrigger(
+                habit = dailyHabit.copy(createdAtMillis = thuAt11 - 30 * 60_000L),
+                nowMillis = thuAt11,
+                zoneId = zone,
+            ),
+        )
+    }
+
+    @Test
+    fun pendingSnoozeStore_serializesUpsertsRemovesAndClassifiesRecovery() {
+        val now = 1_750_000_000_000L
+        val futureSnooze = PendingSnooze(
+            taskId = 10L,
+            title = "Morning pill",
+            notes = "With water",
+            epochDay = 20_500L,
+            soundUri = null,
+            triggerAtMillis = now + 300_000L,
+        )
+        val recentMissedSnooze = PendingSnooze(
+            taskId = -5L,
+            title = "Birthday",
+            notes = "Today",
+            epochDay = 20_500L,
+            soundUri = null,
+            triggerAtMillis = now - 600_000L,
+        )
+        val oldExpiredSnooze = PendingSnooze(
+            taskId = AlarmScheduler.habitAlarmTaskId(3L),
+            title = "Run",
+            notes = "",
+            epochDay = 20_498L,
+            soundUri = null,
+            triggerAtMillis = now - (AlarmScheduler.MISSED_ALARM_LOOKBACK_MS + 60_000L),
+        )
+
+        var list = PendingSnoozeStore.upsert(emptyList(), futureSnooze)
+        list = PendingSnoozeStore.upsert(list, recentMissedSnooze)
+        list = PendingSnoozeStore.upsert(list, futureSnooze.copy(triggerAtMillis = now + 600_000L))
+        assertEquals(2, list.size)
+
+        val encoded = PendingSnoozeStore.serialize(list)
+        val decoded = PendingSnoozeStore.deserialize(encoded)
+        assertEquals(list, decoded)
+        assertEquals(emptyList<PendingSnooze>(), PendingSnoozeStore.deserialize("{corrupt"))
+
+        val afterRemove = PendingSnoozeStore.removeByTaskId(decoded, 10L)
+        assertEquals(listOf(recentMissedSnooze), afterRemove)
+
+        assertEquals(SnoozeRecoveryAction.RESCHEDULE, PendingSnoozeStore.classifyForRecovery(futureSnooze, now))
+        assertEquals(SnoozeRecoveryAction.MARK_MISSED, PendingSnoozeStore.classifyForRecovery(recentMissedSnooze, now))
+        assertEquals(SnoozeRecoveryAction.DROP_EXPIRED, PendingSnoozeStore.classifyForRecovery(oldExpiredSnooze, now))
+    }
+
+    @Test
+    fun alarmPlaybackQueue_queuesSimultaneousAlarmsInFifoOrderWithoutSilencingActive() {
+        val queue = AlarmPlaybackQueue()
+        val first = AlarmPlaybackItem(taskId = 1L, title = "Alarm A", notes = "", epochDay = 20_500L, soundUri = null, generation = 1L)
+        val second = AlarmPlaybackItem(taskId = 2L, title = "Alarm B", notes = "", epochDay = 20_500L, soundUri = null, generation = 2L)
+        val third = AlarmPlaybackItem(taskId = 3L, title = "Alarm C", notes = "", epochDay = 20_500L, soundUri = null, generation = 3L)
+        val duplicateFirst = first.copy(generation = 4L)
+
+        assertTrue(queue.enqueueOrActivate(first) is AlarmEnqueueResult.ActivateNow)
+        assertEquals(first, queue.active)
+        assertEquals(0, queue.queuedCount)
+
+        val secondResult = queue.enqueueOrActivate(second)
+        assertTrue(secondResult is AlarmEnqueueResult.Queued)
+        assertEquals(1, (secondResult as AlarmEnqueueResult.Queued).queuedCount)
+        assertEquals(first, queue.active)
+
+        assertEquals(AlarmEnqueueResult.DuplicateIgnored, queue.enqueueOrActivate(duplicateFirst))
+        assertEquals(1, queue.queuedCount)
+
+        val thirdResult = queue.enqueueOrActivate(third)
+        assertEquals(2, (thirdResult as AlarmEnqueueResult.Queued).queuedCount)
+
+        // Dismiss/Snooze first -> second becomes active
+        val (completed1, next1) = queue.completeActive()
+        assertEquals(first, completed1)
+        assertEquals(second, next1)
+        assertEquals(second, queue.active)
+        assertEquals(1, queue.queuedCount)
+
+        // Complete second -> third becomes active
+        val (completed2, next2) = queue.completeActive()
+        assertEquals(second, completed2)
+        assertEquals(third, next2)
+        assertEquals(0, queue.queuedCount)
+
+        // Complete third -> queue empty
+        val (completed3, next3) = queue.completeActive()
+        assertEquals(third, completed3)
+        assertNull(next3)
+        assertNull(queue.active)
+    }
+
+    @Test
+    fun alarmPrivacy_redactsTitlesNotesAndSetsVisibilityPrivateWhenAppLockEnabled() {
+        val lockedActive = AlarmPrivacy.resolveActiveDisplay(
+            appLockEnabled = true,
+            rawTitle = "Secret therapy appointment",
+            rawNotes = "Doctor Smith room 402",
+            fallbackAppName = "Mewori",
+            defaultText = "Time for your scheduled task.",
+            lockedTitle = "Mewori Alarm",
+            lockedText = "Unlock Mewori to view alarm details.",
+        )
+        assertEquals("Mewori Alarm", lockedActive.title)
+        assertEquals("Unlock Mewori to view alarm details.", lockedActive.text)
+        assertEquals(NotificationCompat.VISIBILITY_PRIVATE, lockedActive.visibility)
+        assertTrue(lockedActive.isRedacted)
+
+        val unlockedActive = AlarmPrivacy.resolveActiveDisplay(
+            appLockEnabled = false,
+            rawTitle = "Secret therapy appointment",
+            rawNotes = "Doctor Smith room 402",
+            fallbackAppName = "Mewori",
+            defaultText = "Time for your scheduled task.",
+            lockedTitle = "Mewori Alarm",
+            lockedText = "Unlock Mewori to view alarm details.",
+        )
+        assertEquals("Secret therapy appointment", unlockedActive.title)
+        assertEquals("Doctor Smith room 402", unlockedActive.text)
+        assertEquals(NotificationCompat.VISIBILITY_PUBLIC, unlockedActive.visibility)
+        assertFalse(unlockedActive.isRedacted)
+
+        val lockedMissed = AlarmPrivacy.resolveMissedDisplay(
+            appLockEnabled = true,
+            formattedMissedTitle = "Missed alarm: Secret therapy appointment",
+            rawNotes = "Doctor Smith room 402",
+            defaultMissedText = "This reminder went off while unattended.",
+            lockedMissedTitle = "Missed alarm",
+            lockedMissedText = "Unlock Mewori to view missed alarm details.",
+        )
+        assertEquals("Missed alarm", lockedMissed.title)
+        assertEquals("Unlock Mewori to view missed alarm details.", lockedMissed.text)
+        assertEquals(NotificationCompat.VISIBILITY_PRIVATE, lockedMissed.visibility)
+        assertTrue(lockedMissed.isRedacted)
     }
 }

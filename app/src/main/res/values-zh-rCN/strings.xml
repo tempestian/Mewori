@@ -844,4 +844,11 @@
     <string name="export_pdf_share">分享 PDF</string>
     <string name="export_pdf_success">PDF 已保存</string>
     <string name="export_pdf_error">无法导出 PDF</string>
+
+    <!-- Alarm Privacy & Queue -->
+    <string name="alarm_locked_notification_title">Mewori 闹钟</string>
+    <string name="alarm_locked_notification_text">解锁 Mewori 以查看闹钟详情。</string>
+    <string name="alarm_missed_locked_notification_title">错过的闹钟</string>
+    <string name="alarm_missed_locked_notification_text">解锁 Mewori 以查看错过的闹钟详情。</string>
+    <string name="alarm_queued_more_badge">+%1$d 个等待中</string>
 </resources>
