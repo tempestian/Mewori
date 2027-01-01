@@ -100,6 +100,23 @@ object LinkPreviewFetcher {
         }
     }
 
+    fun peekCachedPreview(url: String): LinkPreviewData? {
+        return cache.get(url)
+    }
+
+    internal fun hasFetchableHost(url: String): Boolean {
+        val parsed = runCatching { URL(url) }.getOrNull() ?: return false
+        val scheme = parsed.protocol.lowercase(Locale.ROOT)
+        if (scheme != "http" && scheme != "https") return false
+        val host = parsed.host?.trim()?.trimEnd('.').orEmpty()
+        if (host.isEmpty()) return false
+        if (isIpLiteral(host)) return true
+        val dotIdx = host.lastIndexOf('.')
+        if (dotIdx <= 0 || dotIdx >= host.length - 1) return false
+        val tld = host.substring(dotIdx + 1)
+        return tld.length >= 2 && tld.all { it.isLetterOrDigit() || it == '-' }
+    }
+
     suspend fun fetchPreview(
         url: String,
         allowNetwork: Boolean,
@@ -113,7 +130,7 @@ object LinkPreviewFetcher {
             title = host,
             description = url,
         )
-        if (!allowNetwork) return fallback
+        if (!allowNetwork || !hasFetchableHost(url)) return fallback
         cache.get(url)?.let { return it }
 
         val fetched = withContext(Dispatchers.IO) {

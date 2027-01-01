@@ -41,6 +41,9 @@ import com.mewori.app.core.util.CustomTabLauncher
 import com.mewori.app.core.util.LinkPreviewData
 import com.mewori.app.core.util.LinkPreviewFetcher
 import com.mewori.app.ui.theme.MeworiThemeTokens
+import kotlinx.coroutines.delay
+
+internal const val LINK_PREVIEW_FETCH_DELAY_MS = 750L
 
 @Composable
 fun LinkPreviewCards(
@@ -76,8 +79,19 @@ private fun LinkPreviewCardItem(
     val isDarkTheme = MeworiThemeTokens.isDarkTheme
     val context = LocalContext.current
 
-    val preview by produceState<LinkPreviewData?>(initialValue = null, url, allowNetworkFetch) {
-        value = LinkPreviewFetcher.fetchPreview(url = url, allowNetwork = allowNetworkFetch)
+    val cachedPreview = remember(url) { LinkPreviewFetcher.peekCachedPreview(url) }
+    val preview by produceState<LinkPreviewData?>(initialValue = cachedPreview, url, allowNetworkFetch) {
+        val cached = LinkPreviewFetcher.peekCachedPreview(url)
+        if (cached != null) {
+            value = cached
+            return@produceState
+        }
+        if (!allowNetworkFetch || !LinkPreviewFetcher.hasFetchableHost(url)) {
+            value = LinkPreviewFetcher.fetchPreview(url = url, allowNetwork = false)
+            return@produceState
+        }
+        delay(LINK_PREVIEW_FETCH_DELAY_MS)
+        value = LinkPreviewFetcher.fetchPreview(url = url, allowNetwork = true)
     }
 
     val openUrl: () -> Unit = {

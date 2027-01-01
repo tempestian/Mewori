@@ -153,4 +153,17 @@ class LinkPreviewFetcherTest {
         assertEquals(null, LinkPreviewFetcher.normalizeSniHost("1.1.1.1"))
         assertEquals(null, LinkPreviewFetcher.normalizeSniHost("[2606:4700::1111]"))
     }
+
+    @Test
+    fun hasFetchableHost_rejectsIncompleteTypingDomainsAndAcceptsValidDomains() {
+        assertFalse(LinkPreviewFetcher.hasFetchableHost("https://"))
+        assertFalse(LinkPreviewFetcher.hasFetchableHost("https://exa"))
+        assertFalse(LinkPreviewFetcher.hasFetchableHost("https://example."))
+        assertFalse(LinkPreviewFetcher.hasFetchableHost("https://example.c"))
+        assertFalse(LinkPreviewFetcher.hasFetchableHost("ftp://example.com"))
+        assertTrue(LinkPreviewFetcher.hasFetchableHost("https://example.com"))
+        assertTrue(LinkPreviewFetcher.hasFetchableHost("https://docs.kotlinlang.org/api"))
+        assertTrue(LinkPreviewFetcher.hasFetchableHost("http://1.1.1.1/test"))
+        assertTrue(com.mewori.app.feature.dailypage.components.LINK_PREVIEW_FETCH_DELAY_MS >= 500L)
+    }
 }
