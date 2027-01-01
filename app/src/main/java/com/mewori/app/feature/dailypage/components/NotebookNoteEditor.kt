@@ -72,6 +72,8 @@ fun NotebookNoteEditor(
     linkPreviewsEnabled: Boolean,
     onPersistText: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onAfterFlush: (() -> Unit)? = null,
+    onLiveDraftChange: ((String) -> Unit)? = null,
     template: PageTemplate = PageTemplate.CREAM_LINED,
     minPaperHeight: Dp = 360.dp,
     readOnly: Boolean = false,
@@ -128,10 +130,12 @@ fun NotebookNoteEditor(
     val latestDraftHolder by rememberUpdatedState(draftHolder)
     val latestPendingSaves by rememberUpdatedState(pendingSaves)
     val latestPersistedText by rememberUpdatedState(persistedText)
+    val latestOnAfterFlush by rememberUpdatedState(onAfterFlush)
+    val latestOnLiveDraftChange by rememberUpdatedState(onLiveDraftChange)
 
     LaunchedEffect(pageKey, fieldValue.text) {
         if (!hasLocalEdits) return@LaunchedEffect
-        delay(350L)
+        delay(150L)
         if (draftHolder.text != draftHolder.savedText) {
             pendingSaves.enqueueIfChanged(draftHolder.text, latestPersistedText)
             draftHolder.flushIfDirty()
@@ -151,11 +155,13 @@ fun NotebookNoteEditor(
             latestDraftHolder.flushIfDirty()
             hasLocalEdits = false
         }
+        latestOnAfterFlush?.invoke()
     }
 
     DisposableEffect(pageKey) {
         onDispose {
             draftHolder.flushIfDirty()
+            latestOnAfterFlush?.invoke()
         }
     }
 
@@ -355,6 +361,7 @@ fun NotebookNoteEditor(
                     if (textChanged) {
                         hasLocalEdits = true
                         draftHolder.text = updated.text
+                        latestOnLiveDraftChange?.invoke(updated.text)
                     }
                     fieldValue = updated
 

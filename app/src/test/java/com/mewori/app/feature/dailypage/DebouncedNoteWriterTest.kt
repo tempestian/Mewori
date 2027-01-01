@@ -54,8 +54,11 @@ class DebouncedNoteWriterTest {
             writer.schedule(20_500L, 0, "Draft 1")
             writer.schedule(20_500L, 0, "Final main")
             writer.schedule(20_500L, 1, "Final extra")
+            assertEquals("Final main", writer.latestPendingText(20_500L, 0))
+            assertEquals("Final extra", writer.latestPendingText(20_500L, 1))
 
             writer.flushAll()?.join()
+            assertNull(writer.latestPendingText(20_500L, 0))
             assertEquals(
                 listOf(
                     Triple(20_500L, 0, "Final main"),
@@ -117,6 +120,59 @@ class DebouncedNoteWriterTest {
 
             assertEquals("Latest immediate", writes.last())
             assertEquals(false, writes.contains("Stale timer write"))
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun flushAll_waitsForInFlightTimerWriteAndNeverDropsFinalTextOnExit() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val writes = CopyOnWriteArrayList<String>()
+            val writer = DebouncedNoteWriter(
+                scope = scope,
+                debounceMillis = 30L,
+                persist = { _, _, text ->
+                    delay(60L)
+                    writes += text
+                },
+            )
+
+            writer.schedule(20_500L, 0, "First draft")
+            // Let debounce timer fire and start executing persist (60ms)
+            delay(45L)
+            // Calling flushAll while persist is in-flight must wait until persist completes
+            writer.flushAll()?.join()
+            assertEquals(listOf("First draft"), writes.toList())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun scheduleRacingWithTimerAndFlush_alwaysPersistsFinalTextWithoutDataLoss() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            repeat(20) { iteration ->
+                val writes = CopyOnWriteArrayList<String>()
+                val writer = DebouncedNoteWriter(
+                    scope = scope,
+                    debounceMillis = 15L,
+                    persist = { _, _, text ->
+                        delay(5L)
+                        writes += text
+                    },
+                )
+
+                val finalText = "Final text on exit #$iteration"
+                writer.schedule(20_500L, 0, "Draft A #$iteration")
+                delay(14L) // Intentionally collide with debounce timer boundary
+                writer.schedule(20_500L, 0, finalText)
+                writer.flushAll()?.join()
+
+                assertEquals(finalText, writes.lastOrNull())
+            }
         } finally {
             scope.cancel()
         }

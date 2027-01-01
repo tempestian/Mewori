@@ -206,6 +206,7 @@ fun DailyPageScreen(
     )
     var lastSettledPage by remember { mutableIntStateOf(initialPageSlot) }
     var lastEpochDay by remember { mutableLongStateOf(uiState.epochDay) }
+    val liveNoteDrafts = remember(uiState.epochDay) { mutableMapOf<Int, String>() }
     var selectedStickerId by remember { mutableStateOf<Long?>(null) }
     val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val hasSelectedSticker = selectedStickerId != null && !isImeVisible
@@ -509,12 +510,26 @@ fun DailyPageScreen(
                                 },
                                 onClick = {
                                     showExportPdfMenu = false
+                                    val activeExtraIndices = uiState.extraPages.mapTo(HashSet()) { it.pageIndex }
+                                    liveNoteDrafts[0]?.let { viewModel.onPageNoteTextChange(uiState.epochDay, it) }
+                                    liveNoteDrafts.forEach { (idx, draft) ->
+                                        if (idx > 0 && idx in activeExtraIndices) {
+                                            viewModel.onExtraPageNoteTextChange(uiState.epochDay, idx, draft)
+                                        }
+                                    }
                                     viewModel.flushPendingNotes()
+                                    val resolvedMainNote = liveNoteDrafts[0]
+                                        ?: viewModel.latestNoteText(uiState.epochDay, 0, uiState.page.noteText)
+                                    val resolvedExtraPages = uiState.extraPages.map { ep ->
+                                        val draft = liveNoteDrafts[ep.pageIndex]
+                                            ?: viewModel.latestNoteText(ep.epochDay, ep.pageIndex, ep.noteText)
+                                        if (draft != ep.noteText) ep.copy(noteText = draft) else ep
+                                    }
                                     val req = DailyPagePdfRequest(
                                         date = uiState.date,
-                                        noteText = uiState.page.noteText,
+                                        noteText = resolvedMainNote,
                                         mainPageStrokes = uiState.mainPageStrokes,
-                                        extraPages = uiState.extraPages,
+                                        extraPages = resolvedExtraPages,
                                         tasks = uiState.tasks,
                                         habits = uiState.habits,
                                         stickers = uiState.stickers,
@@ -540,12 +555,26 @@ fun DailyPageScreen(
                                 },
                                 onClick = {
                                     showExportPdfMenu = false
+                                    val activeExtraIndices = uiState.extraPages.mapTo(HashSet()) { it.pageIndex }
+                                    liveNoteDrafts[0]?.let { viewModel.onPageNoteTextChange(uiState.epochDay, it) }
+                                    liveNoteDrafts.forEach { (idx, draft) ->
+                                        if (idx > 0 && idx in activeExtraIndices) {
+                                            viewModel.onExtraPageNoteTextChange(uiState.epochDay, idx, draft)
+                                        }
+                                    }
                                     viewModel.flushPendingNotes()
+                                    val resolvedMainNote = liveNoteDrafts[0]
+                                        ?: viewModel.latestNoteText(uiState.epochDay, 0, uiState.page.noteText)
+                                    val resolvedExtraPages = uiState.extraPages.map { ep ->
+                                        val draft = liveNoteDrafts[ep.pageIndex]
+                                            ?: viewModel.latestNoteText(ep.epochDay, ep.pageIndex, ep.noteText)
+                                        if (draft != ep.noteText) ep.copy(noteText = draft) else ep
+                                    }
                                     val req = DailyPagePdfRequest(
                                         date = uiState.date,
-                                        noteText = uiState.page.noteText,
+                                        noteText = resolvedMainNote,
                                         mainPageStrokes = uiState.mainPageStrokes,
-                                        extraPages = uiState.extraPages,
+                                        extraPages = resolvedExtraPages,
                                         tasks = uiState.tasks,
                                         habits = uiState.habits,
                                         stickers = uiState.stickers,
@@ -1100,8 +1129,11 @@ fun DailyPageScreen(
                                 },
                                 onPeekEnd = { peekingItem = null },
                                 onNoteTextChange = { text ->
+                                    liveNoteDrafts[0] = text
                                     viewModel.onPageNoteTextChange(pageEpochDay, text)
                                 },
+                                onLiveNoteDraftChange = { text -> liveNoteDrafts[0] = text },
+                                onFlushPendingNotes = viewModel::flushPendingNotes,
                                 pageStrokes = pageStrokes,
                                 pageIndex = pageIndex,
                                 onStrokeCompleted = viewModel::onStrokeCompleted,
@@ -1174,8 +1206,11 @@ fun DailyPageScreen(
                                     onPeekMediaStart = { peekingItem = PeekPreviewItem.Media(it) },
                                     onPeekEnd = { peekingItem = null },
                                     onNoteTextChange = { text ->
+                                        liveNoteDrafts[extraPage.pageIndex] = text
                                         viewModel.onExtraPageNoteTextChange(extraPage.epochDay, extraPage.pageIndex, text)
                                     },
+                                    onLiveNoteDraftChange = { text -> liveNoteDrafts[extraPage.pageIndex] = text },
+                                    onFlushPendingNotes = viewModel::flushPendingNotes,
                                     pageStrokes = pageStrokes,
                                     drawingState = uiState.drawingState,
                                     onStrokeCompleted = viewModel::onStrokeCompleted,
@@ -1636,6 +1671,8 @@ private fun MainDailyPageContent(
     onPeekVoiceStart: (com.mewori.app.domain.model.VoiceNoteItem) -> Unit,
     onPeekEnd: () -> Unit,
     onNoteTextChange: (String) -> Unit,
+    onLiveNoteDraftChange: (String) -> Unit,
+    onFlushPendingNotes: () -> Unit,
     pageStrokes: List<com.mewori.app.domain.model.DrawingStroke>,
     pageIndex: Int,
     onStrokeCompleted: (com.mewori.app.domain.model.DrawingStroke) -> Unit,
@@ -1781,6 +1818,8 @@ private fun MainDailyPageContent(
                     template = uiState.pageTemplate,
                     minPaperHeight = 360.dp,
                     onPersistText = onNoteTextChange,
+                    onAfterFlush = onFlushPendingNotes,
+                    onLiveDraftChange = onLiveNoteDraftChange,
                 )
             }
 
@@ -1846,6 +1885,8 @@ private fun ExtraDailyPageContent(
     onPeekMediaStart: (MediaAttachment) -> Unit,
     onPeekEnd: () -> Unit,
     onNoteTextChange: (String) -> Unit,
+    onLiveNoteDraftChange: (String) -> Unit,
+    onFlushPendingNotes: () -> Unit,
     pageStrokes: List<com.mewori.app.domain.model.DrawingStroke>,
     drawingState: DrawingUiState,
     onStrokeCompleted: (com.mewori.app.domain.model.DrawingStroke) -> Unit,
@@ -1904,6 +1945,8 @@ private fun ExtraDailyPageContent(
                     template = pageTemplate,
                     minPaperHeight = 520.dp,
                     onPersistText = onNoteTextChange,
+                    onAfterFlush = onFlushPendingNotes,
+                    onLiveDraftChange = onLiveNoteDraftChange,
                 )
             }
 

@@ -768,16 +768,20 @@ class DailyPageViewModel @Inject constructor(
     }
 
     fun onPageNoteTextChange(epochDay: Long, newText: String) {
-        noteWriter.persistImmediately(epochDay = epochDay, pageIndex = 0, text = newText)
+        noteWriter.schedule(epochDay = epochDay, pageIndex = 0, text = newText)
     }
 
     fun onExtraPageNoteTextChange(epochDay: Long, pageIndex: Int, newText: String) {
         if ((epochDay to pageIndex) in deletedExtraPages) return
-        noteWriter.persistImmediately(epochDay = epochDay, pageIndex = pageIndex, text = newText)
+        noteWriter.schedule(epochDay = epochDay, pageIndex = pageIndex, text = newText)
     }
 
     fun flushPendingNotes() {
         noteWriter.flushAll()
+    }
+
+    fun latestNoteText(epochDay: Long, pageIndex: Int, fallback: String): String {
+        return noteWriter.latestPendingText(epochDay, pageIndex) ?: fallback
     }
 
     override fun onCleared() {
@@ -794,7 +798,7 @@ class DailyPageViewModel @Inject constructor(
     }
 
     companion object {
-        internal const val NOTE_DEBOUNCE_MS = 450L
+        internal const val NOTE_DEBOUNCE_MS = 300L
         internal const val KEY_SELECTED_DAY = "dailySelectedDay"
         internal const val KEY_PAGE_SLOT = "dailyPageSlot"
 
