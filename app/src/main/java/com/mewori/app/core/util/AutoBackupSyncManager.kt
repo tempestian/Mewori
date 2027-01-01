@@ -58,6 +58,22 @@ object AutoBackupSyncManager {
     val isManualBackupPickerActive: Boolean
         get() = manualBackupPickerDepth.get() > 0
 
+    internal suspend fun runAutoBackupIfSafe(
+        hasLocalChanged: () -> Boolean,
+        hasNewerRemoteBackup: suspend () -> Boolean,
+        exportBackup: suspend () -> AutoSyncExportResult,
+        onExportSucceeded: suspend (AutoSyncExportResult) -> Unit,
+    ): Boolean {
+        if (!hasLocalChanged()) return false
+        if (hasNewerRemoteBackup()) return false
+        val result = exportBackup()
+        if (result.success) {
+            onExportSucceeded(result)
+            return true
+        }
+        return false
+    }
+
     fun triggerAutoBackupIfNeeded(
         context: Context,
         database: MeworiDatabase,
@@ -72,17 +88,29 @@ object AutoBackupSyncManager {
                 val prefs = runCatching { userPreferencesDataStore.preferencesFlow.first() }.getOrNull()
                     ?: return@launch
                 if (!prefs.autoBackupEnabled || prefs.autoBackupFolderUri.isNullOrBlank()) return@launch
-                if (!hasLocalDatabaseChangedSince(appContext, prefs.autoBackupLastExportedAtMillis)) {
-                    return@launch
-                }
-                val result = exportToSyncFolderLocked(
-                    context = appContext,
-                    database = database,
-                    treeUriString = prefs.autoBackupFolderUri,
+                runAutoBackupIfSafe(
+                    hasLocalChanged = {
+                        hasLocalDatabaseChangedSince(appContext, prefs.autoBackupLastExportedAtMillis)
+                    },
+                    hasNewerRemoteBackup = {
+                        findNewerRemoteBackup(
+                            context = appContext,
+                            treeUriString = prefs.autoBackupFolderUri,
+                            lastExportedAtMillis = prefs.autoBackupLastExportedAtMillis,
+                            lastSyncSignature = prefs.autoBackupLastSyncSignature,
+                        ) != null
+                    },
+                    exportBackup = {
+                        exportToSyncFolderLocked(
+                            context = appContext,
+                            database = database,
+                            treeUriString = prefs.autoBackupFolderUri,
+                        )
+                    },
+                    onExportSucceeded = { result ->
+                        userPreferencesDataStore.recordAutoBackupSync(result.exportedAtMillis, result.signature)
+                    },
                 )
-                if (result.success) {
-                    userPreferencesDataStore.recordAutoBackupSync(result.exportedAtMillis, result.signature)
-                }
             } finally {
                 autoSyncMutex.unlock()
             }
@@ -219,10 +247,18 @@ object AutoBackupSyncManager {
         val treeUri = runCatching { Uri.parse(treeUriString) }.getOrNull()
             ?: return@withContext AutoSyncExportResult(success = false, error = BackupExportError.FAILED)
 
+        val hasConfiguredPassword = AutoBackupPasswordStore.hasPassword(context)
+        val effectivePassword = if (hasConfiguredPassword) {
+            AutoBackupPasswordStore.readPassword(context)
+                ?: return@withContext AutoSyncExportResult(success = false, error = BackupExportError.FAILED)
+        } else {
+            null
+        }
+
         val exportResult = BackupManager.exportBackupWithCallback(
             context = context,
             database = database,
-            password = null,
+            password = effectivePassword,
         ) { stagedFile ->
             writeArchiveAtomicallyToTree(
                 context = context,

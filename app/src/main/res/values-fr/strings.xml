@@ -871,10 +871,17 @@
     <string name="export_pdf_success">PDF enregistré</string>
     <string name="export_pdf_error">Impossible d\'exporter le PDF</string>
 
-    <!-- Alarm Privacy & Queue -->
+    <!-- Alarm Privacy, Queue & Auto-Backup Encryption -->
     <string name="alarm_locked_notification_title">Alarme Mewori</string>
     <string name="alarm_locked_notification_text">Déverrouillez Mewori pour voir les détails de l\'alarme.</string>
     <string name="alarm_missed_locked_notification_title">Alarme manquée</string>
     <string name="alarm_missed_locked_notification_text">Déverrouillez Mewori pour voir les détails de l\'alarme manquée.</string>
     <string name="alarm_queued_more_badge">+%1$d en attente</string>
+    <string name="settings_auto_backup_unencrypted_warning">Les sauvegardes automatiques ne sont pas chiffrées. Le journal et les médias sont enregistrés en clair dans le dossier de synchronisation sans mot de passe.</string>
+    <string name="settings_auto_backup_encrypted_status">Les sauvegardes automatiques sont chiffrées avec votre mot de passe (AES-256).</string>
+    <string name="settings_auto_backup_set_password">Définir un mot de passe</string>
+    <string name="settings_auto_backup_change_password">Modifier le mot de passe</string>
+    <string name="settings_auto_backup_password_dialog_title">Mot de passe de sauvegarde auto</string>
+    <string name="settings_auto_backup_password_dialog_desc">Protégez les sauvegardes automatiques avec le chiffrement AES-256. Ce mot de passe sera requis pour restaurer sur un autre appareil.</string>
+    <string name="settings_auto_backup_password_remove">Supprimer le mot de passe</string>
 </resources>

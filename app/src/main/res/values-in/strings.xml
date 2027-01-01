@@ -845,10 +845,17 @@
     <string name="export_pdf_success">PDF tersimpan</string>
     <string name="export_pdf_error">Gagal mengekspor PDF</string>
 
-    <!-- Alarm Privacy & Queue -->
+    <!-- Alarm Privacy, Queue & Auto-Backup Encryption -->
     <string name="alarm_locked_notification_title">Alarm Mewori</string>
     <string name="alarm_locked_notification_text">Buka kunci Mewori untuk melihat detail alarm.</string>
     <string name="alarm_missed_locked_notification_title">Alarm terlewat</string>
     <string name="alarm_missed_locked_notification_text">Buka kunci Mewori untuk melihat detail alarm terlewat.</string>
     <string name="alarm_queued_more_badge">+%1$d menunggu</string>
+    <string name="settings_auto_backup_unencrypted_warning">Cadangan otomatis saat ini tidak terenkripsi. Buku harian dan media disimpan terbuka di folder sinkronisasi kecuali kamu mengatur kata sandi.</string>
+    <string name="settings_auto_backup_encrypted_status">Cadangan otomatis dienkripsi dengan kata sandimu (AES-256).</string>
+    <string name="settings_auto_backup_set_password">Atur Kata Sandi</string>
+    <string name="settings_auto_backup_change_password">Ubah Kata Sandi</string>
+    <string name="settings_auto_backup_password_dialog_title">Kata Sandi Cadangan Otomatis</string>
+    <string name="settings_auto_backup_password_dialog_desc">Lindungi cadangan sinkronisasi otomatis dengan enkripsi AES-256. Kata sandi ini diperlukan saat memulihkan di perangkat lain.</string>
+    <string name="settings_auto_backup_password_remove">Hapus Kata Sandi</string>
 </resources>

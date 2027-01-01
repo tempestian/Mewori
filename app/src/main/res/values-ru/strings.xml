@@ -884,10 +884,17 @@
     <string name="export_pdf_success">PDF сохранён</string>
     <string name="export_pdf_error">Не удалось экспортировать PDF</string>
 
-    <!-- Alarm Privacy & Queue -->
+    <!-- Alarm Privacy, Queue & Auto-Backup Encryption -->
     <string name="alarm_locked_notification_title">Будильник Mewori</string>
     <string name="alarm_locked_notification_text">Разблокируйте Mewori, чтобы увидеть подробности будильника.</string>
     <string name="alarm_missed_locked_notification_title">Пропущенный будильник</string>
     <string name="alarm_missed_locked_notification_text">Разблокируйте Mewori, чтобы увидеть подробности пропущенного будильника.</string>
     <string name="alarm_queued_more_badge">+%1$d в очереди</string>
+    <string name="settings_auto_backup_unencrypted_warning">Авторезервные копии сейчас не зашифрованы. Дневник и медиафайлы сохраняются в папке синхронизации в открытом виде, пока не задан пароль.</string>
+    <string name="settings_auto_backup_encrypted_status">Авторезервные копии шифруются вашим паролем (AES-256).</string>
+    <string name="settings_auto_backup_set_password">Задать пароль</string>
+    <string name="settings_auto_backup_change_password">Изменить пароль</string>
+    <string name="settings_auto_backup_password_dialog_title">Пароль авторезервирования</string>
+    <string name="settings_auto_backup_password_dialog_desc">Защитите автоматические резервные копии шифрованием AES-256. Этот пароль понадобится при восстановлении на другом устройстве.</string>
+    <string name="settings_auto_backup_password_remove">Удалить пароль</string>
 </resources>

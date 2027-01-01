@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mewori.app.core.alarm.AlarmScheduler
 import com.mewori.app.core.util.AppLocaleManager
+import com.mewori.app.core.util.AutoBackupPasswordStore
 import com.mewori.app.core.util.AutoBackupSyncManager
 import com.mewori.app.core.util.BackupExportError
 import com.mewori.app.core.util.BackupImportError
@@ -22,8 +23,10 @@ import com.mewori.app.data.local.datastore.ThemeMode
 import com.mewori.app.data.local.datastore.UserPreferences
 import com.mewori.app.data.local.datastore.UserPreferencesDataStore
 import com.mewori.app.data.local.db.MeworiDatabase
+import com.mewori.app.domain.model.HabitFrequencyMode
 import com.mewori.app.domain.model.PageTemplate
 import com.mewori.app.domain.repository.CycleLogRepository
+import com.mewori.app.domain.repository.HabitRepository
 import com.mewori.app.feature.widget.MeworiWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -38,6 +41,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import javax.inject.Inject
 
 enum class BackupUiStatus {
@@ -66,6 +70,7 @@ class SettingsViewModel @Inject constructor(
     private val database: MeworiDatabase,
     private val alarmScheduler: AlarmScheduler,
     private val cycleLogRepository: CycleLogRepository,
+    private val habitRepository: HabitRepository,
 ) : ViewModel() {
 
     val preferences: StateFlow<UserPreferences> = userPreferencesDataStore.preferencesFlow
@@ -102,6 +107,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _importPasswordError = MutableStateFlow(false)
     val importPasswordError: StateFlow<Boolean> = _importPasswordError.asStateFlow()
+
+    private val _autoBackupPasswordSet = MutableStateFlow(AutoBackupPasswordStore.hasPassword(appContext))
+    val autoBackupPasswordSet: StateFlow<Boolean> = _autoBackupPasswordSet.asStateFlow()
 
     private var pendingExportPassword: String? = null
     private var pendingImportSyncSignature: String? = null
@@ -290,6 +298,30 @@ class SettingsViewModel @Inject constructor(
     fun onWeekStartsOnMondayChange(startsOnMonday: Boolean) {
         viewModelScope.launch {
             userPreferencesDataStore.setWeekStartsOnMonday(startsOnMonday)
+            val today = LocalDate.now()
+            runCatching {
+                habitRepository.getAllActiveAlarmHabits()
+                    .filter { it.frequencyMode == HabitFrequencyMode.FLEXIBLE_WEEKLY }
+                    .forEach { habit ->
+                        val queryStart = AlarmScheduler.habitCompletionQueryStartDate(
+                            habit = habit,
+                            fromDate = today,
+                            weekStartsOnMonday = startsOnMonday,
+                        )
+                        val completions = habitRepository.getAlarmCompletionsFrom(
+                            habitId = habit.id,
+                            fromEpochDay = queryStart.toEpochDay(),
+                        )
+                        alarmScheduler.scheduleHabitAlarm(
+                            habit = habit,
+                            fromDate = today,
+                            completedOrSkippedEpochDays = completions.completedOrSkippedEpochDays,
+                            completedEpochDays = completions.completedEpochDays,
+                            weekStartsOnMonday = startsOnMonday,
+                            cancelExistingSnooze = false,
+                        )
+                    }
+            }
             MeworiWidgetProvider.requestUpdate(appContext)
         }
     }
@@ -520,12 +552,46 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun onSetAutoBackupPassword(password: String): Boolean {
+        val saved = AutoBackupPasswordStore.savePassword(appContext, password)
+        _autoBackupPasswordSet.value = AutoBackupPasswordStore.hasPassword(appContext)
+        if (saved) {
+            reexportAutoBackupIfSafeAfterPasswordChange()
+        }
+        return saved
+    }
+
+    fun onClearAutoBackupPassword() {
+        AutoBackupPasswordStore.clearPassword(appContext)
+        _autoBackupPasswordSet.value = false
+        reexportAutoBackupIfSafeAfterPasswordChange()
+    }
+
+    private fun reexportAutoBackupIfSafeAfterPasswordChange() {
+        if (_backupStatus.value == BackupUiStatus.BUSY || BackupManager.isRestartPending) return
+        viewModelScope.launch {
+            val prefs = userPreferencesDataStore.preferencesFlow.first()
+            val folderUri = prefs.autoBackupFolderUri
+            if (!prefs.autoBackupEnabled || folderUri.isNullOrBlank()) return@launch
+            val newerRemote = AutoBackupSyncManager.findNewerRemoteBackup(
+                context = appContext,
+                treeUriString = folderUri,
+                lastExportedAtMillis = prefs.autoBackupLastExportedAtMillis,
+                lastSyncSignature = prefs.autoBackupLastSyncSignature,
+            )
+            if (newerRemote != null) return@launch
+            onAutoBackupExportNow()
+        }
+    }
+
     fun onClearAutoBackupFolder() {
         viewModelScope.launch {
             val previousUri = userPreferencesDataStore.preferencesFlow.first().autoBackupFolderUri
             if (!previousUri.isNullOrBlank()) {
                 AutoBackupSyncManager.releasePersistableFolderPermission(appContext, previousUri)
             }
+            AutoBackupPasswordStore.clearPassword(appContext)
+            _autoBackupPasswordSet.value = false
             userPreferencesDataStore.setAutoBackupFolderUri(null)
         }
     }
@@ -575,12 +641,25 @@ class SettingsViewModel @Inject constructor(
                 _backupStatus.value = BackupUiStatus.FAILED
                 return@launch
             }
-            _backupStatus.value = BackupUiStatus.IDLE
-            onSelectBackupForImport(
-                sourceUri = remote.documentUri,
-                syncSignature = remote.signature,
-                syncExportedAtMillis = remote.lastModifiedMillis,
-            )
+            val encrypted = BackupManager.isBackupEncrypted(appContext, remote.documentUri)
+            val savedPassword = if (encrypted) AutoBackupPasswordStore.readPassword(appContext) else null
+            if (encrypted && !savedPassword.isNullOrEmpty()) {
+                pendingImportSyncSignature = remote.signature
+                pendingImportSyncExportedAtMillis = remote.lastModifiedMillis
+                importBackupInternal(
+                    sourceUri = remote.documentUri,
+                    password = savedPassword,
+                    syncSignature = remote.signature,
+                    syncExportedAtMillis = remote.lastModifiedMillis,
+                )
+            } else {
+                _backupStatus.value = BackupUiStatus.IDLE
+                onSelectBackupForImport(
+                    sourceUri = remote.documentUri,
+                    syncSignature = remote.signature,
+                    syncExportedAtMillis = remote.lastModifiedMillis,
+                )
+            }
         }
     }
 

@@ -871,10 +871,17 @@
     <string name="export_pdf_success">PDF salvato</string>
     <string name="export_pdf_error">Impossibile esportare il PDF</string>
 
-    <!-- Alarm Privacy & Queue -->
+    <!-- Alarm Privacy, Queue & Auto-Backup Encryption -->
     <string name="alarm_locked_notification_title">Sveglia Mewori</string>
     <string name="alarm_locked_notification_text">Sblocca Mewori per vedere i dettagli della sveglia.</string>
     <string name="alarm_missed_locked_notification_title">Sveglia persa</string>
     <string name="alarm_missed_locked_notification_text">Sblocca Mewori per vedere i dettagli della sveglia persa.</string>
     <string name="alarm_queued_more_badge">+%1$d in attesa</string>
+    <string name="settings_auto_backup_unencrypted_warning">I backup automatici non sono crittografati. Diario e file multimediali vengono salvati in chiaro nella cartella di sincronizzazione finché non imposti una password.</string>
+    <string name="settings_auto_backup_encrypted_status">I backup automatici sono crittografati con la tua password (AES-256).</string>
+    <string name="settings_auto_backup_set_password">Imposta password</string>
+    <string name="settings_auto_backup_change_password">Cambia password</string>
+    <string name="settings_auto_backup_password_dialog_title">Password backup automatico</string>
+    <string name="settings_auto_backup_password_dialog_desc">Proteggi i backup automatici con crittografia AES-256. Ti servirà questa password per ripristinare su un altro dispositivo.</string>
+    <string name="settings_auto_backup_password_remove">Rimuovi password</string>
 </resources>

@@ -910,10 +910,17 @@
     <string name="export_pdf_success">تم حفظ ملف PDF</string>
     <string name="export_pdf_error">تعذّر تصدير ملف PDF</string>
 
-    <!-- Alarm Privacy & Queue -->
+    <!-- Alarm Privacy, Queue & Auto-Backup Encryption -->
     <string name="alarm_locked_notification_title">منبّه Mewori</string>
     <string name="alarm_locked_notification_text">افتح قفل Mewori لعرض تفاصيل المنبّه.</string>
     <string name="alarm_missed_locked_notification_title">منبّه فائت</string>
     <string name="alarm_missed_locked_notification_text">افتح قفل Mewori لعرض تفاصيل المنبّه الفائت.</string>
     <string name="alarm_queued_more_badge">+%1$d بالانتظار</string>
+    <string name="settings_auto_backup_unencrypted_warning">النسخ الاحتياطية التلقائية غير مشفّرة حالياً. تُحفظ اليوميات والوسائط دون تشفير في مجلد المزامنة ما لم تعيّن كلمة مرور.</string>
+    <string name="settings_auto_backup_encrypted_status">النسخ الاحتياطية التلقائية مشفّرة بكلمة مرورك (⁦AES-256⁩).</string>
+    <string name="settings_auto_backup_set_password">تعيين كلمة مرور</string>
+    <string name="settings_auto_backup_change_password">تغيير كلمة المرور</string>
+    <string name="settings_auto_backup_password_dialog_title">كلمة مرور النسخ التلقائي</string>
+    <string name="settings_auto_backup_password_dialog_desc">احمِ النسخ الاحتياطية التلقائية بتشفير ⁦AES-256⁩. ستحتاج إلى كلمة المرور هذه عند الاستعادة على جهاز آخر.</string>
+    <string name="settings_auto_backup_password_remove">إزالة كلمة المرور</string>
 </resources>

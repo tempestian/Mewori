@@ -24,21 +24,31 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -53,7 +63,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.mewori.app.core.alarm.AlarmScheduler
+import com.mewori.app.core.util.AutoBackupPasswordStore
 import com.mewori.app.core.util.AutoBackupSyncManager
+import com.mewori.app.core.util.BackupImportError
 import com.mewori.app.core.util.BackupManager
 import com.mewori.app.core.util.LocalCalendarSystem
 import com.mewori.app.core.util.LocalIsAppLocked
@@ -179,7 +191,10 @@ class MainActivity : ComponentActivity() {
             AppIconManager.applyIcon(this, ThemePrefsCache.read(this).resolvedAppIconVariant)
             if (detectedDowngradeSchemaVersion == null) {
                 MeworiWidgetRouter.requestUpdateAll(this)
-                if (!AutoBackupSyncManager.isManualBackupPickerActive) {
+                val hasPendingAutoImportPrompt = pendingAutoImportBackupFlow.value != null ||
+                    pendingEncryptedAutoImportFlow.value != null ||
+                    autoImportBusyFlow.value
+                if (!AutoBackupSyncManager.isManualBackupPickerActive && !hasPendingAutoImportPrompt) {
                     triggerAutoBackupExportIfNeeded()
                 }
             }
@@ -308,6 +323,8 @@ class MainActivity : ComponentActivity() {
             val autoImportBusy by autoImportBusyFlow.collectAsStateWithLifecycle()
             val autoImportErrorRes by autoImportErrorResFlow.collectAsStateWithLifecycle()
             val pendingAutoImportBackup by pendingAutoImportBackupFlow.collectAsStateWithLifecycle()
+            val pendingEncryptedAutoImport by pendingEncryptedAutoImportFlow.collectAsStateWithLifecycle()
+            val autoImportPasswordError by autoImportPasswordErrorFlow.collectAsStateWithLifecycle()
 
             LaunchedEffect(
                 needsLock,
@@ -430,13 +447,28 @@ class MainActivity : ComponentActivity() {
                                         val db = database
                                         val scheduler = alarmScheduler
                                         autoImportScope.launch {
+                                            val isEncrypted = BackupManager.isBackupEncrypted(
+                                                appContext,
+                                                remoteBackup.documentUri,
+                                            )
+                                            val storedPassword = if (isEncrypted) {
+                                                AutoBackupPasswordStore.readPassword(appContext)
+                                            } else {
+                                                null
+                                            }
+                                            if (isEncrypted && storedPassword.isNullOrEmpty()) {
+                                                autoImportBusyFlow.value = false
+                                                autoImportPasswordErrorFlow.value = false
+                                                pendingEncryptedAutoImportFlow.value = remoteBackup
+                                                return@launch
+                                            }
                                             val result = withContext(NonCancellable) {
                                                 BackupManager.importBackupWithResult(
                                                     context = appContext,
                                                     database = db,
                                                     sourceUri = remoteBackup.documentUri,
                                                     alarmScheduler = scheduler,
-                                                    password = null,
+                                                    password = storedPassword,
                                                     acknowledgedSyncSignature = remoteBackup.signature,
                                                     acknowledgedExportedAtMillis = remoteBackup.lastModifiedMillis,
                                                 )
@@ -448,10 +480,20 @@ class MainActivity : ComponentActivity() {
                                             } else {
                                                 autoImportBusyFlow.value = false
                                                 if (!result.success) {
-                                                    autoImportErrorResFlow.value = when (result.error) {
-                                                        com.mewori.app.core.util.BackupImportError.TOO_LARGE ->
-                                                            R.string.settings_backup_too_large
-                                                        else -> R.string.settings_backup_failed
+                                                    when (result.error) {
+                                                        BackupImportError.PASSWORD_REQUIRED,
+                                                        BackupImportError.WRONG_PASSWORD,
+                                                        -> {
+                                                            autoImportPasswordErrorFlow.value =
+                                                                result.error == BackupImportError.WRONG_PASSWORD
+                                                            pendingEncryptedAutoImportFlow.value = remoteBackup
+                                                        }
+                                                        BackupImportError.TOO_LARGE -> {
+                                                            autoImportErrorResFlow.value = R.string.settings_backup_too_large
+                                                        }
+                                                        else -> {
+                                                            autoImportErrorResFlow.value = R.string.settings_backup_failed
+                                                        }
                                                     }
                                                 }
                                             }
@@ -476,6 +518,154 @@ class MainActivity : ComponentActivity() {
                                     Text(
                                         text = stringResource(id = R.string.auto_import_action_ignore),
                                         color = dialogColors.inkSecondary,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    pendingEncryptedAutoImport?.let { encryptedBackup ->
+                        val pwColors = MeworiThemeTokens.colors
+                        var unlockPassword by remember(encryptedBackup.signature) { mutableStateOf("") }
+                        var showUnlockPassword by remember(encryptedBackup.signature) { mutableStateOf(false) }
+
+                        AlertDialog(
+                            onDismissRequest = {
+                                if (!autoImportBusy) {
+                                    pendingEncryptedAutoImportFlow.value = null
+                                    autoImportPasswordErrorFlow.value = false
+                                }
+                            },
+                            containerColor = pwColors.paperSurface,
+                            shape = MaterialTheme.shapes.large,
+                            title = {
+                                Text(
+                                    text = stringResource(id = R.string.settings_backup_password_import_title),
+                                    color = pwColors.inkPrimary,
+                                )
+                            },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        text = stringResource(id = R.string.settings_backup_password_import_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = pwColors.inkSecondary,
+                                    )
+                                    OutlinedTextField(
+                                        value = unlockPassword,
+                                        onValueChange = {
+                                            unlockPassword = it
+                                            if (autoImportPasswordError) {
+                                                autoImportPasswordErrorFlow.value = false
+                                            }
+                                        },
+                                        label = {
+                                            Text(text = stringResource(id = R.string.settings_backup_password_label))
+                                        },
+                                        singleLine = true,
+                                        isError = autoImportPasswordError,
+                                        supportingText = if (autoImportPasswordError) {
+                                            { Text(text = stringResource(id = R.string.settings_backup_wrong_password)) }
+                                        } else {
+                                            null
+                                        },
+                                        visualTransformation = if (showUnlockPassword) {
+                                            VisualTransformation.None
+                                        } else {
+                                            PasswordVisualTransformation()
+                                        },
+                                        trailingIcon = {
+                                            IconButton(onClick = { showUnlockPassword = !showUnlockPassword }) {
+                                                Icon(
+                                                    imageVector = if (showUnlockPassword) {
+                                                        Icons.Outlined.VisibilityOff
+                                                    } else {
+                                                        Icons.Outlined.Visibility
+                                                    },
+                                                    contentDescription = stringResource(
+                                                        id = R.string.settings_backup_password_label,
+                                                    ),
+                                                    tint = pwColors.inkSecondary,
+                                                )
+                                            }
+                                        },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = pwColors.sakuraDeep,
+                                            unfocusedBorderColor = pwColors.paperLine,
+                                            errorBorderColor = pwColors.alarmCoral,
+                                        ),
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        if (autoImportBusyFlow.value || BackupManager.isOperationInFlight) return@Button
+                                        val enteredPassword = unlockPassword
+                                        autoImportBusyFlow.value = true
+                                        autoImportPasswordErrorFlow.value = false
+                                        val appContext = applicationContext
+                                        val db = database
+                                        val scheduler = alarmScheduler
+                                        autoImportScope.launch {
+                                            val result = withContext(NonCancellable) {
+                                                BackupManager.importBackupWithResult(
+                                                    context = appContext,
+                                                    database = db,
+                                                    sourceUri = encryptedBackup.documentUri,
+                                                    alarmScheduler = scheduler,
+                                                    password = enteredPassword,
+                                                    acknowledgedSyncSignature = encryptedBackup.signature,
+                                                    acknowledgedExportedAtMillis = encryptedBackup.lastModifiedMillis,
+                                                )
+                                            }
+                                            if (result.requiresRestart) {
+                                                withContext(NonCancellable) {
+                                                    BackupManager.restartApp(appContext)
+                                                }
+                                            } else {
+                                                autoImportBusyFlow.value = false
+                                                if (!result.success) {
+                                                    if (result.error == BackupImportError.WRONG_PASSWORD ||
+                                                        result.error == BackupImportError.PASSWORD_REQUIRED
+                                                    ) {
+                                                        autoImportPasswordErrorFlow.value = true
+                                                    } else {
+                                                        pendingEncryptedAutoImportFlow.value = null
+                                                        autoImportErrorResFlow.value = when (result.error) {
+                                                            BackupImportError.TOO_LARGE ->
+                                                                R.string.settings_backup_too_large
+                                                            else -> R.string.settings_backup_failed
+                                                        }
+                                                    }
+                                                } else {
+                                                    pendingEncryptedAutoImportFlow.value = null
+                                                }
+                                            }
+                                        }
+                                    },
+                                    enabled = unlockPassword.isNotEmpty() && !autoImportBusy,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = pwColors.sakuraDeep,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                ) {
+                                    Text(text = stringResource(id = R.string.auto_import_action_restore))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = {
+                                        if (!autoImportBusy) {
+                                            pendingEncryptedAutoImportFlow.value = null
+                                            autoImportPasswordErrorFlow.value = false
+                                        }
+                                    },
+                                ) {
+                                    Text(
+                                        text = stringResource(id = R.string.action_cancel),
+                                        color = pwColors.inkSecondary,
                                     )
                                 }
                             },
@@ -577,6 +767,8 @@ class MainActivity : ComponentActivity() {
         private val autoImportBusyFlow = MutableStateFlow(false)
         private val autoImportErrorResFlow = MutableStateFlow<Int?>(null)
         private val pendingAutoImportBackupFlow = MutableStateFlow<RemoteSyncBackupInfo?>(null)
+        private val pendingEncryptedAutoImportFlow = MutableStateFlow<RemoteSyncBackupInfo?>(null)
+        private val autoImportPasswordErrorFlow = MutableStateFlow(false)
         private val autoImportCheckedSession = AtomicBoolean(false)
         private const val STATE_IS_UNLOCKED = "mewori_is_unlocked"
         private const val STATE_WIDGET_DESTINATION = "mewori_widget_dest"

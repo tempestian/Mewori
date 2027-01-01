@@ -164,6 +164,7 @@ fun SettingsScreen(
     val cacheClearStatus by viewModel.cacheClearStatus.collectAsStateWithLifecycle()
     val pendingEncryptedImportUri by viewModel.pendingEncryptedImportUri.collectAsStateWithLifecycle()
     val importPasswordError by viewModel.importPasswordError.collectAsStateWithLifecycle()
+    val autoBackupPasswordSet by viewModel.autoBackupPasswordSet.collectAsStateWithLifecycle()
     val colors = MeworiThemeTokens.colors
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -173,6 +174,7 @@ fun SettingsScreen(
     var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
     var pickingColorTarget by remember { mutableStateOf<String?>(null) }
     var showExportPasswordDialog by remember { mutableStateOf(false) }
+    var showAutoBackupPasswordDialog by remember { mutableStateOf(false) }
     var pendingExportRequiresEncryption by rememberSaveable { mutableStateOf(false) }
     var alarmStatus by remember { mutableStateOf(AlarmPermissionHelper.checkStatus(context)) }
     var isBatteryUnrestricted by remember {
@@ -1546,6 +1548,21 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = if (prefs.autoBackupFolderUri != null) colors.sakuraDeep else colors.inkSecondary,
                     )
+                    Text(
+                        text = stringResource(
+                            id = if (autoBackupPasswordSet) {
+                                R.string.settings_auto_backup_encrypted_status
+                            } else {
+                                R.string.settings_auto_backup_unencrypted_warning
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = when {
+                            autoBackupPasswordSet -> colors.sakuraDeep
+                            prefs.autoBackupFolderUri != null -> colors.alarmCoral
+                            else -> colors.inkSecondary
+                        },
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1569,6 +1586,27 @@ fun SettingsScreen(
                             )
                         }
                         if (prefs.autoBackupFolderUri != null) {
+                            OutlinedButton(
+                                onClick = { showAutoBackupPasswordDialog = true },
+                                enabled = !isBackupLocked,
+                                shape = MaterialTheme.shapes.small,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (autoBackupPasswordSet) colors.paperLine else colors.sakuraPink,
+                                ),
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        id = if (autoBackupPasswordSet) {
+                                            R.string.settings_auto_backup_change_password
+                                        } else {
+                                            R.string.settings_auto_backup_set_password
+                                        },
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (autoBackupPasswordSet) colors.inkPrimary else colors.sakuraDeep,
+                                )
+                            }
                             OutlinedButton(
                                 onClick = viewModel::onAutoBackupExportNow,
                                 enabled = !isBackupLocked,
@@ -1722,6 +1760,165 @@ fun SettingsScreen(
                 pickingColorTarget = null
             },
             onDismiss = { pickingColorTarget = null },
+        )
+    }
+
+    if (!isAppLocked && showAutoBackupPasswordDialog) {
+        var password by rememberSaveable { mutableStateOf("") }
+        var confirmPassword by rememberSaveable { mutableStateOf("") }
+        var mismatchError by rememberSaveable { mutableStateOf(false) }
+        var tooShortError by rememberSaveable { mutableStateOf(false) }
+        var showPassword by rememberSaveable { mutableStateOf(false) }
+        var showConfirmPassword by rememberSaveable { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showAutoBackupPasswordDialog = false },
+            containerColor = colors.paperSurface,
+            shape = MaterialTheme.shapes.large,
+            title = {
+                Text(
+                    text = stringResource(id = R.string.settings_auto_backup_password_dialog_title),
+                    color = colors.inkPrimary,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(id = R.string.settings_auto_backup_password_dialog_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkSecondary,
+                    )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = {
+                            password = it
+                            mismatchError = false
+                            tooShortError = false
+                        },
+                        label = { Text(text = stringResource(id = R.string.settings_backup_password_label)) },
+                        singleLine = true,
+                        isError = tooShortError,
+                        supportingText = if (tooShortError) {
+                            { Text(text = stringResource(id = R.string.settings_backup_password_too_short)) }
+                        } else {
+                            null
+                        },
+                        visualTransformation = if (showPassword) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    imageVector = if (showPassword) {
+                                        Icons.Outlined.VisibilityOff
+                                    } else {
+                                        Icons.Outlined.Visibility
+                                    },
+                                    contentDescription = stringResource(id = R.string.settings_backup_password_label),
+                                    tint = colors.inkSecondary,
+                                )
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = colors.sakuraDeep,
+                            unfocusedBorderColor = colors.paperLine,
+                            errorBorderColor = colors.alarmCoral,
+                        ),
+                    )
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = {
+                            confirmPassword = it
+                            mismatchError = false
+                        },
+                        label = {
+                            Text(text = stringResource(id = R.string.settings_backup_password_confirm_label))
+                        },
+                        singleLine = true,
+                        isError = mismatchError,
+                        supportingText = if (mismatchError) {
+                            { Text(text = stringResource(id = R.string.settings_backup_password_mismatch)) }
+                        } else {
+                            null
+                        },
+                        visualTransformation = if (showConfirmPassword) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { showConfirmPassword = !showConfirmPassword }) {
+                                Icon(
+                                    imageVector = if (showConfirmPassword) {
+                                        Icons.Outlined.VisibilityOff
+                                    } else {
+                                        Icons.Outlined.Visibility
+                                    },
+                                    contentDescription = stringResource(
+                                        id = R.string.settings_backup_password_confirm_label,
+                                    ),
+                                    tint = colors.inkSecondary,
+                                )
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = colors.sakuraDeep,
+                            unfocusedBorderColor = colors.paperLine,
+                            errorBorderColor = colors.alarmCoral,
+                        ),
+                    )
+                    if (autoBackupPasswordSet) {
+                        TextButton(
+                            onClick = {
+                                viewModel.onClearAutoBackupPassword()
+                                showAutoBackupPasswordDialog = false
+                            },
+                        ) {
+                            Text(
+                                text = stringResource(id = R.string.settings_auto_backup_password_remove),
+                                color = colors.alarmCoral,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (!com.mewori.app.core.util.BackupManager.isValidBackupPassword(password)) {
+                            tooShortError = true
+                            return@Button
+                        }
+                        if (password != confirmPassword) {
+                            mismatchError = true
+                            return@Button
+                        }
+                        if (viewModel.onSetAutoBackupPassword(password)) {
+                            showAutoBackupPasswordDialog = false
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.sakuraDeep,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    Text(text = stringResource(id = R.string.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAutoBackupPasswordDialog = false }) {
+                    Text(
+                        text = stringResource(id = R.string.action_cancel),
+                        color = colors.inkSecondary,
+                    )
+                }
+            },
         )
     }
 

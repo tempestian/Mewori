@@ -858,10 +858,17 @@
     <string name="export_pdf_success">PDF gespeichert</string>
     <string name="export_pdf_error">PDF konnte nicht exportiert werden</string>
 
-    <!-- Alarm Privacy & Queue -->
+    <!-- Alarm Privacy, Queue & Auto-Backup Encryption -->
     <string name="alarm_locked_notification_title">Mewori-Wecker</string>
     <string name="alarm_locked_notification_text">Entsperre Mewori, um Weckerdetails anzuzeigen.</string>
     <string name="alarm_missed_locked_notification_title">Verpasster Wecker</string>
     <string name="alarm_missed_locked_notification_text">Entsperre Mewori, um Details zum verpassten Wecker anzuzeigen.</string>
     <string name="alarm_queued_more_badge">+%1$d wartend</string>
+    <string name="settings_auto_backup_unencrypted_warning">Automatische Backups sind derzeit unverschlüsselt. Tagebucheinträge und Medien werden ohne Passwort offen im Synchronisierungsordner gespeichert.</string>
+    <string name="settings_auto_backup_encrypted_status">Automatische Backups werden mit deinem Passwort verschlüsselt (AES-256).</string>
+    <string name="settings_auto_backup_set_password">Passwort festlegen</string>
+    <string name="settings_auto_backup_change_password">Passwort ändern</string>
+    <string name="settings_auto_backup_password_dialog_title">Passwort für Auto-Backup</string>
+    <string name="settings_auto_backup_password_dialog_desc">Schütze automatische Sync-Backups mit AES-256-Verschlüsselung. Dieses Passwort wird beim Wiederherstellen auf einem anderen Gerät benötigt.</string>
+    <string name="settings_auto_backup_password_remove">Passwort entfernen</string>
 </resources>

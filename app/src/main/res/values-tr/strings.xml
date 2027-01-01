@@ -858,10 +858,17 @@
     <string name="export_pdf_success">PDF kaydedildi</string>
     <string name="export_pdf_error">PDF dışa aktarılamadı</string>
 
-    <!-- Alarm Privacy & Queue -->
+    <!-- Alarm Privacy, Queue & Auto-Backup Encryption -->
     <string name="alarm_locked_notification_title">Mewori Alarmı</string>
     <string name="alarm_locked_notification_text">Alarm ayrıntılarını görmek için Mewori kilidini aç.</string>
     <string name="alarm_missed_locked_notification_title">Kaçırılan alarm</string>
     <string name="alarm_missed_locked_notification_text">Kaçırılan alarm ayrıntılarını görmek için Mewori kilidini aç.</string>
     <string name="alarm_queued_more_badge">+%1$d bekliyor</string>
+    <string name="settings_auto_backup_unencrypted_warning">Otomatik yedekler şu anda şifresizdir. Parola belirlemezsen günlük ve medya dosyaları eşitleme klasörüne açık kaydedilir.</string>
+    <string name="settings_auto_backup_encrypted_status">Otomatik yedekler parolanla şifreleniyor (AES-256).</string>
+    <string name="settings_auto_backup_set_password">Parola Belirle</string>
+    <string name="settings_auto_backup_change_password">Parolayı Değiştir</string>
+    <string name="settings_auto_backup_password_dialog_title">Otomatik Yedek Parolası</string>
+    <string name="settings_auto_backup_password_dialog_desc">Otomatik eşitleme yedeklerini AES-256 ile şifrele. Başka bir cihazda geri yüklerken bu parola gerekir.</string>
+    <string name="settings_auto_backup_password_remove">Parolayı Kaldır</string>
 </resources>

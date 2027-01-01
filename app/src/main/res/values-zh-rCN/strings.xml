@@ -845,10 +845,17 @@
     <string name="export_pdf_success">PDF 已保存</string>
     <string name="export_pdf_error">无法导出 PDF</string>
 
-    <!-- Alarm Privacy & Queue -->
+    <!-- Alarm Privacy, Queue & Auto-Backup Encryption -->
     <string name="alarm_locked_notification_title">Mewori 闹钟</string>
     <string name="alarm_locked_notification_text">解锁 Mewori 以查看闹钟详情。</string>
     <string name="alarm_missed_locked_notification_title">错过的闹钟</string>
     <string name="alarm_missed_locked_notification_text">解锁 Mewori 以查看错过的闹钟详情。</string>
     <string name="alarm_queued_more_badge">+%1$d 个等待中</string>
+    <string name="settings_auto_backup_unencrypted_warning">自动备份当前未加密。如果不设置密码，日记和媒体文件将以未加密形式保存在同步文件夹中。</string>
+    <string name="settings_auto_backup_encrypted_status">自动备份已使用你的密码加密（AES-256）。</string>
+    <string name="settings_auto_backup_set_password">设置密码</string>
+    <string name="settings_auto_backup_change_password">更改密码</string>
+    <string name="settings_auto_backup_password_dialog_title">自动备份密码</string>
+    <string name="settings_auto_backup_password_dialog_desc">使用 AES-256 加密保护自动同步备份。在其他设备上恢复时需要此密码。</string>
+    <string name="settings_auto_backup_password_remove">移除密码</string>
 </resources>
