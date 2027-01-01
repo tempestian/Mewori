@@ -13,6 +13,7 @@ import androidx.room.Room
 import com.mewori.app.BuildConfig
 import com.mewori.app.MainActivity
 import com.mewori.app.core.alarm.AlarmScheduler
+import com.mewori.app.core.alarm.PendingAlarmStore
 import com.mewori.app.core.alarm.PendingSnoozeStore
 import com.mewori.app.core.media.VoicePlaybackService
 import com.mewori.app.core.media.VoiceRecordingService
@@ -1130,6 +1131,7 @@ object BackupManager {
             preRestoreTaskIds.forEach { alarmScheduler.cancelTaskAlarm(it) }
             preRestoreSpecialDayIds.forEach { alarmScheduler.cancelSpecialDayReminders(it) }
             preRestoreHabitIds.forEach { alarmScheduler.cancelHabitAlarm(it) }
+            PendingAlarmStore.clearAll(context)
             PendingSnoozeStore.clearAll(context)
             if (parsedRestoredPrefs != null) {
                 ThemePrefsCache.saveSync(

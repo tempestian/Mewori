@@ -17,7 +17,6 @@ import com.mewori.app.domain.model.SpecialDayRepeat
 import com.mewori.app.domain.model.TaskItem
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -42,17 +41,13 @@ class AlarmScheduler @Inject constructor(
             cancelByRequestCode(requestCodeForSnooze(task.id))
             PendingSnoozeStore.remove(context, task.id)
         }
-        val hour = task.alarmHour ?: run {
-            cancelTaskAlarm(task.id)
-            return false
-        }
-        val minute = task.alarmMinute ?: run {
+        if (task.alarmHour == null || task.alarmMinute == null) {
             cancelTaskAlarm(task.id)
             return false
         }
         val nowMillis = System.currentTimeMillis()
         val zoneId = ZoneId.systemDefault()
-        val targetDate = resolveNextTaskAlarmDate(
+        val pending = buildPendingTaskAlarm(
             task = task,
             fromDate = fromDate,
             nowMillis = nowMillis,
@@ -60,6 +55,7 @@ class AlarmScheduler @Inject constructor(
             completedEpochDays = completedEpochDays,
         ) ?: run {
             cancelByRequestCode(requestCodeForTask(task.id))
+            PendingAlarmStore.remove(context, task.id)
             if (!task.isRepeating || cancelExistingSnooze) {
                 cancelByRequestCode(requestCodeForSnooze(task.id))
                 PendingSnoozeStore.remove(context, task.id)
@@ -67,19 +63,13 @@ class AlarmScheduler @Inject constructor(
             return false
         }
 
-        val triggerAtMillis = targetDate
-            .atTime(hour, minute)
-            .atZone(zoneId)
-            .toInstant()
-            .toEpochMilli()
-
         return scheduleExactClock(
             requestCode = requestCodeForTask(task.id),
-            triggerAtMillis = triggerAtMillis,
-            taskId = task.id,
-            title = task.title,
-            notes = task.notes,
-            epochDay = targetDate.toEpochDay(),
+            triggerAtMillis = pending.triggerAtMillis,
+            taskId = pending.taskId,
+            title = pending.title,
+            notes = pending.notes,
+            epochDay = pending.epochDay,
             soundUri = task.soundUri,
             useAlarmClock = shouldUseAlarmClock(
                 isSnooze = false,
@@ -156,8 +146,13 @@ class AlarmScheduler @Inject constructor(
         PendingSnoozeStore.remove(context, taskId)
     }
 
+    fun clearPersistedScheduledAlarm(taskId: Long) {
+        PendingAlarmStore.remove(context, taskId)
+    }
+
     fun cancelTaskAlarm(taskId: Long) {
         cancelByRequestCode(requestCodeForTask(taskId))
+        PendingAlarmStore.remove(context, taskId)
         cancelByRequestCode(requestCodeForSnooze(taskId))
         PendingSnoozeStore.remove(context, taskId)
     }
@@ -175,17 +170,13 @@ class AlarmScheduler @Inject constructor(
             cancelByRequestCode(requestCodeForSnooze(alarmTaskId))
             PendingSnoozeStore.remove(context, alarmTaskId)
         }
-        val hour = habit.alarmHour ?: run {
-            cancelHabitAlarm(habit.id)
-            return false
-        }
-        val minute = habit.alarmMinute ?: run {
+        if (habit.alarmHour == null || habit.alarmMinute == null) {
             cancelHabitAlarm(habit.id)
             return false
         }
         val nowMillis = System.currentTimeMillis()
         val zoneId = ZoneId.systemDefault()
-        val targetDate = resolveNextHabitAlarmDate(
+        val pending = buildPendingHabitAlarm(
             habit = habit,
             fromDate = fromDate,
             nowMillis = nowMillis,
@@ -195,6 +186,7 @@ class AlarmScheduler @Inject constructor(
             weekStartsOnMonday = weekStartsOnMonday,
         ) ?: run {
             cancelByRequestCode(requestCodeForHabit(habit.id))
+            PendingAlarmStore.remove(context, alarmTaskId)
             if (cancelExistingSnooze) {
                 cancelByRequestCode(requestCodeForSnooze(alarmTaskId))
                 PendingSnoozeStore.remove(context, alarmTaskId)
@@ -202,19 +194,13 @@ class AlarmScheduler @Inject constructor(
             return false
         }
 
-        val triggerAtMillis = targetDate
-            .atTime(hour, minute)
-            .atZone(zoneId)
-            .toInstant()
-            .toEpochMilli()
-
         return scheduleExactClock(
             requestCode = requestCodeForHabit(habit.id),
-            triggerAtMillis = triggerAtMillis,
-            taskId = alarmTaskId,
-            title = habit.title,
-            notes = habit.notes,
-            epochDay = targetDate.toEpochDay(),
+            triggerAtMillis = pending.triggerAtMillis,
+            taskId = pending.taskId,
+            title = pending.title,
+            notes = pending.notes,
+            epochDay = pending.epochDay,
             soundUri = null,
             useAlarmClock = true,
         )
@@ -242,6 +228,7 @@ class AlarmScheduler @Inject constructor(
     fun cancelHabitAlarm(habitId: Long) {
         cancelByRequestCode(requestCodeForHabit(habitId))
         val alarmTaskId = habitAlarmTaskId(habitId)
+        PendingAlarmStore.remove(context, alarmTaskId)
         cancelByRequestCode(requestCodeForSnooze(alarmTaskId))
         PendingSnoozeStore.remove(context, alarmTaskId)
     }
@@ -257,23 +244,23 @@ class AlarmScheduler @Inject constructor(
         if (!specialDay.remindMe) return
 
         val nowMillis = System.currentTimeMillis()
-        val next = resolveNextSpecialDayReminder(
+        val pending = buildPendingSpecialDayAlarm(
             specialDay = specialDay,
             fromDate = fromDate,
             nowMillis = nowMillis,
             skipTargetEpochDay = skipTargetEpochDay,
             skipAtOrAboveOffset = skipAtOrAboveOffset,
         ) ?: return
-        val offset = next.reminderOffset
+        val offset = pending.reminderOffset
         val countdownNote = buildSpecialDayCountdownNote(context, specialDay, offset)
 
         scheduleExactClock(
             requestCode = requestCodeForSpecialDay(specialDay.id, offset),
-            triggerAtMillis = next.triggerAtMillis,
-            taskId = -specialDay.id,
-            title = specialDay.title,
+            triggerAtMillis = pending.triggerAtMillis,
+            taskId = pending.taskId,
+            title = pending.title,
             notes = countdownNote,
-            epochDay = next.targetDate.toEpochDay(),
+            epochDay = pending.epochDay,
             soundUri = null,
             reminderOffset = offset,
             useAlarmClock = shouldUseAlarmClock(
@@ -306,6 +293,7 @@ class AlarmScheduler @Inject constructor(
         for (offset in 0..MAX_SPECIAL_DAY_OFFSETS) {
             cancelByRequestCode(requestCodeForSpecialDay(specialDayId, offset))
         }
+        PendingAlarmStore.remove(context, -specialDayId)
         if (cancelSnooze) {
             cancelByRequestCode(requestCodeForSnooze(-specialDayId))
             PendingSnoozeStore.remove(context, -specialDayId)
@@ -341,7 +329,12 @@ class AlarmScheduler @Inject constructor(
         reminderOffset: Int = 0,
         useAlarmClock: Boolean = true,
     ): Boolean {
-        val manager = alarmManager ?: return false
+        val manager = alarmManager ?: run {
+            if (!isSnooze) {
+                PendingAlarmStore.remove(context, taskId)
+            }
+            return false
+        }
 
         val triggerIntent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmExtras.ACTION_ALARM_TRIGGER
@@ -362,7 +355,7 @@ class AlarmScheduler @Inject constructor(
         )
 
         val canUseExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
-        if (canUseExact) {
+        val scheduled = if (canUseExact) {
             if (useAlarmClock) {
                 val showIntent = PendingIntent.getActivity(
                     context,
@@ -381,20 +374,53 @@ class AlarmScheduler @Inject constructor(
                     manager.setAlarmClock(clockInfo, pendingIntent)
                     true
                 }.getOrDefault(false)
-                if (exactOk) return true
+                if (exactOk) {
+                    true
+                } else {
+                    runCatching {
+                        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                        true
+                    }.getOrDefault(false)
+                }
             } else {
                 val exactOk = runCatching {
                     manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
                     true
                 }.getOrDefault(false)
-                if (exactOk) return true
+                if (exactOk) {
+                    true
+                } else {
+                    runCatching {
+                        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                        true
+                    }.getOrDefault(false)
+                }
             }
+        } else {
+            runCatching {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                true
+            }.getOrDefault(false)
         }
 
-        return runCatching {
-            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-            true
-        }.getOrDefault(false)
+        if (!isSnooze) {
+            if (scheduled) {
+                PendingAlarmStore.save(
+                    context = context,
+                    alarm = PendingScheduledAlarm(
+                        taskId = taskId,
+                        title = title,
+                        notes = notes,
+                        epochDay = epochDay,
+                        triggerAtMillis = triggerAtMillis,
+                        reminderOffset = reminderOffset,
+                    ),
+                )
+            } else {
+                PendingAlarmStore.remove(context, taskId)
+            }
+        }
+        return scheduled
     }
 
     private fun requestCodeForTask(taskId: Long): Int {
@@ -535,178 +561,97 @@ class AlarmScheduler @Inject constructor(
             }
         }
 
-        internal fun resolveMissedOneShotTaskTriggerMillis(
+        internal fun buildPendingTaskAlarm(
             task: TaskItem,
+            fromDate: LocalDate,
             nowMillis: Long,
             zoneId: ZoneId = ZoneId.systemDefault(),
-            maxLookbackMillis: Long = MISSED_ALARM_LOOKBACK_MS,
-        ): Long? {
-            if (!task.alarmEnabled || task.isRepeating) return null
-            if (task.effectiveCheckable && task.isCompleted) return null
+            completedEpochDays: Set<Long> = emptySet(),
+        ): PendingScheduledAlarm? {
             val hour = task.alarmHour ?: return null
             val minute = task.alarmMinute ?: return null
-            val triggerAtMillis = LocalDate.ofEpochDay(task.epochDay)
+            val targetDate = resolveNextTaskAlarmDate(
+                task = task,
+                fromDate = fromDate,
+                nowMillis = nowMillis,
+                zoneId = zoneId,
+                completedEpochDays = completedEpochDays,
+            ) ?: return null
+            val triggerAtMillis = targetDate
                 .atTime(hour, minute)
                 .atZone(zoneId)
                 .toInstant()
                 .toEpochMilli()
-            if (triggerAtMillis > nowMillis) return null
-            if (task.createdAtMillis > 0L && triggerAtMillis < task.createdAtMillis) return null
-            val elapsed = nowMillis - triggerAtMillis
-            return if (elapsed <= maxLookbackMillis) triggerAtMillis else null
+            return PendingScheduledAlarm(
+                taskId = task.id,
+                title = task.title,
+                notes = task.notes,
+                epochDay = targetDate.toEpochDay(),
+                triggerAtMillis = triggerAtMillis,
+                reminderOffset = 0,
+            )
         }
 
-        internal data class MissedRepeatingTaskAlarm(
-            val epochDay: Long,
-            val triggerAtMillis: Long,
-        )
-
-        internal fun resolveMissedRepeatingTaskTrigger(
-            task: TaskItem,
-            nowMillis: Long,
-            zoneId: ZoneId = ZoneId.systemDefault(),
-            completedEpochDays: Set<Long> = emptySet(),
-            maxLookbackMillis: Long = MISSED_ALARM_LOOKBACK_MS,
-        ): MissedRepeatingTaskAlarm? {
-            if (!task.alarmEnabled || !task.isRepeating) return null
-            val hour = task.alarmHour ?: return null
-            val minute = task.alarmMinute ?: return null
-            val windowStartMillis = nowMillis - maxLookbackMillis
-            val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
-            val windowStartDate = Instant.ofEpochMilli(windowStartMillis).atZone(zoneId).toLocalDate()
-
-            var candidateDate = today
-            while (!candidateDate.isBefore(windowStartDate)) {
-                if (task.occursOn(candidateDate)) {
-                    val triggerAtMillis = candidateDate
-                        .atTime(hour, minute)
-                        .atZone(zoneId)
-                        .toInstant()
-                        .toEpochMilli()
-                    val withinWindow = triggerAtMillis <= nowMillis &&
-                        (nowMillis - triggerAtMillis) <= maxLookbackMillis &&
-                        !(task.createdAtMillis > 0L && triggerAtMillis < task.createdAtMillis)
-                    if (withinWindow) {
-                        val epochDay = candidateDate.toEpochDay()
-                        val completed = task.effectiveCheckable && completedEpochDays.contains(epochDay)
-                        if (!completed) {
-                            return MissedRepeatingTaskAlarm(
-                                epochDay = epochDay,
-                                triggerAtMillis = triggerAtMillis,
-                            )
-                        }
-                    }
-                }
-                candidateDate = candidateDate.minusDays(1)
-            }
-            return null
-        }
-
-        internal data class MissedSpecialDayReminder(
-            val targetDate: LocalDate,
-            val reminderOffset: Int,
-            val triggerAtMillis: Long,
-        )
-
-        internal fun resolveMissedSpecialDayReminder(
-            specialDay: SpecialDay,
-            nowMillis: Long,
-            zoneId: ZoneId = ZoneId.systemDefault(),
-            maxLookbackMillis: Long = MISSED_ALARM_LOOKBACK_MS,
-        ): MissedSpecialDayReminder? {
-            if (!specialDay.remindMe) return null
-            val daysBefore = specialDay.remindDaysBefore.coerceIn(0, MAX_SPECIAL_DAY_OFFSETS)
-            val windowStartMillis = nowMillis - maxLookbackMillis
-            val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
-            val windowStartDate = Instant.ofEpochMilli(windowStartMillis).atZone(zoneId).toLocalDate()
-
-            var best: MissedSpecialDayReminder? = null
-            var candidateReminderDate = today
-            while (!candidateReminderDate.isBefore(windowStartDate)) {
-                val triggerAtMillis = candidateReminderDate
-                    .atTime(specialDay.remindHour, specialDay.remindMinute)
-                    .atZone(zoneId)
-                    .toInstant()
-                    .toEpochMilli()
-                val withinWindow = triggerAtMillis <= nowMillis &&
-                    (nowMillis - triggerAtMillis) <= maxLookbackMillis &&
-                    !(specialDay.createdAtMillis > 0L && triggerAtMillis < specialDay.createdAtMillis)
-                if (withinWindow) {
-                    for (offset in 0..daysBefore) {
-                        val targetDate = candidateReminderDate.plusDays(offset.toLong())
-                        if (specialDay.nextStartOccurrenceOnOrAfter(targetDate) == targetDate) {
-                            val candidate = MissedSpecialDayReminder(
-                                targetDate = targetDate,
-                                reminderOffset = offset,
-                                triggerAtMillis = triggerAtMillis,
-                            )
-                            if (best == null ||
-                                candidate.triggerAtMillis > best.triggerAtMillis ||
-                                (candidate.triggerAtMillis == best.triggerAtMillis && candidate.reminderOffset < best.reminderOffset)
-                            ) {
-                                best = candidate
-                            }
-                            break
-                        }
-                    }
-                }
-                candidateReminderDate = candidateReminderDate.minusDays(1)
-            }
-            return best
-        }
-
-        internal data class MissedHabitAlarm(
-            val epochDay: Long,
-            val triggerAtMillis: Long,
-        )
-
-        internal fun resolveMissedHabitTrigger(
+        internal fun buildPendingHabitAlarm(
             habit: HabitItem,
+            fromDate: LocalDate,
             nowMillis: Long,
             zoneId: ZoneId = ZoneId.systemDefault(),
             completedOrSkippedEpochDays: Set<Long> = emptySet(),
             completedEpochDays: Set<Long> = completedOrSkippedEpochDays,
             weekStartsOnMonday: Boolean = true,
-            maxLookbackMillis: Long = MISSED_ALARM_LOOKBACK_MS,
-        ): MissedHabitAlarm? {
-            if (!habit.alarmEnabled || habit.isArchived) return null
+        ): PendingScheduledAlarm? {
             val hour = habit.alarmHour ?: return null
             val minute = habit.alarmMinute ?: return null
-            val windowStartMillis = nowMillis - maxLookbackMillis
-            val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
-            val windowStartDate = Instant.ofEpochMilli(windowStartMillis).atZone(zoneId).toLocalDate()
+            val targetDate = resolveNextHabitAlarmDate(
+                habit = habit,
+                fromDate = fromDate,
+                nowMillis = nowMillis,
+                zoneId = zoneId,
+                completedOrSkippedEpochDays = completedOrSkippedEpochDays,
+                completedEpochDays = completedEpochDays,
+                weekStartsOnMonday = weekStartsOnMonday,
+            ) ?: return null
+            val triggerAtMillis = targetDate
+                .atTime(hour, minute)
+                .atZone(zoneId)
+                .toInstant()
+                .toEpochMilli()
+            return PendingScheduledAlarm(
+                taskId = habitAlarmTaskId(habit.id),
+                title = habit.title,
+                notes = habit.notes,
+                epochDay = targetDate.toEpochDay(),
+                triggerAtMillis = triggerAtMillis,
+                reminderOffset = 0,
+            )
+        }
 
-            var candidateDate = today
-            while (!candidateDate.isBefore(windowStartDate)) {
-                if (habit.occursOn(candidateDate)) {
-                    val triggerAtMillis = candidateDate
-                        .atTime(hour, minute)
-                        .atZone(zoneId)
-                        .toInstant()
-                        .toEpochMilli()
-                    val withinWindow = triggerAtMillis <= nowMillis &&
-                        (nowMillis - triggerAtMillis) <= maxLookbackMillis &&
-                        !(habit.createdAtMillis > 0L && triggerAtMillis < habit.createdAtMillis)
-                    if (withinWindow) {
-                        val candidateEpoch = candidateDate.toEpochDay()
-                        val skippedOrDone = completedOrSkippedEpochDays.contains(candidateEpoch)
-                        val periodGoalMet = isFlexibleHabitPeriodGoalMet(
-                            habit = habit,
-                            date = candidateDate,
-                            completedEpochDays = completedEpochDays,
-                            weekStartsOnMonday = weekStartsOnMonday,
-                        )
-                        if (!skippedOrDone && !periodGoalMet) {
-                            return MissedHabitAlarm(
-                                epochDay = candidateEpoch,
-                                triggerAtMillis = triggerAtMillis,
-                            )
-                        }
-                    }
-                }
-                candidateDate = candidateDate.minusDays(1)
-            }
-            return null
+        internal fun buildPendingSpecialDayAlarm(
+            specialDay: SpecialDay,
+            fromDate: LocalDate,
+            nowMillis: Long,
+            zoneId: ZoneId = ZoneId.systemDefault(),
+            notes: String = "",
+            skipTargetEpochDay: Long? = null,
+            skipAtOrAboveOffset: Int? = null,
+        ): PendingScheduledAlarm? {
+            val next = resolveNextSpecialDayReminder(
+                specialDay = specialDay,
+                fromDate = fromDate,
+                nowMillis = nowMillis,
+                zoneId = zoneId,
+                skipTargetEpochDay = skipTargetEpochDay,
+                skipAtOrAboveOffset = skipAtOrAboveOffset,
+            ) ?: return null
+            return PendingScheduledAlarm(
+                taskId = -specialDay.id,
+                title = specialDay.title,
+                notes = notes,
+                epochDay = next.targetDate.toEpochDay(),
+                triggerAtMillis = next.triggerAtMillis,
+                reminderOffset = next.reminderOffset,
+            )
         }
 
         internal fun resolveNextTaskAlarmDate(

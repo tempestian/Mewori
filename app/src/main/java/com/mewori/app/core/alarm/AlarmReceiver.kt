@@ -55,8 +55,12 @@ class AlarmReceiver : BroadcastReceiver() {
         when (intent.action) {
             AlarmExtras.ACTION_ALARM_TRIGGER -> {
                 val isSnooze = intent.getBooleanExtra(AlarmExtras.EXTRA_IS_SNOOZE, false)
-                if (isSnooze && taskId != 0L && intent.hasExtra(AlarmExtras.EXTRA_TASK_ID)) {
-                    alarmScheduler.clearPersistedSnooze(taskId)
+                if (taskId != 0L && intent.hasExtra(AlarmExtras.EXTRA_TASK_ID)) {
+                    if (isSnooze) {
+                        alarmScheduler.clearPersistedSnooze(taskId)
+                    } else {
+                        alarmScheduler.clearPersistedScheduledAlarm(taskId)
+                    }
                 }
                 val serviceIntent = Intent(context, AlarmPlaybackService::class.java).apply {
                     action = AlarmExtras.ACTION_ALARM_TRIGGER
