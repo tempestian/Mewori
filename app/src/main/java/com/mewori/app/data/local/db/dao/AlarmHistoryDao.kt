@@ -18,6 +18,12 @@ interface AlarmHistoryDao {
     @Query("SELECT COUNT(*) FROM alarm_history WHERE task_id = :taskId AND epoch_day = :epochDay")
     suspend fun countForTaskOnDay(taskId: Long, epochDay: Long): Int
 
+    @Query(
+        "SELECT COUNT(*) FROM alarm_history " +
+            "WHERE task_id = :taskId AND triggered_at_millis >= :fromMillis AND triggered_at_millis <= :toMillis",
+    )
+    suspend fun countForTaskInTriggerWindow(taskId: Long, fromMillis: Long, toMillis: Long): Int
+
     @Insert
     suspend fun insert(entry: AlarmHistoryEntity): Long
 

@@ -36,6 +36,7 @@ object ThemePrefsCache {
     private const val KEY_APP_ICON_SHOW_CAT = "app_icon_show_cat"
     private const val KEY_CALENDAR_SYSTEM = "calendar_system"
     private const val KEY_USE_24_HOUR_TIME = "use_24_hour_time"
+    private const val KEY_WEEK_STARTS_ON_MONDAY = "week_starts_on_monday"
     private const val KEY_SYNCED_PLATFORM_NIGHT_MODE = "synced_platform_night_mode"
 
     fun read(context: Context): CachedThemePrefs {
@@ -194,6 +195,20 @@ object ThemePrefsCache {
             .apply()
     }
 
+    fun readWeekStartsOnMonday(context: Context): Boolean {
+        return context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_WEEK_STARTS_ON_MONDAY, true)
+    }
+
+    fun saveWeekStartsOnMonday(context: Context, weekStartsOnMonday: Boolean) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_WEEK_STARTS_ON_MONDAY, weekStartsOnMonday)
+            .apply()
+    }
+
     fun saveIfChanged(
         context: Context,
         mode: ThemeMode,
@@ -254,6 +269,7 @@ object ThemePrefsCache {
         cornerCatStickerId: String = UserPreferences.DEFAULT_CORNER_CAT_STICKER_ID,
         calendarSystem: CalendarSystem = CalendarSystem.GREGORIAN,
         use24HourTime: Boolean = true,
+        weekStartsOnMonday: Boolean = true,
     ) {
         val sanitizedSnooze = if (alarmSnoozeMinutes in UserPreferences.ALLOWED_SNOOZE_MINUTES) {
             alarmSnoozeMinutes
@@ -273,6 +289,7 @@ object ThemePrefsCache {
             .putString(KEY_CORNER_CAT_STICKER_ID, cornerCatStickerId)
             .putString(KEY_CALENDAR_SYSTEM, calendarSystem.name)
             .putBoolean(KEY_USE_24_HOUR_TIME, use24HourTime)
+            .putBoolean(KEY_WEEK_STARTS_ON_MONDAY, weekStartsOnMonday)
             .commit()
         syncPlatformNightMode(context, mode)
     }

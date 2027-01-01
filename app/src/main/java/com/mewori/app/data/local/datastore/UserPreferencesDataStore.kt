@@ -69,6 +69,9 @@ class UserPreferencesDataStore @Inject constructor(
             if (ThemePrefsCache.readUse24HourTime(appContext) != parsed.use24HourTime) {
                 ThemePrefsCache.saveUse24HourTime(appContext, parsed.use24HourTime)
             }
+            if (ThemePrefsCache.readWeekStartsOnMonday(appContext) != parsed.weekStartsOnMonday) {
+                ThemePrefsCache.saveWeekStartsOnMonday(appContext, parsed.weekStartsOnMonday)
+            }
         }
         .map { prefs -> parsePreferences(prefs) }
         .shareIn(
@@ -97,6 +100,8 @@ class UserPreferencesDataStore @Inject constructor(
     }
 
     suspend fun setWeekStartsOnMonday(startsOnMonday: Boolean) {
+        if (BackupManager.isRestartPending) return
+        ThemePrefsCache.saveWeekStartsOnMonday(appContext, startsOnMonday)
         safeEdit { prefs -> prefs[Keys.WEEK_STARTS_ON_MONDAY] = startsOnMonday }
     }
 

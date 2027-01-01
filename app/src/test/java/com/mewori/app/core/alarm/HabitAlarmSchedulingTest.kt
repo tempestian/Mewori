@@ -1,5 +1,6 @@
 package com.mewori.app.core.alarm
 
+import com.mewori.app.domain.model.HabitFrequencyMode
 import com.mewori.app.domain.model.HabitItem
 import com.mewori.app.domain.model.SpecialDayRepeat
 import org.junit.Assert.assertEquals
@@ -86,5 +87,107 @@ class HabitAlarmSchedulingTest {
             )
             assertEquals("Notification buckets collided for id=$id", 3, buckets.size)
         }
+    }
+
+    @Test
+    fun resolveNextHabitAlarmDate_skipsRestOfWeekWhenFlexibleWeeklyGoalIsMet() {
+        val monday = LocalDate.of(2026, 6, 15) // Monday
+        val thursday = LocalDate.of(2026, 6, 18) // Thursday
+        val nextMonday = LocalDate.of(2026, 6, 22)
+        val nowMillis = ZonedDateTime.of(2026, 6, 18, 8, 0, 0, 0, zone).toInstant().toEpochMilli()
+
+        val weeklyHabit = HabitItem(
+            id = 20L,
+            title = "Gym 3x/week",
+            startEpochDay = monday.minusWeeks(1).toEpochDay(),
+            frequencyMode = HabitFrequencyMode.FLEXIBLE_WEEKLY,
+            frequencyTargetCount = 3,
+            alarmEnabled = true,
+            alarmHour = 9,
+            alarmMinute = 0,
+        )
+
+        // Completed Mon, Tue, Wed -> target 3/3 met -> next alarm jumps to next Monday
+        val done3 = setOf(
+            monday.toEpochDay(),
+            monday.plusDays(1).toEpochDay(),
+            monday.plusDays(2).toEpochDay(),
+        )
+        assertEquals(
+            nextMonday,
+            AlarmScheduler.resolveNextHabitAlarmDate(
+                habit = weeklyHabit,
+                fromDate = thursday,
+                nowMillis = nowMillis,
+                zoneId = zone,
+                completedOrSkippedEpochDays = done3,
+                completedEpochDays = done3,
+                weekStartsOnMonday = true,
+            ),
+        )
+
+        // Only 2 done + 1 skipped -> goal NOT yet met -> schedules Thursday (same week)
+        val done2 = setOf(monday.toEpochDay(), monday.plusDays(1).toEpochDay())
+        val done2PlusSkippedWed = done2 + monday.plusDays(2).toEpochDay()
+        assertEquals(
+            thursday,
+            AlarmScheduler.resolveNextHabitAlarmDate(
+                habit = weeklyHabit,
+                fromDate = thursday,
+                nowMillis = nowMillis,
+                zoneId = zone,
+                completedOrSkippedEpochDays = done2PlusSkippedWed,
+                completedEpochDays = done2,
+                weekStartsOnMonday = true,
+            ),
+        )
+
+        // Sunday week start: Sun Jun 14 .. Sat Jun 20 -> next period starts Sun Jun 21
+        assertEquals(
+            LocalDate.of(2026, 6, 21),
+            AlarmScheduler.resolveNextHabitAlarmDate(
+                habit = weeklyHabit,
+                fromDate = thursday,
+                nowMillis = nowMillis,
+                zoneId = zone,
+                completedOrSkippedEpochDays = done3,
+                completedEpochDays = done3,
+                weekStartsOnMonday = false,
+            ),
+        )
+    }
+
+    @Test
+    fun resolveNextHabitAlarmDate_skipsRestOfMonthWhenFlexibleMonthlyGoalIsMet() {
+        val june10 = LocalDate.of(2026, 6, 10)
+        val nowMillis = ZonedDateTime.of(2026, 6, 10, 8, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val monthlyHabit = HabitItem(
+            id = 21L,
+            title = "Deep clean 4x/month",
+            startEpochDay = LocalDate.of(2026, 6, 1).toEpochDay(),
+            frequencyMode = HabitFrequencyMode.FLEXIBLE_MONTHLY,
+            frequencyTargetCount = 4,
+            alarmEnabled = true,
+            alarmHour = 9,
+            alarmMinute = 0,
+        )
+        val done4InJune = setOf(
+            LocalDate.of(2026, 6, 1).toEpochDay(),
+            LocalDate.of(2026, 6, 3).toEpochDay(),
+            LocalDate.of(2026, 6, 5).toEpochDay(),
+            LocalDate.of(2026, 6, 8).toEpochDay(),
+        )
+
+        assertEquals(
+            LocalDate.of(2026, 7, 1),
+            AlarmScheduler.resolveNextHabitAlarmDate(
+                habit = monthlyHabit,
+                fromDate = june10,
+                nowMillis = nowMillis,
+                zoneId = zone,
+                completedOrSkippedEpochDays = done4InJune,
+                completedEpochDays = done4InJune,
+            ),
+        )
     }
 }

@@ -154,25 +154,51 @@ class HabitCoordinator @Inject constructor(
     }
 
     private suspend fun rescheduleHabitAlarmIfNeeded(habitId: Long, epochDay: Long) {
-        val todayEpoch = LocalDate.now().toEpochDay()
-        if (epochDay < todayEpoch) return
         val habit = habitRepository.getHabitById(habitId) ?: return
         if (!habit.alarmEnabled || habit.isArchived) return
-        val doneOrSkipped = habitRepository.getCompletedOrSkippedEpochDaysFrom(habitId, todayEpoch)
+        val today = LocalDate.now()
+        val todayEpoch = today.toEpochDay()
+        val weekStartsOnMonday = ThemePrefsCache.readWeekStartsOnMonday(appContext)
+        val queryStart = AlarmScheduler.habitCompletionQueryStartDate(
+            habit = habit,
+            fromDate = today,
+            weekStartsOnMonday = weekStartsOnMonday,
+        )
+        if (epochDay < queryStart.toEpochDay()) return
+        val completions = habitRepository.getAlarmCompletionsFrom(habitId, queryStart.toEpochDay())
+        val periodGoalMet = AlarmScheduler.isFlexibleHabitPeriodGoalMet(
+            habit = habit,
+            date = today,
+            completedEpochDays = completions.completedEpochDays,
+            weekStartsOnMonday = weekStartsOnMonday,
+        )
         alarmScheduler.scheduleHabitAlarm(
             habit = habit,
-            completedOrSkippedEpochDays = doneOrSkipped,
-            cancelExistingSnooze = epochDay == todayEpoch && doneOrSkipped.contains(todayEpoch),
+            fromDate = today,
+            completedOrSkippedEpochDays = completions.completedOrSkippedEpochDays,
+            completedEpochDays = completions.completedEpochDays,
+            weekStartsOnMonday = weekStartsOnMonday,
+            cancelExistingSnooze = (epochDay == todayEpoch && completions.completedOrSkippedEpochDays.contains(todayEpoch)) ||
+                periodGoalMet,
         )
     }
 
     private suspend fun syncHabitAlarm(habit: HabitItem, cancelExistingSnooze: Boolean) {
         if (habit.alarmEnabled && !habit.isArchived) {
-            val todayEpoch = LocalDate.now().toEpochDay()
-            val doneOrSkipped = habitRepository.getCompletedOrSkippedEpochDaysFrom(habit.id, todayEpoch)
+            val today = LocalDate.now()
+            val weekStartsOnMonday = ThemePrefsCache.readWeekStartsOnMonday(appContext)
+            val queryStart = AlarmScheduler.habitCompletionQueryStartDate(
+                habit = habit,
+                fromDate = today,
+                weekStartsOnMonday = weekStartsOnMonday,
+            )
+            val completions = habitRepository.getAlarmCompletionsFrom(habit.id, queryStart.toEpochDay())
             alarmScheduler.scheduleHabitAlarm(
                 habit = habit,
-                completedOrSkippedEpochDays = doneOrSkipped,
+                fromDate = today,
+                completedOrSkippedEpochDays = completions.completedOrSkippedEpochDays,
+                completedEpochDays = completions.completedEpochDays,
+                weekStartsOnMonday = weekStartsOnMonday,
                 cancelExistingSnooze = cancelExistingSnooze,
             )
         } else {

@@ -57,6 +57,26 @@ class AlarmHistoryRepositoryImpl @Inject constructor(
         )
     }
 
+    override suspend fun recordMissedAlarm(
+        taskId: Long,
+        epochDay: Long,
+        title: String,
+        notes: String,
+        triggeredAtMillis: Long,
+    ): Long {
+        return alarmHistoryDao.insert(
+            AlarmHistoryEntity(
+                taskId = taskId,
+                epochDay = epochDay,
+                title = title,
+                notes = notes,
+                triggeredAtMillis = triggeredAtMillis,
+                status = AlarmHistoryEntity.STATUS_MISSED,
+                isRead = false,
+            ),
+        )
+    }
+
     override suspend fun updateStatus(id: Long, status: AlarmHistoryStatus) {
         alarmHistoryDao.updateStatus(
             id = id,
@@ -71,6 +91,10 @@ class AlarmHistoryRepositoryImpl @Inject constructor(
 
     override suspend fun hasRecordForTaskOnDay(taskId: Long, epochDay: Long): Boolean {
         return alarmHistoryDao.countForTaskOnDay(taskId, epochDay) > 0
+    }
+
+    override suspend fun hasRecordForTaskInWindow(taskId: Long, fromMillis: Long, toMillis: Long): Boolean {
+        return alarmHistoryDao.countForTaskInTriggerWindow(taskId, fromMillis, toMillis) > 0
     }
 
     override suspend fun markAllAsRead() {

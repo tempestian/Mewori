@@ -7,6 +7,11 @@ import com.mewori.app.domain.model.HabitLogStatus
 import com.mewori.app.domain.model.HabitStats
 import kotlinx.coroutines.flow.Flow
 
+data class HabitAlarmCompletions(
+    val completedOrSkippedEpochDays: Set<Long> = emptySet(),
+    val completedEpochDays: Set<Long> = emptySet(),
+)
+
 interface HabitRepository {
     fun observeHabitsForDay(epochDay: Long): Flow<List<HabitDayEntry>>
     fun observeAllActiveHabitsWithTodayStatus(todayEpochDay: Long): Flow<List<HabitDayEntry>>
@@ -17,6 +22,7 @@ interface HabitRepository {
     suspend fun getAllActiveAlarmHabits(): List<HabitItem>
     suspend fun getLogsForHabit(habitId: Long): List<HabitLog>
     suspend fun getCompletedOrSkippedEpochDaysFrom(habitId: Long, fromEpochDay: Long): Set<Long>
+    suspend fun getAlarmCompletionsFrom(habitId: Long, fromEpochDay: Long): HabitAlarmCompletions
     suspend fun saveHabit(habit: HabitItem): Long
     suspend fun setHabitArchived(habitId: Long, archived: Boolean)
     suspend fun updateHabitSortOrders(orderedHabitIds: List<Long>)

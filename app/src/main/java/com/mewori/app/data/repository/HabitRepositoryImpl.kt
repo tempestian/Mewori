@@ -18,6 +18,7 @@ import com.mewori.app.domain.model.HabitStats
 import com.mewori.app.domain.model.HabitTargetType
 import com.mewori.app.domain.model.HabitType
 import com.mewori.app.domain.model.SpecialDayRepeat
+import com.mewori.app.domain.repository.HabitAlarmCompletions
 import com.mewori.app.domain.repository.HabitRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -211,14 +212,31 @@ class HabitRepositoryImpl @Inject constructor(
         habitId: Long,
         fromEpochDay: Long,
     ): Set<Long> {
-        val habit = habitDao.getById(habitId)?.toDomain() ?: return emptySet()
-        return habitLogDao.getForHabit(habitId)
-            .asSequence()
-            .filter { it.epochDay >= fromEpochDay }
-            .map { it.toDomain() }
-            .filter { habit.isLogEffectivelyDone(it) || it.status == HabitLogStatus.SKIPPED }
-            .map { it.epochDay }
-            .toSet()
+        return getAlarmCompletionsFrom(habitId, fromEpochDay).completedOrSkippedEpochDays
+    }
+
+    override suspend fun getAlarmCompletionsFrom(
+        habitId: Long,
+        fromEpochDay: Long,
+    ): HabitAlarmCompletions {
+        val habit = habitDao.getById(habitId)?.toDomain() ?: return HabitAlarmCompletions()
+        val doneOrSkipped = HashSet<Long>()
+        val doneOnly = HashSet<Long>()
+        habitLogDao.getForHabit(habitId).forEach { entity ->
+            if (entity.epochDay < fromEpochDay) return@forEach
+            val log = entity.toDomain()
+            val isDone = habit.isLogEffectivelyDone(log)
+            if (isDone) {
+                doneOnly += log.epochDay
+                doneOrSkipped += log.epochDay
+            } else if (log.status == HabitLogStatus.SKIPPED) {
+                doneOrSkipped += log.epochDay
+            }
+        }
+        return HabitAlarmCompletions(
+            completedOrSkippedEpochDays = doneOrSkipped,
+            completedEpochDays = doneOnly,
+        )
     }
 
     override suspend fun saveHabit(habit: HabitItem): Long {
