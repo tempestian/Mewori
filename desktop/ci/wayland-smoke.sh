@@ -31,6 +31,8 @@ for _ in $(seq 180); do
         sleep 5
         kill -0 "$app_pid"
         grim smoke/window.png
+        jq -c '.. | objects | select(.pid? != null) | {name, shell, app_id, rect}' smoke/tree.json
+        echo "SHOT_BEGIN"; grim -s 0.5 - | base64 -w 76; echo "SHOT_END"
         echo "OK: native Wayland window is open"
         exit 0
     fi
