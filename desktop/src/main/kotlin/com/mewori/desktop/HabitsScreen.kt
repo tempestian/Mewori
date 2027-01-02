@@ -30,9 +30,9 @@ fun ColumnScope.HabitsScreen(state: AppState) {
     var time by remember { mutableStateOf("") }
     val validTime = time.isBlank() || parseTime(time) != null
 
-    Title("Habits")
+    Title(state.strings["habit_badge_label"])
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(title, { title = it }, Modifier.width(260.dp), singleLine = true, label = { Text("Habit") })
+        OutlinedTextField(title, { title = it }, Modifier.width(260.dp), singleLine = true, label = { Text(state.strings["habit_editor_title_label"]) })
         OutlinedTextField(target, { target = it }, Modifier.width(140.dp), singleLine = true, label = { Text("Target (count)") })
         OutlinedTextField(time, { time = it }, Modifier.width(110.dp), singleLine = true, isError = !validTime, label = { Text("HH:MM") })
         Button(enabled = title.isNotBlank() && validTime, onClick = {
@@ -57,10 +57,10 @@ fun ColumnScope.HabitsScreen(state: AppState) {
             val today = LocalDate.now().toEpochDay()
             val stats by live(null, habit.id, today) { state.graph.habits.observeHabitStats(habit.id, today) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(habit.title + if (habit.isArchived) " (archived)" else "", Modifier.weight(1f))
+                Text(habit.title + if (habit.isArchived) " (${state.strings["habit_archived_badge"]})" else "", Modifier.weight(1f))
                 stats?.let { Text("🔥 ${it.currentStreak}   best ${it.bestStreak}   30d ${(it.completionRate30d * 100).toInt()}%") }
                 TextButton(onClick = { state.graph.write { state.graph.habits.setHabitArchived(habit.id, !habit.isArchived) } }) {
-                    Text(if (habit.isArchived) "Restore" else "Archive")
+                    Text(state.strings[if (habit.isArchived) "habit_action_restore" else "habit_action_archive"])
                 }
                 TextButton(onClick = { state.graph.write { state.graph.habits.deleteHabit(habit.id) } }) { Text("✕") }
             }

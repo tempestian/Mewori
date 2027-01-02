@@ -22,7 +22,7 @@ jobs:
       - name: Install compositor and runtime libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y sway grim jq libgtk-3-0t64 libegl1 libegl-mesa0 libgl1-mesa-dri libxkbcommon0 fonts-noto-core fonts-noto-color-emoji libnotify-bin
+          sudo apt-get install -y sway grim jq libgtk-3-0t64 libegl1 libegl-mesa0 libgl1-mesa-dri libxkbcommon0 fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji libnotify-bin
       - name: Build desktop app
         run: |
           chmod +x gradlew

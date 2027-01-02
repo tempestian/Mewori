@@ -112,7 +112,7 @@ fun ColumnScope.SettingsScreen(state: AppState) {
         Section(state.strings["settings_theme_title"])
         Row(horizontalArrangement = gap) {
             listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK).forEach { mode ->
-                FilterChip(prefs.themeMode == mode, { graph.write { graph.preferences.setThemeMode(mode) } }, { Text(mode.name) })
+                FilterChip(prefs.themeMode == mode, { graph.write { graph.preferences.setThemeMode(mode) } }, { Text(state.strings["settings_theme_${mode.name.lowercase()}"]) })
             }
         }
 
@@ -132,7 +132,7 @@ fun ColumnScope.SettingsScreen(state: AppState) {
         Section(state.strings["settings_calendar_section"])
         Row(horizontalArrangement = gap) {
             CalendarSystem.entries.forEach { system ->
-                FilterChip(prefs.calendarSystem == system, { graph.write { graph.preferences.setCalendarSystem(system) } }, { Text(system.name) })
+                FilterChip(prefs.calendarSystem == system, { graph.write { graph.preferences.setCalendarSystem(system) } }, { Text(system.name.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercase)) })
             }
         }
         Toggle(state.strings["settings_week_start_title"], prefs.weekStartsOnMonday) { graph.write { graph.preferences.setWeekStartsOnMonday(it) } }

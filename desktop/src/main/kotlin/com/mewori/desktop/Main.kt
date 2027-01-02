@@ -99,7 +99,7 @@ private fun App(graph: Graph, prefs: UserPreferences, dark: Boolean) {
                         Screen.CALENDAR to strings["nav_tab_calendar"],
                         Screen.PLANNED to strings["nav_tab_upcoming"],
                         Screen.DIARY to strings["nav_tab_diary"],
-                        Screen.HABITS to "Habits",
+                        Screen.HABITS to strings["habit_badge_label"],
                         Screen.CYCLE to strings["cycle_card_title"],
                         Screen.SEARCH to strings["search_title"],
                         Screen.SETTINGS to strings["settings_title"],
