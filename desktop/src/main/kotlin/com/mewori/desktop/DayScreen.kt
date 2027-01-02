@@ -96,7 +96,7 @@ private fun NewTask(state: AppState) {
 
     FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(title, { title = it }, Modifier.weight(1f).widthIn(min = 240.dp), singleLine = true, label = { Text(state.strings["task_editor_title_label"]) })
-        OutlinedTextField(time, { time = it }, Modifier.width(110.dp), singleLine = true, isError = !validTime, label = { Text("HH:MM") })
+        OutlinedTextField(time, { time = it }, Modifier.width(110.dp), singleLine = true, isError = !validTime, label = { Text(state.strings["desktop_time_hint"]) })
         TextButton(onClick = { repeat = SpecialDayRepeat.entries[(repeat.ordinal + 1) % SpecialDayRepeat.entries.size] }) {
             Text(state.strings.get(repeat.labelRes))
         }
