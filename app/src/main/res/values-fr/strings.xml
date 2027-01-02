@@ -653,6 +653,11 @@
     <string name="upcoming_filter_reminders">Rappels</string>
     <string name="upcoming_filter_special_days">Jours spéciaux</string>
     <string name="upcoming_filter_cycle">Cycle</string>
+    <string name="upcoming_section_this_week">Cette semaine</string>
+    <string name="upcoming_section_later">Plus tard</string>
+    <string name="upcoming_sort_chronological">Chronologique</string>
+    <string name="upcoming_sort_creation">Ordre personnalisé</string>
+    <string name="cd_upcoming_sort_toggle">Changer l\'ordre de tri</string>
     <string name="sticker_pack_all">Tous</string>
     <string name="sticker_pack_mewori_cats">Chats Mewori</string>
     <string name="sticker_pack_memories_mood">Souvenirs &amp; Humeurs</string>

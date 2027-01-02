@@ -633,6 +633,11 @@
     <string name="upcoming_filter_reminders">リマインダー</string>
     <string name="upcoming_filter_special_days">特別な日</string>
     <string name="upcoming_filter_cycle">周期</string>
+    <string name="upcoming_section_this_week">今週</string>
+    <string name="upcoming_section_later">それ以降</string>
+    <string name="upcoming_sort_chronological">時系列順</string>
+    <string name="upcoming_sort_creation">カスタム順</string>
+    <string name="cd_upcoming_sort_toggle">並び順を切り替え</string>
     <string name="sticker_pack_all">すべて</string>
     <string name="sticker_pack_mewori_cats">Meworiねこ</string>
     <string name="sticker_pack_memories_mood">思い出と気分</string>

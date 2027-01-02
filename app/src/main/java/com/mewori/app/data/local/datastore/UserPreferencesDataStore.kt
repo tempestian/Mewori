@@ -154,6 +154,10 @@ class UserPreferencesDataStore @Inject constructor(
         safeEdit { prefs -> prefs[Keys.DIARY_PAPER_STYLE] = style.name }
     }
 
+    suspend fun setUpcomingSortMode(mode: UpcomingSortMode) {
+        safeEdit { prefs -> prefs[Keys.UPCOMING_SORT_MODE] = mode.name }
+    }
+
     suspend fun setDynamicColorEnabled(enabled: Boolean) {
         setColorTheme(if (enabled) AppColorTheme.WALLPAPER else AppColorTheme.SAKURA)
     }
@@ -377,6 +381,7 @@ class UserPreferencesDataStore @Inject constructor(
             val APP_COLOR_THEME = stringPreferencesKey("app_color_theme")
             val PAPER_TONE_MODE = stringPreferencesKey("paper_tone_mode")
             val DIARY_PAPER_STYLE = stringPreferencesKey("diary_paper_style")
+            val UPCOMING_SORT_MODE = stringPreferencesKey("upcoming_sort_mode")
             val DYNAMIC_COLOR_ENABLED = booleanPreferencesKey("dynamic_color_enabled")
             val APP_LANGUAGE = stringPreferencesKey("app_language")
             val SHOW_CORNER_CAT = booleanPreferencesKey("show_corner_cat")
@@ -416,6 +421,7 @@ class UserPreferencesDataStore @Inject constructor(
                 ?: if (legacyDynamic) AppColorTheme.WALLPAPER else AppColorTheme.SAKURA
             val paperToneMode = PaperToneMode.fromName(prefs[Keys.PAPER_TONE_MODE])
             val diaryPaperStyle = DiaryPaperStyle.fromName(prefs[Keys.DIARY_PAPER_STYLE])
+            val upcomingSortMode = UpcomingSortMode.fromName(prefs[Keys.UPCOMING_SORT_MODE])
             val appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false
             val appLanguage = AppLanguage.fromTag(prefs[Keys.APP_LANGUAGE])
 
@@ -433,6 +439,7 @@ class UserPreferencesDataStore @Inject constructor(
                 colorTheme = colorTheme,
                 paperToneMode = paperToneMode,
                 diaryPaperStyle = diaryPaperStyle,
+                upcomingSortMode = upcomingSortMode,
                 dynamicColorEnabled = colorTheme == AppColorTheme.WALLPAPER,
                 appLanguage = appLanguage,
                 showCornerCat = prefs[Keys.SHOW_CORNER_CAT] ?: true,

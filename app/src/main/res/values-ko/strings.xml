@@ -633,6 +633,11 @@
     <string name="upcoming_filter_reminders">알림</string>
     <string name="upcoming_filter_special_days">특별한 날</string>
     <string name="upcoming_filter_cycle">주기</string>
+    <string name="upcoming_section_this_week">이번 주</string>
+    <string name="upcoming_section_later">나중에</string>
+    <string name="upcoming_sort_chronological">시간순</string>
+    <string name="upcoming_sort_creation">사용자 지정</string>
+    <string name="cd_upcoming_sort_toggle">정렬 순서 전환</string>
     <string name="sticker_pack_all">전체</string>
     <string name="sticker_pack_mewori_cats">Mewori 고양이</string>
     <string name="sticker_pack_memories_mood">추억 &amp; 무드</string>

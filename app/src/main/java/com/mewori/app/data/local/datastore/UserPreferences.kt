@@ -45,6 +45,18 @@ enum class DiaryPaperStyle {
     }
 }
 
+enum class UpcomingSortMode {
+    CHRONOLOGICAL,
+    CREATION_ORDER;
+
+    companion object {
+        fun fromName(raw: String?): UpcomingSortMode {
+            if (raw.isNullOrBlank()) return CHRONOLOGICAL
+            return entries.firstOrNull { it.name == raw } ?: CHRONOLOGICAL
+        }
+    }
+}
+
 enum class AppColorTheme(
     @StringRes val labelRes: Int,
     val previewColorArgb: Long,
@@ -306,6 +318,7 @@ data class UserPreferences(
     val colorTheme: AppColorTheme = AppColorTheme.SAKURA,
     val paperToneMode: PaperToneMode = PaperToneMode.CLASSIC_NOTEBOOK,
     val diaryPaperStyle: DiaryPaperStyle = DiaryPaperStyle.LINED,
+    val upcomingSortMode: UpcomingSortMode = UpcomingSortMode.CHRONOLOGICAL,
     val dynamicColorEnabled: Boolean = false,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val showCornerCat: Boolean = true,

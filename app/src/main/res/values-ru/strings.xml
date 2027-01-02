@@ -663,6 +663,11 @@
     <string name="upcoming_filter_reminders">Напоминания</string>
     <string name="upcoming_filter_special_days">Особые дни</string>
     <string name="upcoming_filter_cycle">Цикл</string>
+    <string name="upcoming_section_this_week">На этой неделе</string>
+    <string name="upcoming_section_later">Позже</string>
+    <string name="upcoming_sort_chronological">Хронологически</string>
+    <string name="upcoming_sort_creation">Свой порядок</string>
+    <string name="cd_upcoming_sort_toggle">Переключить сортировку</string>
     <string name="sticker_pack_all">Все</string>
     <string name="sticker_pack_mewori_cats">Котики Mewori</string>
     <string name="sticker_pack_memories_mood">Память и настроение</string>

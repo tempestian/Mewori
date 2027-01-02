@@ -643,6 +643,11 @@
     <string name="upcoming_filter_reminders">Hatırlatmalar</string>
     <string name="upcoming_filter_special_days">Özel Günler</string>
     <string name="upcoming_filter_cycle">Döngü</string>
+    <string name="upcoming_section_this_week">Bu hafta</string>
+    <string name="upcoming_section_later">Daha sonra</string>
+    <string name="upcoming_sort_chronological">Kronolojik</string>
+    <string name="upcoming_sort_creation">Özel sıra</string>
+    <string name="cd_upcoming_sort_toggle">Sıralama düzenini değiştir</string>
     <string name="sticker_pack_all">Tümü</string>
     <string name="sticker_pack_mewori_cats">Mewori Kedileri</string>
     <string name="sticker_pack_memories_mood">Anı &amp; Ruh Hali</string>

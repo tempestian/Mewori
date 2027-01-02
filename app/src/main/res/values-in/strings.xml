@@ -633,6 +633,11 @@
     <string name="upcoming_filter_reminders">Pengingat</string>
     <string name="upcoming_filter_special_days">Hari Spesial</string>
     <string name="upcoming_filter_cycle">Siklus</string>
+    <string name="upcoming_section_this_week">Minggu ini</string>
+    <string name="upcoming_section_later">Nanti</string>
+    <string name="upcoming_sort_chronological">Kronologis</string>
+    <string name="upcoming_sort_creation">Urutan kustom</string>
+    <string name="cd_upcoming_sort_toggle">Ubah urutan</string>
     <string name="sticker_pack_all">Semua</string>
     <string name="sticker_pack_mewori_cats">Kucing Mewori</string>
     <string name="sticker_pack_memories_mood">Kenangan &amp; Suasana Hati</string>

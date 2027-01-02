@@ -643,6 +643,11 @@
     <string name="upcoming_filter_reminders">Erinnerungen</string>
     <string name="upcoming_filter_special_days">Besondere Tage</string>
     <string name="upcoming_filter_cycle">Zyklus</string>
+    <string name="upcoming_section_this_week">Diese Woche</string>
+    <string name="upcoming_section_later">Später</string>
+    <string name="upcoming_sort_chronological">Chronologisch</string>
+    <string name="upcoming_sort_creation">Eigene Reihenfolge</string>
+    <string name="cd_upcoming_sort_toggle">Sortierreihenfolge wechseln</string>
     <string name="sticker_pack_all">Alle</string>
     <string name="sticker_pack_mewori_cats">Mewori-Katzen</string>
     <string name="sticker_pack_memories_mood">Momente &amp; Stimmung</string>

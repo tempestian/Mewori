@@ -683,6 +683,11 @@
     <string name="upcoming_filter_reminders">التذكيرات</string>
     <string name="upcoming_filter_special_days">الأيام المميزة</string>
     <string name="upcoming_filter_cycle">الدورة</string>
+    <string name="upcoming_section_this_week">هذا الأسبوع</string>
+    <string name="upcoming_section_later">لاحقاً</string>
+    <string name="upcoming_sort_chronological">ترتيب زمني</string>
+    <string name="upcoming_sort_creation">ترتيب مخصّص</string>
+    <string name="cd_upcoming_sort_toggle">تغيير ترتيب العرض</string>
     <string name="sticker_pack_all">الكل</string>
     <string name="sticker_pack_mewori_cats">قطط Mewori</string>
     <string name="sticker_pack_memories_mood">الذكريات والمزاج</string>

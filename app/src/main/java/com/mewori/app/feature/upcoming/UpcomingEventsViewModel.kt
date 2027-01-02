@@ -11,6 +11,7 @@ import com.mewori.app.core.util.CyclePeriodWindow
 import com.mewori.app.core.util.CycleStatus
 import com.mewori.app.core.util.HabitCoordinator
 import com.mewori.app.core.util.HabitSaveValidation
+import com.mewori.app.data.local.datastore.UpcomingSortMode
 import com.mewori.app.data.local.datastore.UserPreferencesDataStore
 import com.mewori.app.domain.model.CycleLog
 import com.mewori.app.domain.model.HabitDayEntry
@@ -110,7 +111,9 @@ sealed interface UpcomingTimelineItem {
 data class UpcomingEventsUiState(
     val today: LocalDate = LocalDate.now(),
     val activeFilter: UpcomingFilter = UpcomingFilter.ALL,
+    val sortMode: UpcomingSortMode = UpcomingSortMode.CHRONOLOGICAL,
     val timelineItems: List<UpcomingTimelineItem> = emptyList(),
+    val timelineSections: List<UpcomingTimelineSection> = emptyList(),
     val cycleTrackingEnabled: Boolean = false,
     val lastPeriodStartEpochDay: Long? = null,
     val cycleLengthDays: Int = 28,
@@ -145,10 +148,12 @@ private data class UpcomingPrefsSlice(
     val periodDurationDays: Int,
     val pageTurnSoundEnabled: Boolean,
     val weekStartsOnMonday: Boolean,
+    val upcomingSortMode: UpcomingSortMode,
 )
 
 private data class ComputedUpcomingTimeline(
     val allItems: List<UpcomingTimelineItem>,
+    val sortMode: UpcomingSortMode,
     val archivedHabits: List<HabitItem>,
     val cycleTrackingEnabled: Boolean,
     val lastPeriodStartEpochDay: Long?,
@@ -193,6 +198,7 @@ class UpcomingEventsViewModel @Inject constructor(
                 periodDurationDays = prefs.periodDurationDays,
                 pageTurnSoundEnabled = prefs.pageTurnSoundEnabled,
                 weekStartsOnMonday = prefs.weekStartsOnMonday,
+                upcomingSortMode = prefs.upcomingSortMode,
             )
         }
         .distinctUntilChanged()
@@ -298,38 +304,14 @@ class UpcomingEventsViewModel @Inject constructor(
                 null
             }
 
-            val allItems = (taskItems + habitItems + eventItems + cycleItems).sortedWith(
-                compareBy<UpcomingTimelineItem>(
-                    { it.sortEpochDay },
-                    {
-                        when (it) {
-                            is UpcomingTimelineItem.PlannedTask ->
-                                if (it.task.effectiveCheckable && it.task.isCompleted) 2 else 0
-                            is UpcomingTimelineItem.PlannedHabit ->
-                                if (it.entry.isDone || it.entry.isSkipped) 2 else 0
-                            is UpcomingTimelineItem.PlannedEvent -> 1
-                            is UpcomingTimelineItem.PredictedCycle -> 1
-                        }
-                    },
-                    {
-                        when (it) {
-                            is UpcomingTimelineItem.PlannedTask -> it.task.sortOrder
-                            is UpcomingTimelineItem.PlannedHabit -> it.entry.habit.sortOrder
-                            else -> 0
-                        }
-                    },
-                    {
-                        when (it) {
-                            is UpcomingTimelineItem.PlannedTask -> it.task.createdAtMillis
-                            is UpcomingTimelineItem.PlannedHabit -> it.entry.habit.createdAtMillis
-                            else -> 0L
-                        }
-                    },
-                ),
+            val allItems = UpcomingTimelineOrganizer.sortItems(
+                items = taskItems + habitItems + eventItems + cycleItems,
+                sortMode = prefs.upcomingSortMode,
             )
 
             ComputedUpcomingTimeline(
                 allItems = allItems,
+                sortMode = prefs.upcomingSortMode,
                 archivedHabits = archivedHabits,
                 cycleTrackingEnabled = prefs.cycleTrackingEnabled,
                 lastPeriodStartEpochDay = effectiveLastStart,
@@ -364,10 +346,17 @@ class UpcomingEventsViewModel @Inject constructor(
                 UpcomingFilter.CYCLE -> timeline.allItems.filterIsInstance<UpcomingTimelineItem.PredictedCycle>()
             }
 
+            val groupedSections = UpcomingTimelineOrganizer.groupByPeriod(
+                sortedItems = filteredItems,
+                today = today,
+            )
+
             UpcomingEventsUiState(
                 today = today,
                 activeFilter = effectiveFilter,
+                sortMode = timeline.sortMode,
                 timelineItems = filteredItems,
+                timelineSections = groupedSections,
                 cycleTrackingEnabled = timeline.cycleTrackingEnabled,
                 lastPeriodStartEpochDay = timeline.lastPeriodStartEpochDay,
                 cycleLengthDays = timeline.cycleLengthDays,
@@ -398,6 +387,16 @@ class UpcomingEventsViewModel @Inject constructor(
 
     fun onFilterChange(filter: UpcomingFilter) {
         activeFilterFlow.value = filter
+    }
+
+    fun onToggleSortMode() {
+        val next = when (uiState.value.sortMode) {
+            UpcomingSortMode.CHRONOLOGICAL -> UpcomingSortMode.CREATION_ORDER
+            UpcomingSortMode.CREATION_ORDER -> UpcomingSortMode.CHRONOLOGICAL
+        }
+        viewModelScope.launch {
+            userPreferencesDataStore.setUpcomingSortMode(next)
+        }
     }
 
     fun onTogglePlannedTaskCompleted(task: TaskItem, occurrenceEpochDay: Long) {
@@ -974,7 +973,12 @@ class UpcomingEventsViewModel @Inject constructor(
     fun onMoveHabitOrder(habitId: Long, moveUp: Boolean) {
         val plannedHabits = uiState.value.timelineItems
             .filterIsInstance<UpcomingTimelineItem.PlannedHabit>()
-        val reorderedIds = reorderHabitInBucket(plannedHabits, habitId, moveUp) ?: return
+        val reorderedIds = reorderHabitInBucket(
+            items = plannedHabits,
+            habitId = habitId,
+            moveUp = moveUp,
+            sortMode = uiState.value.sortMode,
+        ) ?: return
         viewModelScope.launch {
             habitCoordinator.reorderHabits(reorderedIds)
         }
@@ -985,13 +989,21 @@ class UpcomingEventsViewModel @Inject constructor(
             items: List<UpcomingTimelineItem.PlannedHabit>,
             habitId: Long,
             moveUp: Boolean,
+            sortMode: UpcomingSortMode = UpcomingSortMode.CREATION_ORDER,
         ): List<Long>? {
             val targetItem = items.firstOrNull { it.entry.habit.id == habitId } ?: return null
             val targetBucketDone = targetItem.entry.isDone || targetItem.entry.isSkipped
+            val targetTimeMinutes = if (sortMode == UpcomingSortMode.CHRONOLOGICAL) {
+                UpcomingTimelineOrganizer.timeOfDayMinutes(targetItem)
+            } else {
+                null
+            }
             val bucketIndices = items.indices.filter { idx ->
                 val candidate = items[idx]
                 candidate.sortEpochDay == targetItem.sortEpochDay &&
-                    (candidate.entry.isDone || candidate.entry.isSkipped) == targetBucketDone
+                    (candidate.entry.isDone || candidate.entry.isSkipped) == targetBucketDone &&
+                    (sortMode == UpcomingSortMode.CREATION_ORDER ||
+                        UpcomingTimelineOrganizer.timeOfDayMinutes(candidate) == targetTimeMinutes)
             }
             val posInBucket = bucketIndices.indexOfFirst { items[it].entry.habit.id == habitId }
             if (posInBucket < 0) return null

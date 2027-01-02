@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -101,6 +102,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -124,6 +126,7 @@ import com.mewori.app.core.util.LocalCalendarSystem
 import com.mewori.app.core.util.LocalPhotoStorage
 import com.mewori.app.core.util.LocalUse24HourTime
 import com.mewori.app.core.util.MeworiDateFormatter
+import com.mewori.app.data.local.datastore.UpcomingSortMode
 import com.mewori.app.domain.model.CycleLog
 import com.mewori.app.domain.model.PlanItemType
 import com.mewori.app.domain.model.SpecialDayRepeat
@@ -301,10 +304,17 @@ fun UpcomingEventsScreen(
             )
         },
     ) { innerPadding ->
-        val habitBucketsByDayAndDone = remember(uiState.timelineItems) {
+        val habitBucketsByDayAndDone = remember(uiState.timelineItems, uiState.sortMode) {
             uiState.timelineItems
                 .filterIsInstance<UpcomingTimelineItem.PlannedHabit>()
-                .groupBy { it.sortEpochDay to (it.entry.isDone || it.entry.isSkipped) }
+                .groupBy { habitItem ->
+                    val timeKey = if (uiState.sortMode == UpcomingSortMode.CHRONOLOGICAL) {
+                        UpcomingTimelineOrganizer.timeOfDayMinutes(habitItem)
+                    } else {
+                        null
+                    }
+                    Triple(habitItem.sortEpochDay, habitItem.entry.isDone || habitItem.entry.isSkipped, timeKey)
+                }
                 .mapValues { (_, list) -> list.map { it.entry.habit.id } }
         }
         LazyColumn(
@@ -360,6 +370,56 @@ fun UpcomingEventsScreen(
                                 selectedContainerColor = colors.sakuraSoft,
                                 selectedLabelColor = colors.inkPrimary,
                             ),
+                        )
+                    }
+                }
+            }
+
+            if (uiState.activeFilter != UpcomingFilter.CYCLE) {
+                item(key = "sort_mode_row") {
+                    val isChronological = uiState.sortMode == UpcomingSortMode.CHRONOLOGICAL
+                    val sortLabel = stringResource(
+                        id = if (isChronological) {
+                            R.string.upcoming_sort_chronological
+                        } else {
+                            R.string.upcoming_sort_creation
+                        },
+                    )
+                    val toggleDesc = stringResource(id = R.string.cd_upcoming_sort_toggle)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilterChip(
+                            selected = isChronological,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.onToggleSortMode()
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapVert,
+                                    contentDescription = null,
+                                    tint = if (isChronological) colors.sakuraDeep else colors.inkSecondary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = sortLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.sakuraSoft.copy(alpha = 0.75f),
+                                selectedLabelColor = colors.inkPrimary,
+                            ),
+                            modifier = Modifier.semantics {
+                                contentDescription = "$toggleDesc: $sortLabel"
+                            },
                         )
                     }
                 }
@@ -527,17 +587,61 @@ fun UpcomingEventsScreen(
                     }
                 }
             } else {
-                items(
-                    items = uiState.timelineItems,
-                    key = { item ->
-                        when (item) {
-                            is UpcomingTimelineItem.PlannedTask -> "task_${item.task.id}_${item.sortEpochDay}"
-                            is UpcomingTimelineItem.PlannedHabit -> "habit_${item.entry.habit.id}_${item.sortEpochDay}"
-                            is UpcomingTimelineItem.PlannedEvent -> "event_${item.specialDay.id}"
-                            is UpcomingTimelineItem.PredictedCycle -> "cycle_${item.window.startEpochDay}"
+                uiState.timelineSections.forEach { section ->
+                    item(key = "section_${section.period.name}") {
+                        val sectionTitle = when (section.period) {
+                            UpcomingPeriodGroup.TODAY -> stringResource(id = R.string.special_day_today)
+                            UpcomingPeriodGroup.TOMORROW -> stringResource(id = R.string.special_day_tomorrow)
+                            UpcomingPeriodGroup.THIS_WEEK -> stringResource(id = R.string.upcoming_section_this_week)
+                            UpcomingPeriodGroup.LATER -> stringResource(id = R.string.upcoming_section_later)
                         }
-                    },
-                ) { item ->
+                        val isTodaySection = section.period == UpcomingPeriodGroup.TODAY
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = sectionTitle,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (isTodaySection) colors.sakuraDeep else colors.inkSecondary,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.weight(1f),
+                                color = colors.paperLine.copy(alpha = 0.75f),
+                            )
+                            Text(
+                                text = section.items.size.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isTodaySection) colors.sakuraDeep else colors.inkSecondary,
+                                modifier = Modifier
+                                    .clip(MaterialTheme.shapes.extraSmall)
+                                    .background(
+                                        if (isTodaySection) {
+                                            colors.sakuraSoft.copy(alpha = 0.8f)
+                                        } else {
+                                            colors.paperElevated
+                                        },
+                                    )
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+
+                    items(
+                        items = section.items,
+                        key = { item ->
+                            when (item) {
+                                is UpcomingTimelineItem.PlannedTask -> "task_${item.task.id}_${item.sortEpochDay}"
+                                is UpcomingTimelineItem.PlannedHabit -> "habit_${item.entry.habit.id}_${item.sortEpochDay}"
+                                is UpcomingTimelineItem.PlannedEvent -> "event_${item.specialDay.id}"
+                                is UpcomingTimelineItem.PredictedCycle -> "cycle_${item.window.startEpochDay}"
+                            }
+                        },
+                    ) { item ->
                     when (item) {
                         is UpcomingTimelineItem.PlannedTask -> {
                             val task = item.task
@@ -698,7 +802,12 @@ fun UpcomingEventsScreen(
                                 )
                             }
                             val entryBucketDone = entry.isDone || entry.isSkipped
-                            val bucketHabitIds = habitBucketsByDayAndDone[item.sortEpochDay to entryBucketDone].orEmpty()
+                            val habitTimeKey = if (uiState.sortMode == UpcomingSortMode.CHRONOLOGICAL) {
+                                UpcomingTimelineOrganizer.timeOfDayMinutes(item)
+                            } else {
+                                null
+                            }
+                            val bucketHabitIds = habitBucketsByDayAndDone[Triple(item.sortEpochDay, entryBucketDone, habitTimeKey)].orEmpty()
                             val habitIdx = bucketHabitIds.indexOf(habit.id)
                             val isHabitsTab = uiState.activeFilter == UpcomingFilter.HABITS
                             Surface(
@@ -818,8 +927,23 @@ fun UpcomingEventsScreen(
                                         val displayCategory = event.categoryLabel.ifBlank {
                                             stringResource(id = R.string.special_day_default_category)
                                         }
+                                        val eventSubtitle = buildList {
+                                            add(nextDateLabel)
+                                            add(displayCategory)
+                                            if (event.remindMe) {
+                                                add(
+                                                    MeworiDateFormatter.formatTime(
+                                                        event.remindHour,
+                                                        event.remindMinute,
+                                                        use24HourTime,
+                                                        currentLocale,
+                                                    ),
+                                                )
+                                            }
+                                            if (repeatDisplay.isNotEmpty()) add(repeatDisplay)
+                                        }.joinToString(" • ")
                                         Text(
-                                            text = "$nextDateLabel • $displayCategory$repeatText",
+                                            text = eventSubtitle,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.inkSecondary,
                                             maxLines = 2,
@@ -926,6 +1050,7 @@ fun UpcomingEventsScreen(
                         }
                     }
                 }
+            }
             }
 
             if (uiState.activeFilter == UpcomingFilter.HABITS && uiState.archivedHabits.isNotEmpty()) {

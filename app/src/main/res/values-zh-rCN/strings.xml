@@ -633,6 +633,11 @@
     <string name="upcoming_filter_reminders">提醒</string>
     <string name="upcoming_filter_special_days">特别的日子</string>
     <string name="upcoming_filter_cycle">周期</string>
+    <string name="upcoming_section_this_week">本周</string>
+    <string name="upcoming_section_later">之后</string>
+    <string name="upcoming_sort_chronological">按时间顺序</string>
+    <string name="upcoming_sort_creation">自定义顺序</string>
+    <string name="cd_upcoming_sort_toggle">切换排序方式</string>
     <string name="sticker_pack_all">全部</string>
     <string name="sticker_pack_mewori_cats">Mewori 小猫</string>
     <string name="sticker_pack_memories_mood">回忆与心情</string>
