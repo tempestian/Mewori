@@ -4,8 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,7 +60,7 @@ fun ColumnScope.DayScreen(state: AppState) {
             }
         }
     }
-    NoteEditor(state, day)
+    StickerBoard(state, day, StickerPage.DAY, Modifier.weight(1f)) { NoteEditor(state, day) }
 }
 
 @Composable
@@ -140,6 +139,6 @@ private fun NoteEditor(state: AppState, day: Long) {
         },
         enabled = loaded,
         label = { Text(state.strings["calendar_agenda_note_label"]) },
-        modifier = Modifier.fillMaxWidth().height(220.dp),
+        modifier = Modifier.fillMaxSize(),
     )
 }
