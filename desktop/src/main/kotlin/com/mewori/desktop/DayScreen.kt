@@ -2,10 +2,12 @@ package com.mewori.desktop
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -24,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mewori.app.domain.model.DailyMood
+import com.mewori.app.domain.model.HabitItem
 import com.mewori.app.domain.model.HabitType
 import com.mewori.app.domain.model.PlanItemType
 import com.mewori.app.domain.model.SpecialDayRepeat
@@ -50,7 +53,7 @@ fun ColumnScope.DayScreen(state: AppState) {
                 if (entry.habit.habitType == HabitType.COUNTABLE) {
                     TextButton(onClick = { graph.write { graph.habits.adjustCountableHabit(entry.habit.id, day, -entry.habit.effectiveStepValue) } }) { Text("−") }
                     TextButton(onClick = { graph.write { graph.habits.adjustCountableHabit(entry.habit.id, day, entry.habit.effectiveStepValue) } }) { Text("+") }
-                    Text("↻ ${entry.habit.title}: ${entry.currentValue} / ${entry.habit.effectiveTargetValue} ${entry.habit.unit}")
+                    Text("↻ ${entry.habit.title}: ${HabitItem.formatValue(entry.currentValue)} / ${HabitItem.formatValue(entry.habit.effectiveTargetValue)} ${entry.habit.unit}")
                 } else {
                     Checkbox(entry.isDone, onCheckedChange = { graph.write { graph.habits.toggleYesNoHabit(entry.habit.id, day) } })
                     Text("↻ ${entry.habit.title}")
@@ -92,8 +95,8 @@ private fun NewTask(state: AppState) {
     var reminder by remember { mutableStateOf(false) }
     val validTime = time.isBlank() || parseTime(time) != null
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(title, { title = it }, Modifier.weight(1f), singleLine = true, label = { Text(state.strings["task_editor_title_label"]) })
+    FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(title, { title = it }, Modifier.weight(1f).widthIn(min = 240.dp), singleLine = true, label = { Text(state.strings["task_editor_title_label"]) })
         OutlinedTextField(time, { time = it }, Modifier.width(110.dp), singleLine = true, isError = !validTime, label = { Text("HH:MM") })
         TextButton(onClick = { repeat = SpecialDayRepeat.entries[(repeat.ordinal + 1) % SpecialDayRepeat.entries.size] }) {
             Text(state.strings.get(repeat.labelRes))
