@@ -69,7 +69,9 @@ private fun DiaryEditor(state: AppState, day: Long) {
             singleLine = true,
             label = { Text(state.strings["diary_title_hint"]) },
         )
-        OutlinedTextField(current.content, { change(current.copy(content = it)) }, Modifier.fillMaxWidth().weight(1f))
+        StickerBoard(state, day, StickerPage.DIARY, Modifier.weight(1f)) {
+            OutlinedTextField(current.content, { change(current.copy(content = it)) }, Modifier.fillMaxSize())
+        }
         TextButton(onClick = {
             state.graph.write { state.graph.diary.deleteEntry(day) }
             entry = DiaryEntry(epochDay = day)
