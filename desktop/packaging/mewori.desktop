@@ -2,6 +2,8 @@
 Type=Application
 Name=Mewori
 Comment=Daily planner, habit tracker and diary
+Comment[tr]=Günlük planlayıcı, alışkanlık takibi ve günlük
+Comment[de]=Tagesplaner, Gewohnheitstracker und Tagebuch
 Exec=mewori
 Categories=Office;Calendar;
 Terminal=false
