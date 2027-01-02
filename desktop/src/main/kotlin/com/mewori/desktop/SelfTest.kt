@@ -2,7 +2,9 @@ package com.mewori.desktop
 
 import com.mewori.app.domain.model.DiaryEntry
 import com.mewori.app.domain.model.HabitItem
+import com.mewori.app.domain.model.PlacedSticker
 import com.mewori.app.domain.model.SpecialDayRepeat
+import com.mewori.app.domain.model.StickerCatalog
 import com.mewori.app.domain.model.TaskItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -27,6 +29,9 @@ fun selfTest(graph: Graph) {
 
             graph.diary.saveEntry(DiaryEntry(epochDay = day, title = "First desktop entry"))
             check(graph.diary.observeEntry(day).first()?.title == "First desktop entry") { "diary" }
+
+            val sticker = graph.stickers.saveSticker(PlacedSticker(epochDay = day, stickerId = StickerCatalog.allStickers.first().id))
+            check(graph.stickers.observeStickers(day).first().single().id == sticker) { "sticker" }
         }
     }.onSuccess { println("SELFTEST OK") }.onFailure {
         it.printStackTrace()
