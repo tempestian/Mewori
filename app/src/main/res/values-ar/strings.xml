@@ -336,6 +336,7 @@
     <string name="settings_default_font_title">الخط الافتراضي</string>
     <string name="settings_default_font_desc">يُستخدم تلقائيًا في الصفحات اليومية الجديدة.</string>
     <string name="settings_default_template_title">قالب الصفحة الافتراضي</string>
+    <string name="settings_diary_paper_style_title">نمط ورق اليوميات</string>
     <string name="settings_corner_cat_title">قط الزاوية</string>
     <string name="settings_corner_cat_desc">إظهار رسمة القط الصغير على الصفحات اليومية وشاشة القفل والمنبّهات.</string>
     <string name="settings_app_icon_title">أيقونة التطبيق</string>

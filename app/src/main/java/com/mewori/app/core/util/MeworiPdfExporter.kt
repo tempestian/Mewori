@@ -273,6 +273,8 @@ object MeworiPdfExporter {
                 DiaryPaperStyle.DOTTED -> PdfPaperAppearance.CREAM_DOTTED
                 DiaryPaperStyle.GRID -> PdfPaperAppearance.WARM_GRID
                 DiaryPaperStyle.PLAIN -> PdfPaperAppearance.BLANK_WARM
+                DiaryPaperStyle.SAKURA -> PdfPaperAppearance.SAKURA_BLOSSOM
+                DiaryPaperStyle.LAVENDER -> PdfPaperAppearance.LAVENDER_LINED
             }
             val dateLabel = MeworiDateFormatter.formatFullDateWithWeekday(
                 request.date,

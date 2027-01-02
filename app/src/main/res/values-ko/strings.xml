@@ -321,6 +321,7 @@
     <string name="settings_default_font_title">기본 글꼴</string>
     <string name="settings_default_font_desc">새 데일리 페이지에 자동으로 적용돼요.</string>
     <string name="settings_default_template_title">기본 속지 템플릿</string>
+    <string name="settings_diary_paper_style_title">일기장 속지 스타일</string>
     <string name="settings_corner_cat_title">모서리 고양이 마스코트</string>
     <string name="settings_corner_cat_desc">데일리 페이지, 앱 잠금, 알람 화면에 귀여운 고양이 일러스트를 표시해요.</string>
     <string name="settings_app_icon_title">앱 아이콘</string>

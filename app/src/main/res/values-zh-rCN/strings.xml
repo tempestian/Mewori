@@ -321,6 +321,7 @@
     <string name="settings_default_font_title">默认字体</string>
     <string name="settings_default_font_desc">自动应用于新建的每日手帐页。</string>
     <string name="settings_default_template_title">默认纸张模板</string>
+    <string name="settings_diary_paper_style_title">日记纸张样式</string>
     <string name="settings_corner_cat_title">角落小猫吉祥物</string>
     <string name="settings_corner_cat_desc">在每日手帐页、应用锁和闹钟界面显示小猫插画。</string>
     <string name="settings_app_icon_title">应用图标</string>

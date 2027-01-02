@@ -25,8 +25,10 @@ class NotebookPaperGeometryTest {
     }
 
     @Test
-    fun diaryPaperStyle_includesGridAndFallsBackToLined() {
+    fun diaryPaperStyle_includesGridSakuraLavenderAndFallsBackToLined() {
         assertEquals(DiaryPaperStyle.GRID, DiaryPaperStyle.fromName("GRID"))
+        assertEquals(DiaryPaperStyle.SAKURA, DiaryPaperStyle.fromName("SAKURA"))
+        assertEquals(DiaryPaperStyle.LAVENDER, DiaryPaperStyle.fromName("LAVENDER"))
         assertEquals(DiaryPaperStyle.LINED, DiaryPaperStyle.fromName(null))
         assertEquals(DiaryPaperStyle.LINED, DiaryPaperStyle.fromName("INVALID"))
     }
@@ -132,6 +134,12 @@ class NotebookPaperGeometryTest {
             assertNotEquals(Color.Transparent, resolveDiaryPaperRuleColor(DiaryPaperStyle.LINED, palette, isDark, isAmoled))
             assertNotEquals(Color.Transparent, resolveDiaryPaperRuleColor(DiaryPaperStyle.DOTTED, palette, isDark, isAmoled))
             assertNotEquals(Color.Transparent, resolveDiaryPaperRuleColor(DiaryPaperStyle.GRID, palette, isDark, isAmoled))
+            val sakuraDiary = resolveDiaryPaperStyle(DiaryPaperStyle.SAKURA, palette, isDark, isAmoled)
+            assertEquals(palette.templateSakuraPaper, sakuraDiary.paperBackground)
+            assertNotEquals(Color.Transparent, sakuraDiary.ruleColor)
+            val lavenderDiary = resolveDiaryPaperStyle(DiaryPaperStyle.LAVENDER, palette, isDark, isAmoled)
+            assertEquals(palette.templateLavenderPaper, lavenderDiary.paperBackground)
+            assertNotEquals(Color.Transparent, lavenderDiary.ruleColor)
         }
     }
 }

@@ -324,6 +324,7 @@
     <string name="settings_default_font_title">Varsayılan Yazı Tipi</string>
     <string name="settings_default_font_desc">Yeni oluşturulan defter sayfalarında otomatik kullanılır.</string>
     <string name="settings_default_template_title">Varsayılan Sayfa Şablonu</string>
+    <string name="settings_diary_paper_style_title">Hatıra Defteri Kağıt Stili</string>
     <string name="settings_corner_cat_title">Sayfa Köşesi Kedi Süsü</string>
     <string name="settings_corner_cat_desc">Defter sayfalarında, kilit ekranında ve alarmlarda küçük kedi çizimini gösterir.</string>
     <string name="settings_app_icon_title">Uygulama Simgesi</string>

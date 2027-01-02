@@ -327,6 +327,7 @@
     <string name="settings_default_font_title">Police par défaut</string>
     <string name="settings_default_font_desc">Utilisée automatiquement sur les nouvelles pages du jour.</string>
     <string name="settings_default_template_title">Modèle de page par défaut</string>
+    <string name="settings_diary_paper_style_title">Style de papier du journal</string>
     <string name="settings_corner_cat_title">Chat mascotte</string>
     <string name="settings_corner_cat_desc">Affiche le petit chat illustré sur les pages du jour, le verrouillage et les alarmes.</string>
     <string name="settings_app_icon_title">Icône de l\'application</string>

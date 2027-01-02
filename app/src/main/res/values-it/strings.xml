@@ -327,6 +327,7 @@
     <string name="settings_default_font_title">Carattere predefinito</string>
     <string name="settings_default_font_desc">Usato automaticamente sulle nuove pagine del giorno.</string>
     <string name="settings_default_template_title">Modello di pagina predefinito</string>
+    <string name="settings_diary_paper_style_title">Stile carta del diario</string>
     <string name="settings_corner_cat_title">Gattino nell\'angolo</string>
     <string name="settings_corner_cat_desc">Mostra la piccola illustrazione del gattino nelle pagine del giorno, sul blocco app e sulle sveglie.</string>
     <string name="settings_app_icon_title">Icona dell\'app</string>

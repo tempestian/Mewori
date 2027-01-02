@@ -327,6 +327,7 @@
     <string name="settings_default_font_title">Fonte padrão</string>
     <string name="settings_default_font_desc">Usada automaticamente em novas páginas do dia.</string>
     <string name="settings_default_template_title">Modelo de página padrão</string>
+    <string name="settings_diary_paper_style_title">Estilo de papel do diário</string>
     <string name="settings_corner_cat_title">Gatinho no canto</string>
     <string name="settings_corner_cat_desc">Mostrar a ilustração do gatinho nas páginas do dia, no bloqueio do app e nos alarmes.</string>
     <string name="settings_app_icon_title">Ícone do app</string>

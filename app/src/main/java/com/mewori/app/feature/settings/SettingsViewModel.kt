@@ -17,6 +17,7 @@ import com.mewori.app.core.util.ThemePrefsCache
 import com.mewori.app.data.local.datastore.AppColorTheme
 import com.mewori.app.data.local.datastore.AppLanguage
 import com.mewori.app.data.local.datastore.CalendarSystem
+import com.mewori.app.data.local.datastore.DiaryPaperStyle
 import com.mewori.app.data.local.datastore.PageTurnStyle
 import com.mewori.app.data.local.datastore.PaperToneMode
 import com.mewori.app.data.local.datastore.ThemeMode
@@ -206,6 +207,12 @@ class SettingsViewModel @Inject constructor(
     fun onDefaultTemplateChange(template: PageTemplate) {
         viewModelScope.launch {
             userPreferencesDataStore.setDefaultTemplateId(template.id)
+        }
+    }
+
+    fun onDiaryPaperStyleChange(style: DiaryPaperStyle) {
+        viewModelScope.launch {
+            userPreferencesDataStore.setDiaryPaperStyle(style)
         }
     }
 

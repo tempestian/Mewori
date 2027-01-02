@@ -324,6 +324,7 @@
     <string name="settings_default_font_title">Default Font</string>
     <string name="settings_default_font_desc">Used automatically on new daily pages.</string>
     <string name="settings_default_template_title">Default Page Template</string>
+    <string name="settings_diary_paper_style_title">Diary Paper Style</string>
     <string name="settings_corner_cat_title">Corner Cat Mascot</string>
     <string name="settings_corner_cat_desc">Show the little cat illustration on daily pages, app lock, and alarms.</string>
     <string name="settings_app_icon_title">App Icon</string>

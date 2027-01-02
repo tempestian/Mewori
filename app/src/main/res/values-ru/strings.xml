@@ -330,6 +330,7 @@
     <string name="settings_default_font_title">Шрифт по умолчанию</string>
     <string name="settings_default_font_desc">Автоматически применяется к новым страницам ежедневника.</string>
     <string name="settings_default_template_title">Шаблон листа по умолчанию</string>
+    <string name="settings_diary_paper_style_title">Стиль бумаги дневника</string>
     <string name="settings_corner_cat_title">Котик в уголке</string>
     <string name="settings_corner_cat_desc">Показывать маленькую иллюстрацию котика на страницах, экране блокировки и будильнике.</string>
     <string name="settings_app_icon_title">Значок приложения</string>

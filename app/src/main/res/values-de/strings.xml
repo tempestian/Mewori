@@ -324,6 +324,7 @@
     <string name="settings_default_font_title">Standard-Schriftart</string>
     <string name="settings_default_font_desc">Wird automatisch für neue Tagesseiten verwendet.</string>
     <string name="settings_default_template_title">Standard-Seitenvorlage</string>
+    <string name="settings_diary_paper_style_title">Tagebuch-Papierstil</string>
     <string name="settings_corner_cat_title">Katzen-Maskottchen</string>
     <string name="settings_corner_cat_desc">Zeigt die kleine Katze auf Tagesseiten, dem Sperrbildschirm und bei Alarmen.</string>
     <string name="settings_app_icon_title">App-Symbol</string>

@@ -141,6 +141,7 @@ import com.mewori.app.data.local.datastore.PaperToneMode
 import com.mewori.app.data.local.datastore.ThemeMode
 import com.mewori.app.data.local.datastore.UserPreferences
 import com.mewori.app.domain.model.PageTemplate
+import com.mewori.app.feature.dailypage.components.DiaryPaperStylePickerGrid
 import com.mewori.app.feature.dailypage.components.PageTemplatePickerGrid
 import com.mewori.app.feature.settings.components.ColorSpectrumDialog
 import com.mewori.app.ui.components.AppIconPreview
@@ -760,6 +761,20 @@ fun SettingsScreen(
                     PageTemplatePickerGrid(
                         selectedTemplate = selectedTemplate,
                         onSelectTemplate = viewModel::onDefaultTemplateChange,
+                    )
+                }
+
+                HorizontalDivider(color = colors.paperLine)
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(id = R.string.settings_diary_paper_style_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.inkPrimary,
+                    )
+                    DiaryPaperStylePickerGrid(
+                        selectedStyle = prefs.diaryPaperStyle,
+                        onSelectStyle = viewModel::onDiaryPaperStyleChange,
                     )
                 }
 

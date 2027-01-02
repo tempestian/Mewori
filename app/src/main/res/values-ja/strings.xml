@@ -321,6 +321,7 @@
     <string name="settings_default_font_title">デフォルトフォント</string>
     <string name="settings_default_font_desc">新しいデイリーページに自動適用されます。</string>
     <string name="settings_default_template_title">デフォルトの用紙テンプレート</string>
+    <string name="settings_diary_paper_style_title">日記の用紙スタイル</string>
     <string name="settings_corner_cat_title">コーナーの猫マスコット</string>
     <string name="settings_corner_cat_desc">デイリーページ、アプリロック、アラーム画面に小さな猫のイラストを表示します。</string>
     <string name="settings_app_icon_title">アプリアイコン</string>

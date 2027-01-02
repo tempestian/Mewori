@@ -33,7 +33,9 @@ enum class DiaryPaperStyle {
     LINED,
     DOTTED,
     GRID,
-    PLAIN;
+    PLAIN,
+    SAKURA,
+    LAVENDER;
 
     companion object {
         fun fromName(raw: String?): DiaryPaperStyle {

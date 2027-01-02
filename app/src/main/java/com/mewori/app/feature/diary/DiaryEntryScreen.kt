@@ -125,6 +125,7 @@ import com.mewori.app.domain.model.DailyMood
 import com.mewori.app.domain.model.MediaAttachment
 import com.mewori.app.domain.model.MediaType
 import com.mewori.app.feature.dailypage.components.BlackCatCornerSticker
+import com.mewori.app.feature.dailypage.components.DiaryPaperStyleSheet
 import com.mewori.app.feature.dailypage.components.LinkPreviewCards
 import com.mewori.app.feature.dailypage.components.MediaAttachmentsSection
 import com.mewori.app.feature.dailypage.components.MediaPeekOverlay
@@ -136,7 +137,8 @@ import com.mewori.app.feature.dailypage.components.StickerCanvasLayer
 import com.mewori.app.feature.dailypage.components.StickerControlBar
 import com.mewori.app.feature.dailypage.components.StickerPickerSheet
 import com.mewori.app.feature.dailypage.components.VoiceNotesSection
-import com.mewori.app.feature.dailypage.components.resolveDiaryPaperRuleColor
+import com.mewori.app.feature.dailypage.components.labelRes
+import com.mewori.app.feature.dailypage.components.resolveDiaryPaperStyle
 import com.mewori.app.domain.model.VoiceNoteItem
 import com.mewori.app.ui.components.CameraCaptureMode
 import com.mewori.app.ui.components.ConfirmDeleteDialog
@@ -175,6 +177,7 @@ fun DiaryEntryScreen(
     var peekingItem by remember { mutableStateOf<PeekPreviewItem?>(null) }
     var showReferencePicker by remember { mutableStateOf(false) }
     var showStickerSheet by remember { mutableStateOf(false) }
+    var showDiaryPaperSheet by remember { mutableStateOf(false) }
     var isEditingLocked by rememberSaveable { mutableStateOf(false) }
     var selectedDiaryStickerId by remember(uiState.epochDay) { mutableStateOf<Long?>(null) }
     var pendingDeleteMedia by remember { mutableStateOf<MediaAttachment?>(null) }
@@ -942,18 +945,22 @@ fun DiaryEntryScreen(
             val isAmoled = MeworiThemeTokens.isAmoled
             val diaryPaperStyle = uiState.diaryPaperStyle
             val diaryStepDp = when (diaryPaperStyle) {
-                DiaryPaperStyle.LINED -> 34.dp
+                DiaryPaperStyle.LINED,
+                DiaryPaperStyle.SAKURA,
+                DiaryPaperStyle.LAVENDER,
+                -> 34.dp
                 DiaryPaperStyle.DOTTED -> 28.dp
                 DiaryPaperStyle.GRID -> 28.dp
                 DiaryPaperStyle.PLAIN -> 24.dp
             }
             val diaryScaledStepDp = NotebookPaperGeometry.scaledStepDp(diaryStepDp, diaryDensity.fontScale)
-            val diaryRuleColor = resolveDiaryPaperRuleColor(
+            val diaryPaperVisual = resolveDiaryPaperStyle(
                 style = diaryPaperStyle,
                 colors = colors,
                 isDarkTheme = isDarkTheme,
                 isAmoled = isAmoled,
             )
+            val diaryRuleColor = diaryPaperVisual.ruleColor
             val diaryLineHeightSp = with(diaryDensity) { diaryScaledStepDp.toSp() }
             val diaryAlignedStyle = MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = activeFontFamily,
@@ -992,18 +999,7 @@ fun DiaryEntryScreen(
                     null
                 }
             }
-            val nextDiaryPaperStyle = when (diaryPaperStyle) {
-                DiaryPaperStyle.LINED -> DiaryPaperStyle.DOTTED
-                DiaryPaperStyle.DOTTED -> DiaryPaperStyle.GRID
-                DiaryPaperStyle.GRID -> DiaryPaperStyle.PLAIN
-                DiaryPaperStyle.PLAIN -> DiaryPaperStyle.LINED
-            }
-            val diaryPaperStyleLabel = when (diaryPaperStyle) {
-                DiaryPaperStyle.LINED -> stringResource(id = R.string.diary_paper_lined)
-                DiaryPaperStyle.DOTTED -> stringResource(id = R.string.diary_paper_dotted)
-                DiaryPaperStyle.GRID -> stringResource(id = R.string.diary_paper_grid)
-                DiaryPaperStyle.PLAIN -> stringResource(id = R.string.diary_paper_plain)
-            }
+            val diaryPaperStyleLabel = stringResource(id = diaryPaperStyle.labelRes())
 
             if (uiState.extraPages.isNotEmpty()) {
                 Row(
@@ -1068,9 +1064,13 @@ fun DiaryEntryScreen(
                 }
             }
 
+            val ribbonColor = when (diaryPaperStyle) {
+                DiaryPaperStyle.LAVENDER -> colors.templateLavenderMargin
+                else -> colors.sakuraDeep.copy(alpha = 0.82f)
+            }
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
-                color = colors.notebookPaper,
+                color = diaryPaperVisual.paperBackground,
                 border = BorderStroke(1.1.dp, colors.notebookBorder),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1094,7 +1094,7 @@ fun DiaryEntryScreen(
                                 }
                                 drawPath(
                                     path = ribbon,
-                                    color = colors.sakuraDeep.copy(alpha = 0.82f),
+                                    color = ribbonColor,
                                 )
                             },
                     )
@@ -1166,7 +1166,7 @@ fun DiaryEntryScreen(
                                         role = Role.Button,
                                     ) {
                                         if (uiState.pageTurnSoundEnabled) soundPlayer.playSoftPop()
-                                        viewModel.onDiaryPaperStyleChange(nextDiaryPaperStyle)
+                                        showDiaryPaperSheet = true
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -1197,7 +1197,7 @@ fun DiaryEntryScreen(
                             }
                         }
 
-                        HorizontalDivider(color = colors.notebookRule)
+                        HorizontalDivider(color = if (diaryPaperStyle == DiaryPaperStyle.PLAIN) colors.notebookRule else diaryRuleColor)
 
                         Box(
                             modifier = Modifier
@@ -1246,13 +1246,41 @@ fun DiaryEntryScreen(
                                     }
 
                                     when (diaryPaperStyle) {
-                                        DiaryPaperStyle.LINED -> {
+                                        DiaryPaperStyle.LINED,
+                                        DiaryPaperStyle.SAKURA,
+                                        DiaryPaperStyle.LAVENDER,
+                                        -> {
                                             lineYs.forEach { y ->
                                                 drawLine(
                                                     color = diaryRuleColor,
                                                     start = Offset(0f, y),
                                                     end = Offset(size.width, y),
                                                     strokeWidth = strokePx,
+                                                )
+                                            }
+                                            if (diaryPaperStyle == DiaryPaperStyle.SAKURA) {
+                                                val isRtl = layoutDirection == LayoutDirection.Rtl
+                                                val blossomCenter = Offset(
+                                                    x = if (isRtl) 24.dp.toPx() else size.width - 24.dp.toPx(),
+                                                    y = (size.height - 24.dp.toPx()).coerceAtLeast(48.dp.toPx()),
+                                                )
+                                                val radius = 12.dp.toPx()
+                                                for (i in 0 until 5) {
+                                                    val angle = Math.toRadians(i * 72.0 - 90.0)
+                                                    val petalCenter = Offset(
+                                                        x = blossomCenter.x + (kotlin.math.cos(angle) * radius * 0.56).toFloat(),
+                                                        y = blossomCenter.y + (kotlin.math.sin(angle) * radius * 0.56).toFloat(),
+                                                    )
+                                                    drawCircle(
+                                                        color = diaryPaperVisual.accentBlossomColor,
+                                                        radius = radius * 0.44f,
+                                                        center = petalCenter,
+                                                    )
+                                                }
+                                                drawCircle(
+                                                    color = diaryPaperVisual.accentBlossomCenterColor,
+                                                    radius = radius * 0.22f,
+                                                    center = blossomCenter,
                                                 )
                                             }
                                         }
@@ -1680,6 +1708,17 @@ fun DiaryEntryScreen(
                 currentLocale,
             ),
             sourceLabel = stringResource(id = R.string.gallery_source_diary),
+        )
+    }
+
+    if (showDiaryPaperSheet) {
+        DiaryPaperStyleSheet(
+            selectedStyle = uiState.diaryPaperStyle,
+            onSelectStyle = { style ->
+                if (uiState.pageTurnSoundEnabled) soundPlayer.playSoftPop()
+                viewModel.onDiaryPaperStyleChange(style)
+            },
+            onDismiss = { showDiaryPaperSheet = false },
         )
     }
 

@@ -327,6 +327,7 @@
     <string name="settings_default_font_title">Fuente predeterminada</string>
     <string name="settings_default_font_desc">Se usa automáticamente en las nuevas páginas del día.</string>
     <string name="settings_default_template_title">Plantilla de página predeterminada</string>
+    <string name="settings_diary_paper_style_title">Estilo de papel del diario</string>
     <string name="settings_corner_cat_title">Mascota gatito en la esquina</string>
     <string name="settings_corner_cat_desc">Muestra la ilustración del gatito en las páginas del día, el bloqueo de la app y las alarmas.</string>
     <string name="settings_app_icon_title">Icono de la app</string>

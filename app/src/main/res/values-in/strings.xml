@@ -321,6 +321,7 @@
     <string name="settings_default_font_title">Font Bawaan</string>
     <string name="settings_default_font_desc">Digunakan otomatis pada halaman harian baru.</string>
     <string name="settings_default_template_title">Templat Halaman Bawaan</string>
+    <string name="settings_diary_paper_style_title">Gaya Kertas Diari</string>
     <string name="settings_corner_cat_title">Maskot Kucing Sudut</string>
     <string name="settings_corner_cat_desc">Tampilkan ilustrasi kucing mungil di halaman harian, kunci aplikasi, dan layar alarm.</string>
     <string name="settings_app_icon_title">Ikon Aplikasi</string>
