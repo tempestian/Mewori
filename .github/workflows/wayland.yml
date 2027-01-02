@@ -1,0 +1,51 @@
+name: Wayland PoC
+
+on:
+  push:
+    branches: [wayland-poc]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wayland:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install compositor and runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sway grim jq libgtk-3-0t64 libegl1 libegl-mesa0 libgl1-mesa-dri libxkbcommon0 fonts-noto-core
+      - name: Build desktop app
+        run: |
+          chmod +x gradlew
+          ./gradlew :desktop:installDist --no-daemon
+      - name: Smoke test on Wayland (no Xwayland)
+        run: bash desktop/ci/wayland-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wayland-smoke
+          path: smoke/
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Check that the Android app still builds
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon
