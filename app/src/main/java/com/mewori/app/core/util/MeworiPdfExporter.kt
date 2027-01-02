@@ -15,7 +15,6 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
-import android.media.ExifInterface
 import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
@@ -24,6 +23,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.exifinterface.media.ExifInterface
 import com.mewori.app.R
 import com.mewori.app.data.local.datastore.CalendarSystem
 import com.mewori.app.data.local.datastore.DiaryPaperStyle

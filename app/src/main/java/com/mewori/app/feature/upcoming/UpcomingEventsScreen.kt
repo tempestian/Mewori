@@ -872,11 +872,6 @@ fun UpcomingEventsScreen(
                                 formatFullDateWithDay(item.sortEpochDay)
                             }
                             val repeatDisplay = specialDayRepeatDisplayLabel(event)
-                            val repeatText = if (repeatDisplay.isNotEmpty()) {
-                                " • $repeatDisplay"
-                            } else {
-                                ""
-                            }
 
                             val customAccent = event.colorArgb?.let {
                                 ensureLegibleAccent(Color(it), colors.paperSurface, colors.paperElevated, isDarkTheme)
