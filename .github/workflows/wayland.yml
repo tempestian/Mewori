@@ -22,11 +22,12 @@ jobs:
       - name: Install compositor and runtime libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y sway grim jq libgtk-3-0t64 libegl1 libegl-mesa0 libgl1-mesa-dri libxkbcommon0 fonts-noto-core
+          sudo apt-get install -y sway grim jq libgtk-3-0t64 libegl1 libegl-mesa0 libgl1-mesa-dri libxkbcommon0 fonts-noto-core fonts-noto-color-emoji libnotify-bin
       - name: Build desktop app
         run: |
           chmod +x gradlew
-          ./gradlew :desktop:classes --no-daemon
+          ./gradlew :desktop:portable --no-daemon
+          tar -czf mewori-linux.tar.gz -C desktop/build/portable .
       - name: Smoke test on Wayland (no Xwayland)
         run: bash desktop/ci/wayland-smoke.sh
       - uses: actions/upload-artifact@v4
@@ -34,6 +35,10 @@ jobs:
         with:
           name: wayland-smoke
           path: smoke/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mewori-linux
+          path: mewori-linux.tar.gz
 
   android:
     runs-on: ubuntu-latest
@@ -48,4 +53,4 @@ jobs:
       - name: Check that the Android app still builds
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleRelease --no-daemon
+          ./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Mewori
+Comment=Daily planner, habit tracker and diary
+Exec=mewori
+Categories=Office;Calendar;
+Terminal=false

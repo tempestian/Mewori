@@ -1,0 +1,4 @@
+#!/bin/sh
+# Needs Java 17 or newer and a Wayland session.
+DIR="$(dirname "$(readlink -f "$0")")"
+exec java --enable-native-access=ALL-UNNAMED -cp "$DIR/lib/*" com.mewori.desktop.MainKt "$@"
