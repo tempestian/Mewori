@@ -53,4 +53,4 @@ jobs:
       - name: Check that the Android app still builds
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
+          ./gradlew testDebugUnitTest lintDebug compileDebugAndroidTestKotlin assembleRelease --no-daemon
