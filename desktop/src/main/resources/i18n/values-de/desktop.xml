@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_import_desc">Ersetzt alle Daten hier durch eine unverschlüsselte .mewori-Sicherung von Android. Fotos, Videos und Sprachnotizen werden nicht importiert.</string>
+    <string name="desktop_import_path">Pfad zur .mewori-Datei</string>
+    <string name="desktop_import_ready">Sicherung ist bereit. Starte Mewori neu, um sie zu laden.</string>
+    <string name="desktop_import_failed">Die Sicherung konnte nicht gelesen werden. Es muss eine unverschlüsselte .mewori-Datei aus derselben Mewori-Version sein.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_import_desc">يستبدل كل البيانات هنا بنسخة ‎.mewori غير مشفّرة من Android. لا يتم استيراد الصور ومقاطع الفيديو والملاحظات الصوتية.</string>
+    <string name="desktop_import_path">مسار ملف ‎.mewori</string>
+    <string name="desktop_import_ready">النسخة جاهزة. أعد تشغيل Mewori لتحميلها.</string>
+    <string name="desktop_import_failed">تعذّرت قراءة النسخة. يجب أن تكون ملف ‎.mewori غير مشفّر من إصدار Mewori نفسه.</string>
+</resources>

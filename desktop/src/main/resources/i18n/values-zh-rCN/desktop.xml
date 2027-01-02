@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_import_desc">用 Android 上未加密的 .mewori 备份替换此处的所有数据。不会导入照片、视频和语音笔记。</string>
+    <string name="desktop_import_path">.mewori 文件路径</string>
+    <string name="desktop_import_ready">备份已就绪。重启 Mewori 即可加载。</string>
+    <string name="desktop_import_failed">无法读取备份。文件必须是同一 Mewori 版本创建的未加密 .mewori 备份。</string>
+</resources>

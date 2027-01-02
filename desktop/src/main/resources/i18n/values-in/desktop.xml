@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_import_desc">Mengganti semua data di sini dengan cadangan .mewori tanpa enkripsi dari Android. Foto, video, dan catatan suara tidak diimpor.</string>
+    <string name="desktop_import_path">Lokasi file .mewori</string>
+    <string name="desktop_import_ready">Cadangan siap. Mulai ulang Mewori untuk memuatnya.</string>
+    <string name="desktop_import_failed">Cadangan tidak dapat dibaca. File harus berupa .mewori tanpa enkripsi dari versi Mewori yang sama.</string>
+</resources>

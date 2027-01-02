@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_import_desc">Заменяет все данные здесь незашифрованной копией .mewori с Android. Фото, видео и голосовые заметки не импортируются.</string>
+    <string name="desktop_import_path">Путь к файлу .mewori</string>
+    <string name="desktop_import_ready">Копия готова. Перезапустите Mewori, чтобы загрузить её.</string>
+    <string name="desktop_import_failed">Не удалось прочитать копию. Нужен незашифрованный файл .mewori из той же версии Mewori.</string>
+    <string name="desktop_time_hint">ЧЧ:ММ</string>
+</resources>

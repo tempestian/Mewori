@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_import_desc">Sostituisce tutti i dati presenti con un backup .mewori non cifrato di Android. Foto, video e note vocali non vengono importati.</string>
+    <string name="desktop_import_path">Percorso del file .mewori</string>
+    <string name="desktop_import_ready">Il backup è pronto. Riavvia Mewori per caricarlo.</string>
+    <string name="desktop_import_failed">Impossibile leggere il backup. Deve essere un file .mewori non cifrato della stessa versione di Mewori.</string>
+</resources>

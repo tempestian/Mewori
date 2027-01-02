@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_import_desc">ここにあるすべてのデータを、Android の暗号化されていない .mewori バックアップで置き換えます。写真、動画、ボイスメモは取り込まれません。</string>
+    <string name="desktop_import_path">.mewori ファイルのパス</string>
+    <string name="desktop_import_ready">バックアップの準備ができました。Mewori を再起動すると読み込まれます。</string>
+    <string name="desktop_import_failed">バックアップを読み込めませんでした。同じバージョンの Mewori で作成した、暗号化されていない .mewori ファイルが必要です。</string>
+</resources>

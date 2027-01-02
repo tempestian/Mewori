@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_import_desc">Replaces all data here with an unencrypted .mewori backup from Android. Photos, videos and voice notes are not imported.</string>
+    <string name="desktop_import_path">Path to the .mewori file</string>
+    <string name="desktop_import_ready">Backup is ready. Restart Mewori to load it.</string>
+    <string name="desktop_import_failed">Could not read the backup. It must be an unencrypted .mewori file from the same Mewori version.</string>
+    <string name="desktop_time_hint">HH:MM</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_import_desc">Remplace toutes les données présentes par une sauvegarde .mewori non chiffrée d\'Android. Les photos, vidéos et notes vocales ne sont pas importées.</string>
+    <string name="desktop_import_path">Chemin du fichier .mewori</string>
+    <string name="desktop_import_ready">La sauvegarde est prête. Redémarrez Mewori pour la charger.</string>
+    <string name="desktop_import_failed">Impossible de lire la sauvegarde. Il faut un fichier .mewori non chiffré provenant de la même version de Mewori.</string>
+</resources>

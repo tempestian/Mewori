@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_import_desc">Substitui todos os dados daqui por um backup .mewori sem criptografia do Android. Fotos, vídeos e notas de voz não são importados.</string>
+    <string name="desktop_import_path">Caminho do arquivo .mewori</string>
+    <string name="desktop_import_ready">O backup está pronto. Reinicie o Mewori para carregá-lo.</string>
+    <string name="desktop_import_failed">Não foi possível ler o backup. Ele deve ser um arquivo .mewori sem criptografia da mesma versão do Mewori.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_import_desc">Reemplaza todos los datos de aquí por una copia .mewori sin cifrar de Android. No se importan fotos, vídeos ni notas de voz.</string>
+    <string name="desktop_import_path">Ruta del archivo .mewori</string>
+    <string name="desktop_import_ready">La copia está lista. Reinicia Mewori para cargarla.</string>
+    <string name="desktop_import_failed">No se pudo leer la copia. Debe ser un archivo .mewori sin cifrar de la misma versión de Mewori.</string>
+</resources>
