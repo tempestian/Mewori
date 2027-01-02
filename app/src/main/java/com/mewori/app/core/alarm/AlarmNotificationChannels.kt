@@ -112,4 +112,11 @@ object AlarmNotificationChannels {
             context.getSystemService(NotificationManager::class.java)?.notify(notificationId, builder.build())
         }
     }
+
+    fun cancelMissedAlarmNotification(context: Context, taskId: Long) {
+        val notificationId = MISSED_NOTIFICATION_BASE_ID + AlarmScheduler.notificationBucketOffset(taskId)
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)?.cancel(notificationId)
+        }
+    }
 }

@@ -150,11 +150,20 @@ class AlarmScheduler @Inject constructor(
         PendingAlarmStore.remove(context, taskId)
     }
 
+    fun dismissActiveNotification(taskId: Long, epochDay: Long? = null) {
+        AlarmPlaybackService.dismissActiveAlarmIfMatches(
+            context = context,
+            taskId = taskId,
+            epochDay = epochDay,
+        )
+    }
+
     fun cancelTaskAlarm(taskId: Long) {
         cancelByRequestCode(requestCodeForTask(taskId))
         PendingAlarmStore.remove(context, taskId)
         cancelByRequestCode(requestCodeForSnooze(taskId))
         PendingSnoozeStore.remove(context, taskId)
+        dismissActiveNotification(taskId)
     }
 
     fun scheduleHabitAlarm(
@@ -231,6 +240,7 @@ class AlarmScheduler @Inject constructor(
         PendingAlarmStore.remove(context, alarmTaskId)
         cancelByRequestCode(requestCodeForSnooze(alarmTaskId))
         PendingSnoozeStore.remove(context, alarmTaskId)
+        dismissActiveNotification(alarmTaskId)
     }
 
     fun scheduleSpecialDayReminders(
@@ -297,6 +307,7 @@ class AlarmScheduler @Inject constructor(
         if (cancelSnooze) {
             cancelByRequestCode(requestCodeForSnooze(-specialDayId))
             PendingSnoozeStore.remove(context, -specialDayId)
+            dismissActiveNotification(-specialDayId)
         }
     }
 

@@ -417,6 +417,9 @@ class UpcomingEventsViewModel @Inject constructor(
             } else if (task.alarmEnabled && occurrenceEpochDay >= LocalDate.now().toEpochDay()) {
                 val fullTask = taskRepository.getTaskById(task.id) ?: task
                 val todayEpoch = LocalDate.now().toEpochDay()
+                if (newCompleted) {
+                    alarmScheduler.dismissActiveNotification(task.id, epochDay = occurrenceEpochDay)
+                }
                 val completedDays = taskRepository.getCompletedEpochDaysFrom(fullTask.id, todayEpoch)
                 alarmScheduler.scheduleTaskAlarm(
                     task = fullTask,
@@ -789,6 +792,7 @@ class UpcomingEventsViewModel @Inject constructor(
     fun onDeleteRepeatingTaskOccurrence(taskId: Long, epochDay: Long) {
         viewModelScope.launch {
             taskRepository.deleteRepeatingTaskOccurrence(taskId, epochDay)
+            alarmScheduler.dismissActiveNotification(taskId, epochDay = epochDay)
             rescheduleRepeatingTaskAlarm(taskId)
             MeworiWidgetProvider.requestUpdate(appContext)
         }
@@ -797,6 +801,9 @@ class UpcomingEventsViewModel @Inject constructor(
     fun onDeleteRepeatingTaskFromDay(taskId: Long, fromEpochDay: Long) {
         viewModelScope.launch {
             taskRepository.deleteRepeatingTaskFromDay(taskId, fromEpochDay)
+            if (fromEpochDay <= LocalDate.now().toEpochDay()) {
+                alarmScheduler.dismissActiveNotification(taskId)
+            }
             rescheduleRepeatingTaskAlarm(taskId)
             MeworiWidgetProvider.requestUpdate(appContext)
         }

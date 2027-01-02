@@ -13,7 +13,10 @@ import com.mewori.app.core.util.AppLocaleManager
 import com.mewori.app.core.util.ThemePrefsCache
 import com.mewori.app.data.local.datastore.UserPreferences
 import com.mewori.app.domain.model.AlarmHistoryStatus
+import com.mewori.app.domain.model.HabitItem
+import com.mewori.app.domain.model.SpecialDay
 import com.mewori.app.domain.model.SpecialDayRepeat
+import com.mewori.app.domain.model.TaskItem
 import com.mewori.app.domain.repository.AlarmHistoryRepository
 import com.mewori.app.domain.repository.HabitRepository
 import com.mewori.app.domain.repository.SpecialDayRepository
@@ -210,39 +213,54 @@ class AlarmReceiver : BroadcastReceiver() {
                 val snoozeMinutes = intent.getIntExtra(AlarmExtras.EXTRA_SNOOZE_MINUTES, -1)
                     .takeIf { it in UserPreferences.ALLOWED_SNOOZE_MINUTES }
                     ?: ThemePrefsCache.readSnoozeMinutes(context)
-                if (taskId != 0L && intent.hasExtra(AlarmExtras.EXTRA_TASK_ID)) {
-                    alarmScheduler.scheduleSnooze(
-                        taskId = taskId,
-                        title = title,
-                        notes = notes,
-                        epochDay = epochDay,
-                        soundUri = soundUri,
-                        delayMinutes = snoozeMinutes,
-                    )
-                }
-                val handledByService = AlarmPlaybackService.completeActiveAlarmIfRunning(
-                    status = AlarmHistoryStatus.SNOOZED,
-                    expectedTaskId = taskId,
-                    explicitHistoryId = historyId,
-                )
-                if (!handledByService) {
-                    runCatching {
-                        context.getSystemService(NotificationManager::class.java)
-                            ?.cancel(AlarmPlaybackService.FOREGROUND_NOTIFICATION_ID)
-                    }
-                    context.stopService(Intent(context, AlarmPlaybackService::class.java))
-                    val effectiveHistoryId = if (historyId > 0L) historyId else AlarmPlaybackService.currentHistoryId
-                    if (effectiveHistoryId > 0L) {
-                        val pendingResult = goAsync()
-                        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                            try {
-                                alarmHistoryRepository.updateStatus(effectiveHistoryId, AlarmHistoryStatus.SNOOZED)
-                            } catch (_: Throwable) {
-                                // Ignore DB update failure
-                            } finally {
-                                pendingResult.finish()
+                val hasTaskId = taskId != 0L && intent.hasExtra(AlarmExtras.EXTRA_TASK_ID)
+                val pendingResult = goAsync()
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    try {
+                        val canSnooze = if (hasTaskId) {
+                            isSnoozeEligibleFromDb(context, taskId, epochDay)
+                        } else {
+                            false
+                        }
+                        if (canSnooze) {
+                            alarmScheduler.scheduleSnooze(
+                                taskId = taskId,
+                                title = title,
+                                notes = notes,
+                                epochDay = epochDay,
+                                soundUri = soundUri,
+                                delayMinutes = snoozeMinutes,
+                            )
+                        } else if (hasTaskId) {
+                            alarmScheduler.clearPersistedSnooze(taskId)
+                        }
+                        val targetStatus = if (canSnooze) {
+                            AlarmHistoryStatus.SNOOZED
+                        } else {
+                            AlarmHistoryStatus.DISMISSED
+                        }
+                        val handledByService = AlarmPlaybackService.completeActiveAlarmIfRunning(
+                            status = targetStatus,
+                            expectedTaskId = taskId,
+                            explicitHistoryId = historyId,
+                        )
+                        if (!handledByService) {
+                            runCatching {
+                                context.getSystemService(NotificationManager::class.java)
+                                    ?.cancel(AlarmPlaybackService.FOREGROUND_NOTIFICATION_ID)
+                            }
+                            context.stopService(Intent(context, AlarmPlaybackService::class.java))
+                            val effectiveHistoryId = if (historyId > 0L) historyId else AlarmPlaybackService.currentHistoryId
+                            if (effectiveHistoryId > 0L) {
+                                runCatching {
+                                    alarmHistoryRepository.updateStatus(effectiveHistoryId, targetStatus)
+                                }
                             }
                         }
+                    } catch (_: Throwable) {
+                        // Ignore DB/scheduling failure in broadcast receiver
+                    } finally {
+                        pendingResult.finish()
                     }
                 }
             }
@@ -337,11 +355,55 @@ class AlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun cancelFallbackAlarmNotification(context: Context, taskId: Long) {
-        val idOffset = AlarmScheduler.notificationBucketOffset(taskId)
-        val notificationId = FALLBACK_NOTIFICATION_BASE_ID + idOffset
-        runCatching {
-            context.getSystemService(NotificationManager::class.java)?.cancel(notificationId)
+    private suspend fun isSnoozeEligibleFromDb(
+        context: Context,
+        taskId: Long,
+        epochDay: Long,
+    ): Boolean {
+        val effectiveEpoch = if (epochDay > 0L) epochDay else LocalDate.now().toEpochDay()
+        return when {
+            taskId < 0L -> {
+                val specialDay = runCatching { specialDayRepository.getById(-taskId) }.getOrNull()
+                isSpecialDaySnoozeEligible(specialDay)
+            }
+            AlarmScheduler.isHabitAlarmTaskId(taskId) -> {
+                val habitId = AlarmScheduler.extractHabitId(taskId)
+                val habit = runCatching { habitRepository.getHabitById(habitId) }.getOrNull()
+                    ?: return false
+                val weekStartsOnMonday = ThemePrefsCache.readWeekStartsOnMonday(context)
+                val targetDate = LocalDate.ofEpochDay(effectiveEpoch)
+                val queryStart = AlarmScheduler.habitCompletionQueryStartDate(
+                    habit = habit,
+                    fromDate = targetDate,
+                    weekStartsOnMonday = weekStartsOnMonday,
+                )
+                val completions = runCatching {
+                    habitRepository.getAlarmCompletionsFrom(habit.id, queryStart.toEpochDay())
+                }.getOrNull() ?: return false
+                isHabitSnoozeEligible(
+                    habit = habit,
+                    epochDay = effectiveEpoch,
+                    completedOrSkippedEpochDays = completions.completedOrSkippedEpochDays,
+                    completedEpochDays = completions.completedEpochDays,
+                    weekStartsOnMonday = weekStartsOnMonday,
+                )
+            }
+            taskId > 0L -> {
+                val task = runCatching { taskRepository.getTaskById(taskId) }.getOrNull()
+                val completedDays = if (task != null && task.isRepeating) {
+                    runCatching {
+                        taskRepository.getCompletedEpochDaysFrom(task.id, effectiveEpoch)
+                    }.getOrDefault(emptySet())
+                } else {
+                    emptySet()
+                }
+                isTaskSnoozeEligible(
+                    task = task,
+                    epochDay = effectiveEpoch,
+                    completedEpochDays = completedDays,
+                )
+            }
+            else -> false
         }
     }
 
@@ -377,5 +439,58 @@ class AlarmReceiver : BroadcastReceiver() {
         private const val FALLBACK_NOTIFICATION_BASE_ID = 20_000
         private const val FALLBACK_DISMISS_BASE_CODE = 30_000
         private const val FALLBACK_SNOOZE_BASE_CODE = 40_000
+
+        internal fun cancelFallbackAlarmNotification(context: Context, taskId: Long) {
+            val idOffset = AlarmScheduler.notificationBucketOffset(taskId)
+            val notificationId = FALLBACK_NOTIFICATION_BASE_ID + idOffset
+            runCatching {
+                context.getSystemService(NotificationManager::class.java)?.cancel(notificationId)
+            }
+        }
+
+        internal fun isTaskSnoozeEligible(
+            task: TaskItem?,
+            epochDay: Long,
+            completedEpochDays: Set<Long> = emptySet(),
+        ): Boolean {
+            if (task == null || !task.alarmEnabled) return false
+            if (!task.isRepeating) {
+                return !(task.effectiveCheckable && task.isCompleted)
+            }
+            if (epochDay > 0L) {
+                if (epochDay in task.excludedEpochDays) return false
+                val endDay = task.repeatEndEpochDay
+                if (endDay != null && epochDay > endDay) return false
+                if (task.effectiveCheckable && epochDay in completedEpochDays) return false
+            }
+            return true
+        }
+
+        internal fun isHabitSnoozeEligible(
+            habit: HabitItem?,
+            epochDay: Long,
+            completedOrSkippedEpochDays: Set<Long>,
+            completedEpochDays: Set<Long>,
+            weekStartsOnMonday: Boolean,
+        ): Boolean {
+            if (habit == null || !habit.alarmEnabled || habit.isArchived) return false
+            if (epochDay > 0L) {
+                if (epochDay in completedOrSkippedEpochDays) return false
+                if (AlarmScheduler.isFlexibleHabitPeriodGoalMet(
+                        habit = habit,
+                        date = LocalDate.ofEpochDay(epochDay),
+                        completedEpochDays = completedEpochDays,
+                        weekStartsOnMonday = weekStartsOnMonday,
+                    )
+                ) {
+                    return false
+                }
+            }
+            return true
+        }
+
+        internal fun isSpecialDaySnoozeEligible(specialDay: SpecialDay?): Boolean {
+            return specialDay != null && specialDay.remindMe
+        }
     }
 }

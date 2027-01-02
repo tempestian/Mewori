@@ -316,6 +316,60 @@ class AlarmPlaybackService : Service() {
         return false
     }
 
+    internal fun dismissMatchingAlarm(
+        taskId: Long,
+        epochDay: Long? = null,
+    ) {
+        val result = queue.removeMatching(taskId = taskId, epochDay = epochDay)
+        val dismissed = result.dismissedActive
+        if (dismissed != null) {
+            val effectiveHistoryId = dismissed.historyId.takeIf { it > 0L } ?: currentHistoryId
+            if (dismissed.historyId <= 0L) {
+                dismissed.earlyStatus.set(AlarmHistoryStatus.DISMISSED)
+            }
+            if (effectiveHistoryId > 0L && currentHistoryId == effectiveHistoryId) {
+                currentHistoryId = -1L
+            }
+            if (effectiveHistoryId > 0L) {
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    runCatching {
+                        alarmHistoryRepository.updateStatus(effectiveHistoryId, AlarmHistoryStatus.DISMISSED)
+                    }
+                }
+            }
+            if (result.nextActive != null) {
+                activateItemPlayback(item = result.nextActive, alreadyStartedForeground = false)
+                return
+            }
+            currentSnapshot = null
+            timeoutHandler.removeCallbacks(autoStopRunnable)
+            stopAlarmSound()
+            stopVibration()
+            runCatching {
+                getSystemService(NotificationManager::class.java)?.cancel(FOREGROUND_NOTIFICATION_ID)
+            }
+            stopSelfSafely()
+            return
+        }
+
+        if (result.removedQueued.isNotEmpty()) {
+            val active = queue.active
+            if (active != null) {
+                currentSnapshot = ActiveAlarmSnapshot(active, queue.queuedCount)
+                val refreshedNotification = buildAlarmNotification(
+                    item = active,
+                    queuedCount = queue.queuedCount,
+                    isUpdate = true,
+                )
+                runCatching {
+                    getSystemService(NotificationManager::class.java)
+                        ?.notify(FOREGROUND_NOTIFICATION_ID, refreshedNotification)
+                }
+                broadcastAlarmUpdated(active, queue.queuedCount)
+            }
+        }
+    }
+
     private fun stopSelfSafely() {
         val id = lastStartId
         if (id > 0) {
@@ -805,6 +859,37 @@ class AlarmPlaybackService : Service() {
                 }
             }
             return true
+        }
+
+        fun dismissActiveAlarmIfMatches(
+            context: Context,
+            taskId: Long,
+            epochDay: Long? = null,
+        ) {
+            AlarmReceiver.cancelFallbackAlarmNotification(context, taskId)
+            AlarmNotificationChannels.cancelMissedAlarmNotification(context, taskId)
+            val service = activeInstance
+            if (service != null) {
+                val mainLooper = Looper.getMainLooper()
+                if (mainLooper == null || Looper.myLooper() == mainLooper) {
+                    service.dismissMatchingAlarm(taskId = taskId, epochDay = epochDay)
+                } else {
+                    Handler(mainLooper).post {
+                        activeInstance?.dismissMatchingAlarm(taskId = taskId, epochDay = epochDay)
+                    }
+                }
+                return
+            }
+            val snapshot = currentSnapshot
+            if (snapshot != null &&
+                snapshot.taskId == taskId &&
+                (epochDay == null || snapshot.epochDay <= 0L || snapshot.epochDay == epochDay)
+            ) {
+                currentSnapshot = null
+                runCatching {
+                    context.getSystemService(NotificationManager::class.java)?.cancel(FOREGROUND_NOTIFICATION_ID)
+                }
+            }
         }
     }
 }

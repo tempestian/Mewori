@@ -1105,6 +1105,9 @@ class DailyPageViewModel @Inject constructor(
             } else if (task.alarmEnabled && currentEpochDay >= LocalDate.now().toEpochDay()) {
                 val fullTask = taskRepository.getTaskById(task.id) ?: task
                 val todayEpoch = LocalDate.now().toEpochDay()
+                if (newCompleted) {
+                    alarmScheduler.dismissActiveNotification(task.id, epochDay = currentEpochDay)
+                }
                 val completedDays = taskRepository.getCompletedEpochDaysFrom(fullTask.id, todayEpoch)
                 alarmScheduler.scheduleTaskAlarm(
                     task = fullTask,
@@ -1130,6 +1133,7 @@ class DailyPageViewModel @Inject constructor(
     fun onDeleteRepeatingTaskOccurrence(taskId: Long, epochDay: Long) {
         viewModelScope.launch {
             taskRepository.deleteRepeatingTaskOccurrence(taskId, epochDay)
+            alarmScheduler.dismissActiveNotification(taskId, epochDay = epochDay)
             rescheduleRepeatingTaskAlarm(taskId)
             editorStateFlow.update { current ->
                 if (current.editingTaskId == taskId) TaskEditorState() else current
@@ -1141,6 +1145,9 @@ class DailyPageViewModel @Inject constructor(
     fun onDeleteRepeatingTaskFromDay(taskId: Long, fromEpochDay: Long) {
         viewModelScope.launch {
             taskRepository.deleteRepeatingTaskFromDay(taskId, fromEpochDay)
+            if (fromEpochDay <= LocalDate.now().toEpochDay()) {
+                alarmScheduler.dismissActiveNotification(taskId)
+            }
             rescheduleRepeatingTaskAlarm(taskId)
             editorStateFlow.update { current ->
                 if (current.editingTaskId == taskId) TaskEditorState() else current

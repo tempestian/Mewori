@@ -172,14 +172,21 @@ class HabitCoordinator @Inject constructor(
             completedEpochDays = completions.completedEpochDays,
             weekStartsOnMonday = weekStartsOnMonday,
         )
+        val shouldDismissToday = (epochDay == todayEpoch && completions.completedOrSkippedEpochDays.contains(todayEpoch)) ||
+            periodGoalMet
+        if (shouldDismissToday) {
+            alarmScheduler.dismissActiveNotification(
+                taskId = AlarmScheduler.habitAlarmTaskId(habitId),
+                epochDay = todayEpoch,
+            )
+        }
         alarmScheduler.scheduleHabitAlarm(
             habit = habit,
             fromDate = today,
             completedOrSkippedEpochDays = completions.completedOrSkippedEpochDays,
             completedEpochDays = completions.completedEpochDays,
             weekStartsOnMonday = weekStartsOnMonday,
-            cancelExistingSnooze = (epochDay == todayEpoch && completions.completedOrSkippedEpochDays.contains(todayEpoch)) ||
-                periodGoalMet,
+            cancelExistingSnooze = shouldDismissToday,
         )
     }
 

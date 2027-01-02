@@ -1022,4 +1022,130 @@ class AlarmSchedulerLogicTest {
         assertEquals(NotificationCompat.VISIBILITY_PRIVATE, lockedMissed.visibility)
         assertTrue(lockedMissed.isRedacted)
     }
+
+    @Test
+    fun alarmPlaybackQueue_removeMatchingDismissesActiveAndAdvancesOrDropsQueued() {
+        val queue = AlarmPlaybackQueue()
+        val a = AlarmPlaybackItem(taskId = 10L, title = "A", notes = "", epochDay = 20_500L, soundUri = null, generation = 1L)
+        val b = AlarmPlaybackItem(taskId = 20L, title = "B", notes = "", epochDay = 20_500L, soundUri = null, generation = 2L)
+        val c = AlarmPlaybackItem(taskId = 30L, title = "C", notes = "", epochDay = 20_501L, soundUri = null, generation = 3L)
+
+        queue.enqueueOrActivate(a)
+        queue.enqueueOrActivate(b)
+        queue.enqueueOrActivate(c)
+
+        // Removing queued item B leaves A active and C queued
+        val removeQueued = queue.removeMatching(taskId = 20L, epochDay = 20_500L)
+        assertNull(removeQueued.dismissedActive)
+        assertNull(removeQueued.nextActive)
+        assertEquals(listOf(b), removeQueued.removedQueued)
+        assertEquals(a, queue.active)
+        assertEquals(1, queue.queuedCount)
+
+        // Wrong epochDay does not dismiss active item A
+        val wrongDay = queue.removeMatching(taskId = 10L, epochDay = 20_501L)
+        assertNull(wrongDay.dismissedActive)
+        assertTrue(wrongDay.removedQueued.isEmpty())
+        assertEquals(a, queue.active)
+
+        // Matching active item A dismisses A and advances to C
+        val removeActive = queue.removeMatching(taskId = 10L, epochDay = 20_500L)
+        assertEquals(a, removeActive.dismissedActive)
+        assertEquals(c, removeActive.nextActive)
+        assertEquals(c, queue.active)
+        assertEquals(0, queue.queuedCount)
+
+        // Wildcard epochDay (null) dismisses C and empties queue
+        val removeLast = queue.removeMatching(taskId = 30L, epochDay = null)
+        assertEquals(c, removeLast.dismissedActive)
+        assertNull(removeLast.nextActive)
+        assertNull(queue.active)
+    }
+
+    @Test
+    fun alarmReceiver_snoozeEligibilityBlocksCompletedDeletedDisabledAndArchivedItems() {
+        val day = LocalDate.of(2027, 1, 2).toEpochDay()
+
+        // Deleted / null task cannot be snoozed
+        assertFalse(AlarmReceiver.isTaskSnoozeEligible(null, day))
+
+        // Completed one-shot task cannot be snoozed
+        val completedTask = TaskItem(
+            id = 1L,
+            epochDay = day,
+            title = "Pay bill",
+            isCompleted = true,
+            alarmEnabled = true,
+            alarmHour = 9,
+            alarmMinute = 0,
+            isCheckable = true,
+        )
+        assertFalse(AlarmReceiver.isTaskSnoozeEligible(completedTask, day))
+
+        // Active one-shot task can be snoozed
+        assertTrue(AlarmReceiver.isTaskSnoozeEligible(completedTask.copy(isCompleted = false), day))
+
+        // Disabled alarm task cannot be snoozed
+        assertFalse(AlarmReceiver.isTaskSnoozeEligible(completedTask.copy(isCompleted = false, alarmEnabled = false), day))
+
+        // Repeating task: blocked if completed on that day, excluded, or past repeatEndEpochDay
+        val repeatingTask = TaskItem(
+            id = 2L,
+            epochDay = day - 5,
+            title = "Take meds",
+            alarmEnabled = true,
+            alarmHour = 8,
+            alarmMinute = 0,
+            repeatRule = SpecialDayRepeat.DAILY,
+            isCheckable = true,
+        )
+        assertTrue(AlarmReceiver.isTaskSnoozeEligible(repeatingTask, day, completedEpochDays = emptySet()))
+        assertFalse(AlarmReceiver.isTaskSnoozeEligible(repeatingTask, day, completedEpochDays = setOf(day)))
+        assertFalse(
+            AlarmReceiver.isTaskSnoozeEligible(
+                repeatingTask.copy(excludedEpochDays = setOf(day)),
+                day,
+                completedEpochDays = emptySet(),
+            ),
+        )
+        assertFalse(
+            AlarmReceiver.isTaskSnoozeEligible(
+                repeatingTask.copy(repeatEndEpochDay = day - 1),
+                day,
+                completedEpochDays = emptySet(),
+            ),
+        )
+
+        // Special day: blocked when deleted or reminder disabled
+        assertFalse(AlarmReceiver.isSpecialDaySnoozeEligible(null))
+        assertFalse(
+            AlarmReceiver.isSpecialDaySnoozeEligible(
+                SpecialDay(id = 1L, epochDay = day, title = "Birthday", remindMe = false),
+            ),
+        )
+        assertTrue(
+            AlarmReceiver.isSpecialDaySnoozeEligible(
+                SpecialDay(id = 1L, epochDay = day, title = "Birthday", remindMe = true),
+            ),
+        )
+
+        // Habit: blocked when deleted, archived, completed/skipped today, or flexible weekly goal met
+        val habit = HabitItem(
+            id = 5L,
+            title = "Workout",
+            frequencyMode = HabitFrequencyMode.FLEXIBLE_WEEKLY,
+            frequencyTargetCount = 2,
+            alarmEnabled = true,
+            alarmHour = 18,
+            alarmMinute = 0,
+        )
+        val wednesday = LocalDate.of(2027, 1, 6).toEpochDay()
+        val monday = LocalDate.of(2027, 1, 4).toEpochDay()
+        val tuesday = LocalDate.of(2027, 1, 5).toEpochDay()
+        assertFalse(AlarmReceiver.isHabitSnoozeEligible(null, wednesday, emptySet(), emptySet(), weekStartsOnMonday = true))
+        assertFalse(AlarmReceiver.isHabitSnoozeEligible(habit.copy(isArchived = true), wednesday, emptySet(), emptySet(), weekStartsOnMonday = true))
+        assertFalse(AlarmReceiver.isHabitSnoozeEligible(habit, wednesday, setOf(wednesday), setOf(wednesday), weekStartsOnMonday = true))
+        assertFalse(AlarmReceiver.isHabitSnoozeEligible(habit, wednesday, setOf(monday, tuesday), setOf(monday, tuesday), weekStartsOnMonday = true))
+        assertTrue(AlarmReceiver.isHabitSnoozeEligible(habit, wednesday, setOf(monday), setOf(monday), weekStartsOnMonday = true))
+    }
 }

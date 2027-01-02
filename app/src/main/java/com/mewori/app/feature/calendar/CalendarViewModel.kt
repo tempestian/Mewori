@@ -506,6 +506,9 @@ class CalendarViewModel @Inject constructor(
                 }
             } else if (task.alarmEnabled && epochDay >= LocalDate.now().toEpochDay()) {
                 val todayEpoch = LocalDate.now().toEpochDay()
+                if (newCompleted) {
+                    alarmScheduler.dismissActiveNotification(task.id, epochDay = epochDay)
+                }
                 val fullTask = taskRepository.getTaskById(task.id) ?: return@launch
                 val completedDays = taskRepository.getCompletedEpochDaysFrom(fullTask.id, todayEpoch)
                 alarmScheduler.scheduleTaskAlarm(

@@ -23,6 +23,12 @@ internal sealed interface AlarmEnqueueResult {
     data object DuplicateIgnored : AlarmEnqueueResult
 }
 
+internal data class AlarmRemoveResult(
+    val dismissedActive: AlarmPlaybackItem?,
+    val nextActive: AlarmPlaybackItem?,
+    val removedQueued: List<AlarmPlaybackItem>,
+)
+
 internal class AlarmPlaybackQueue {
 
     private var activeItem: AlarmPlaybackItem? = null
@@ -56,6 +62,44 @@ internal class AlarmPlaybackQueue {
         val next = if (pending.isNotEmpty()) pending.removeFirst() else null
         activeItem = next
         return completed to next
+    }
+
+    fun removeMatching(taskId: Long, epochDay: Long? = null): AlarmRemoveResult {
+        fun matches(item: AlarmPlaybackItem): Boolean {
+            if (item.taskId != taskId) return false
+            return epochDay == null || item.epochDay <= 0L || item.epochDay == epochDay
+        }
+
+        val removedQueued = mutableListOf<AlarmPlaybackItem>()
+        if (pending.isNotEmpty()) {
+            val retained = ArrayDeque<AlarmPlaybackItem>(pending.size)
+            while (pending.isNotEmpty()) {
+                val candidate = pending.removeFirst()
+                if (matches(candidate)) {
+                    removedQueued += candidate
+                } else {
+                    retained.addLast(candidate)
+                }
+            }
+            pending.addAll(retained)
+        }
+
+        val current = activeItem
+        return if (current != null && matches(current)) {
+            val next = if (pending.isNotEmpty()) pending.removeFirst() else null
+            activeItem = next
+            AlarmRemoveResult(
+                dismissedActive = current,
+                nextActive = next,
+                removedQueued = removedQueued,
+            )
+        } else {
+            AlarmRemoveResult(
+                dismissedActive = null,
+                nextActive = null,
+                removedQueued = removedQueued,
+            )
+        }
     }
 
     fun drainAll(): Pair<AlarmPlaybackItem?, List<AlarmPlaybackItem>> {
