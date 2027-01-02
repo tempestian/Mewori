@@ -65,9 +65,9 @@ fun ColumnScope.CalendarScreen(state: AppState) {
     )
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { month = month.minusMonths(1) }) { Text("◀") }
+        TextButton(onClick = { month = month.minusMonths(1) }) { Arrow(false) }
         Title(MeworiDateFormatter.formatMonthYear(month, state.strings.locale))
-        TextButton(onClick = { month = month.plusMonths(1) }) { Text("▶") }
+        TextButton(onClick = { month = month.plusMonths(1) }) { Arrow(true) }
     }
     Row(Modifier.fillMaxWidth()) {
         days.take(7).forEach {
