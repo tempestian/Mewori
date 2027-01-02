@@ -2,7 +2,9 @@ package com.mewori.desktop
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,9 +13,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -82,7 +84,8 @@ fun ColumnScope.SearchScreen(state: AppState) {
             diary.filter { match(it.title, it.content) }.map { Triple(it.epochDay, Screen.DIARY, it.title.ifBlank { it.content.take(120) }) }
     }
     Title(state.strings["search_title"])
-    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true)
+    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(state.strings["search_title"]) })
+    if (query.isNotBlank() && hits.isEmpty()) Text(state.strings["search_no_results"], Modifier.padding(vertical = 8.dp))
     LazyColumn(Modifier.weight(1f)) {
         items(hits) { (day, target, text) ->
             val date = LocalDate.ofEpochDay(day)
@@ -117,22 +120,20 @@ fun ColumnScope.SettingsScreen(state: AppState) {
         }
 
         Section(state.strings["settings_language_title"])
-        AppLanguage.selectableLanguages.chunked(5).forEach { row ->
-            Row(horizontalArrangement = gap) {
-                row.forEach { language ->
-                    FilterChip(
-                        prefs.appLanguage == language,
-                        { graph.write { graph.preferences.setAppLanguage(language) } },
-                        { Text(language.nativeLabel ?: state.strings["settings_language_system"]) },
-                    )
-                }
+        FlowRow(horizontalArrangement = gap) {
+            AppLanguage.selectableLanguages.forEach { language ->
+                FilterChip(
+                    prefs.appLanguage == language,
+                    { graph.write { graph.preferences.setAppLanguage(language) } },
+                    { Text(language.nativeLabel ?: state.strings["settings_language_system"]) },
+                )
             }
         }
 
         Section(state.strings["settings_calendar_section"])
-        Row(horizontalArrangement = gap) {
+        FlowRow(horizontalArrangement = gap) {
             CalendarSystem.entries.forEach { system ->
-                FilterChip(prefs.calendarSystem == system, { graph.write { graph.preferences.setCalendarSystem(system) } }, { Text(system.name.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercase)) })
+                FilterChip(prefs.calendarSystem == system, { graph.write { graph.preferences.setCalendarSystem(system) } }, { Text(state.strings["calendar_system_${system.name.lowercase()}"]) })
             }
         }
         Toggle(state.strings["settings_week_start_title"], prefs.weekStartsOnMonday) { graph.write { graph.preferences.setWeekStartsOnMonday(it) } }
@@ -141,7 +142,8 @@ fun ColumnScope.SettingsScreen(state: AppState) {
 
         Section("Android backup (.mewori, unencrypted)")
         Text("Replaces the data here. Photos, videos and voice notes are not imported.")
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
+        if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
             OutlinedTextField(path, { path = it }, Modifier.width(420.dp), singleLine = true, label = { Text("/path/to/backup.mewori") })
             Button(enabled = path.isNotBlank(), onClick = {
                 scope.launch {
@@ -151,9 +153,8 @@ fun ColumnScope.SettingsScreen(state: AppState) {
                         { "Import failed: ${it.message}" },
                     )
                 }
-            }) { Text("Import") }
+            }) { Text(state.strings["settings_backup_import"]) }
         }
-        Text(message)
     }
 }
 
