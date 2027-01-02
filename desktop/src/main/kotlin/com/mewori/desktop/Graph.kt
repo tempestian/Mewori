@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.mewori.app.data.local.datastore.UserPreferencesDataStore
+import com.mewori.app.data.local.db.DatabaseMigrations
 import com.mewori.app.data.local.db.MeworiDatabase
 import com.mewori.app.data.repository.CalendarRepositoryImpl
 import com.mewori.app.data.repository.CycleLogRepositoryImpl
@@ -41,6 +42,7 @@ class Graph(val dir: File) {
 
     private val database = Room.databaseBuilder<MeworiDatabase>(File(dir, MeworiDatabase.DATABASE_NAME).absolutePath)
         .setDriver(BundledSQLiteDriver())
+        .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()
 

@@ -1,10 +1,10 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    kotlin("jvm") version libs.versions.kotlin.get()
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.compose.multiplatform)
+    alias(desktopLibs.plugins.compose.multiplatform)
     alias(libs.plugins.ksp)
     application
 }
@@ -31,13 +31,26 @@ val sharedAppSources = tasks.register<Sync>("sharedAppSources") {
         include("com/mewori/app/domain/**")
         include("com/mewori/app/data/repository/**")
         include("com/mewori/app/data/local/db/MeworiDatabase.kt")
+        include("com/mewori/app/data/local/db/DatabaseMigrations.kt")
         include("com/mewori/app/data/local/db/dao/**")
         include("com/mewori/app/data/local/db/entity/**")
         include("com/mewori/app/data/local/datastore/**")
         include("com/mewori/app/core/util/CalendarGridBuilder.kt")
+        include("com/mewori/app/core/util/CycleCalculator.kt")
         include("com/mewori/app/core/util/HabitStatsCalculator.kt")
         include("com/mewori/app/core/util/StrokeHitTest.kt")
         include("com/mewori/app/core/util/SolarHijriDate.kt")
+    }
+    // Android writes migrations against SupportSQLiteDatabase; Room on the JVM hands
+    // them an SQLiteConnection. Both offer execSQL(sql), which is all they use.
+    filesMatching("**/DatabaseMigrations.kt") {
+        filter { line: String ->
+            if (line == "import androidx.sqlite.db.SupportSQLiteDatabase") {
+                "import androidx.sqlite.SQLiteConnection\nimport androidx.sqlite.execSQL"
+            } else {
+                line.replace("SupportSQLiteDatabase", "SQLiteConnection")
+            }
+        }
     }
     into(layout.buildDirectory.dir("shared-app-sources"))
 }
@@ -99,20 +112,19 @@ ksp {
 }
 
 dependencies {
-    implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     // Tao windowing backend: talks to Wayland directly, without AWT/X11.
-    implementation(libs.nucleus.application)
-    implementation(libs.nucleus.window.core)
-    implementation(libs.nucleus.window.tao)
+    implementation(desktopLibs.nucleus.application)
+    implementation(desktopLibs.nucleus.window.core)
+    implementation(desktopLibs.nucleus.window.tao)
 
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
-    implementation(libs.androidx.sqlite.bundled)
+    implementation(desktopLibs.androidx.sqlite.bundled)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.javax.inject)
+    implementation(desktopLibs.javax.inject)
 }
 
 application {

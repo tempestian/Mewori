@@ -22,5 +22,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "Mewori"
 include(":app")
-include(":shared")
-include(":desktop")

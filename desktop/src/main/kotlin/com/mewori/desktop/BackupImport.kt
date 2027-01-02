@@ -1,5 +1,6 @@
 package com.mewori.desktop
 
+import com.mewori.app.data.local.db.MeworiDatabase
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.file.Files
@@ -12,8 +13,6 @@ import java.util.zip.ZipFile
  * Photos, videos and voice notes are not imported.
  */
 object BackupImport {
-    private const val SCHEMA_VERSION = 19
-
     private fun staged(dir: File) = File(dir, "import-pending.db")
 
     fun stage(backup: File, dir: File): Result<Unit> = runCatching {
@@ -23,9 +22,9 @@ object BackupImport {
             zip.getInputStream(entry).use { Files.copy(it, temp.toPath(), StandardCopyOption.REPLACE_EXISTING) }
             val header = temp.inputStream().use { it.readNBytes(100) }
             val version = if (header.size == 100) ByteBuffer.wrap(header, 60, 4).int else -1
-            require(String(header, 0, 15.coerceAtMost(header.size)) == "SQLite format 3" && version == SCHEMA_VERSION) {
+            require(String(header, 0, 15.coerceAtMost(header.size)) == "SQLite format 3" && version in 1..MeworiDatabase.SCHEMA_VERSION) {
                 temp.delete()
-                "Unsupported database version $version (needs $SCHEMA_VERSION)"
+                "Unsupported database version $version (newest known is ${MeworiDatabase.SCHEMA_VERSION})"
             }
             Files.move(temp.toPath(), staged(dir).toPath(), StandardCopyOption.REPLACE_EXISTING)
         }

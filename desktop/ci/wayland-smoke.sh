@@ -50,7 +50,10 @@ run() {
     sleep 2
 }
 
+# Start from an old Android database, so the shared migrations have to run.
+python3 -I desktop/ci/old-db.py create "$XDG_DATA_HOME/mewori"
 run DAY 1
+python3 -I desktop/ci/old-db.py check "$XDG_DATA_HOME/mewori"
 run CALENDAR ""
 run SETTINGS ""
 echo "OK: native Wayland window, shared data layer works"

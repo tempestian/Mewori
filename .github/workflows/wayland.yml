@@ -26,7 +26,7 @@ jobs:
       - name: Build desktop app
         run: |
           chmod +x gradlew
-          ./gradlew :desktop:portable --no-daemon
+          ./gradlew -p desktop portable --no-daemon
           tar -czf mewori-linux.tar.gz -C desktop/build/portable .
       - name: Smoke test on Wayland (no Xwayland)
         run: bash desktop/ci/wayland-smoke.sh
