@@ -22,10 +22,10 @@ done
 export WAYLAND_DISPLAY="$(basename "$sock")"
 export SWAYSOCK="$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'sway-ipc.*' | head -n1)"
 
-desktop/build/install/desktop/bin/desktop > smoke/app.log 2>&1 &
+./gradlew :desktop:run --no-daemon > smoke/app.log 2>&1 &
 app_pid=$!
 
-for _ in $(seq 60); do
+for _ in $(seq 180); do
     swaymsg -t get_tree > smoke/tree.json
     if jq -e '.. | objects | select(.shell? == "xdg_shell" and .pid != null)' smoke/tree.json > /dev/null; then
         sleep 5
