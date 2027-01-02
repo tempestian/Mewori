@@ -3,6 +3,7 @@ package com.mewori.desktop
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,7 +35,7 @@ fun ColumnScope.PlannedScreen(state: AppState) {
     var repeat by remember { mutableStateOf(SpecialDayRepeat.YEARLY) }
 
     Title(state.strings["upcoming_title"])
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(title, { title = it }, Modifier.width(320.dp), singleLine = true, label = { Text(state.strings["special_day_dialog_title"]) })
         Text(state.formatDate(state.date))
         TextButton(onClick = { repeat = SpecialDayRepeat.entries[(repeat.ordinal + 1) % SpecialDayRepeat.entries.size] }) {
