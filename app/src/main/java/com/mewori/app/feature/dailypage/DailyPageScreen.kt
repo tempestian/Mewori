@@ -1255,12 +1255,18 @@ fun DailyPageScreen(
                     PageTurnStyle.HORIZONTAL_FLIP -> {
                         HorizontalPager(
                             state = pagerState,
+                            key = { slot -> dailyPagePagerSlotKey(uiState.epochDay, uiState.extraPages, slot) },
                             beyondViewportPageCount = 1,
                             userScrollEnabled = !isDrawMode && !hasSelectedSticker,
                             modifier = Modifier.fillMaxSize(),
                         ) { pageSlot ->
                             val flipModifier = Modifier.graphicsLayer {
-                                val pageOffset = pagerState.getOffsetDistanceInPages(pageSlot)
+                                val pageOffset = safePageOffsetDistance(
+                                    pageSlot = pageSlot,
+                                    currentPage = pagerState.currentPage,
+                                    currentPageOffsetFraction = pagerState.currentPageOffsetFraction,
+                                    pageCount = pagerState.pageCount,
+                                )
                                 val clamped = pageOffset.coerceIn(-1f, 1f)
                                 val directionSign = if (isRtl) -1f else 1f
                                 cameraDistance = 14f * density
@@ -1285,12 +1291,18 @@ fun DailyPageScreen(
                     PageTurnStyle.VERTICAL_SCROLL -> {
                         VerticalPager(
                             state = pagerState,
+                            key = { slot -> dailyPagePagerSlotKey(uiState.epochDay, uiState.extraPages, slot) },
                             beyondViewportPageCount = 1,
                             userScrollEnabled = !isDrawMode && !hasSelectedSticker,
                             modifier = Modifier.fillMaxSize(),
                         ) { pageSlot ->
                             val slideModifier = Modifier.graphicsLayer {
-                                val pageOffset = pagerState.getOffsetDistanceInPages(pageSlot)
+                                val pageOffset = safePageOffsetDistance(
+                                    pageSlot = pageSlot,
+                                    currentPage = pagerState.currentPage,
+                                    currentPageOffsetFraction = pagerState.currentPageOffsetFraction,
+                                    pageCount = pagerState.pageCount,
+                                )
                                 val clamped = pageOffset.coerceIn(-1f, 1f)
                                 alpha = 1f - (abs(clamped) * 0.15f)
                             }
@@ -1982,5 +1994,32 @@ private fun ExtraDailyPageContent(
                 modifier = Modifier.matchParentSize(),
             )
         }
+    }
+}
+
+internal fun safePageOffsetDistance(
+    pageSlot: Int,
+    currentPage: Int,
+    currentPageOffsetFraction: Float,
+    pageCount: Int,
+): Float {
+    if (pageCount <= 0) return 0f
+    val maxIndex = pageCount - 1
+    val safeSlot = pageSlot.coerceIn(0, maxIndex)
+    val safeCurrent = currentPage.coerceIn(0, maxIndex)
+    return (safeSlot - safeCurrent) - currentPageOffsetFraction
+}
+
+internal fun dailyPagePagerSlotKey(
+    epochDay: Long,
+    extraPages: List<ExtraPage>,
+    slot: Int,
+): String {
+    if (slot == 0) return "${epochDay}_main"
+    val extraPage = extraPages.getOrNull(slot - 1)
+    return if (extraPage != null) {
+        "${epochDay}_extra_${extraPage.pageIndex}"
+    } else {
+        "${epochDay}_slot_$slot"
     }
 }
