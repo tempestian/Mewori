@@ -38,7 +38,7 @@ fun ColumnScope.HabitsScreen(state: AppState) {
     FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(title, { title = it }, Modifier.width(260.dp), singleLine = true, label = { Text(state.strings["habit_editor_title_label"]) })
         OutlinedTextField(target, { target = it }, Modifier.width(140.dp), singleLine = true, isError = !validTarget, label = { Text(state.strings["habit_target_label"]) })
-        OutlinedTextField(time, { time = it }, Modifier.width(110.dp), singleLine = true, isError = !validTime, label = { Text("HH:MM") })
+        OutlinedTextField(time, { time = it }, Modifier.width(110.dp), singleLine = true, isError = !validTime, label = { Text(state.strings["desktop_time_hint"]) })
         Button(enabled = title.isNotBlank() && validTarget && validTime, onClick = {
             val at = parseTime(time)
             val habit = HabitItem(
@@ -61,7 +61,7 @@ fun ColumnScope.HabitsScreen(state: AppState) {
             val stats by live(null, habit.id, today) { state.graph.habits.observeHabitStats(habit.id, today) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(habit.title + if (habit.isArchived) " (${state.strings["habit_archived_badge"]})" else "", Modifier.weight(1f))
-                stats?.let { Text("🔥 ${it.currentStreak}   ${state.strings["habit_stat_best_streak"]}: ${it.bestStreak}   30d ${(it.completionRate30d * 100).toInt()}%") }
+                stats?.let { Text("🔥 ${it.currentStreak}   ${state.strings["habit_stat_best_streak"]}: ${it.bestStreak}   ${state.strings["habit_stat_rate_30d"]}: ${(it.completionRate30d * 100).toInt()}%") }
                 TextButton(onClick = { state.graph.write { state.graph.habits.setHabitArchived(habit.id, !habit.isArchived) } }) {
                     Text(state.strings[if (habit.isArchived) "habit_action_restore" else "habit_action_archive"])
                 }
