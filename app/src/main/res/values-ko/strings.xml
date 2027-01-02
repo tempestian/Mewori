@@ -48,6 +48,7 @@
     <string name="template_cream_lined">크림 줄노트</string>
     <string name="template_cream_dotted">도트 노트</string>
     <string name="template_pastel_grid">파스텔 모눈</string>
+    <string name="template_blank">무지 노트</string>
     <string name="template_sakura_blossom">벚꽃</string>
     <string name="template_lavender_lined">라벤더</string>
 
@@ -616,6 +617,7 @@
     <string name="settings_paper_tone_themed">테마 맞춤</string>
     <string name="diary_paper_lined">줄노트</string>
     <string name="diary_paper_dotted">도트</string>
+    <string name="diary_paper_grid">모눈</string>
     <string name="diary_paper_plain">무지</string>
     <string name="plan_type_task">할 일</string>
     <string name="plan_type_reminder">알림</string>

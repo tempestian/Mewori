@@ -48,6 +48,7 @@
     <string name="template_cream_lined">Garis Krem</string>
     <string name="template_cream_dotted">Titik-Titik</string>
     <string name="template_pastel_grid">Kotak Pastel</string>
+    <string name="template_blank">Polos</string>
     <string name="template_sakura_blossom">Sakura</string>
     <string name="template_lavender_lined">Lavender</string>
 
@@ -616,6 +617,7 @@
     <string name="settings_paper_tone_themed">Sesuai Tema</string>
     <string name="diary_paper_lined">Bergaris</string>
     <string name="diary_paper_dotted">Bertitik</string>
+    <string name="diary_paper_grid">Kotak</string>
     <string name="diary_paper_plain">Polos</string>
     <string name="plan_type_task">Tugas</string>
     <string name="plan_type_reminder">Pengingat</string>

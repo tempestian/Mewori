@@ -32,6 +32,7 @@ enum class PaperToneMode {
 enum class DiaryPaperStyle {
     LINED,
     DOTTED,
+    GRID,
     PLAIN;
 
     companion object {

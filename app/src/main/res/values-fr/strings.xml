@@ -48,6 +48,7 @@
     <string name="template_cream_lined">Crème ligné</string>
     <string name="template_cream_dotted">Pointillé</string>
     <string name="template_pastel_grid">Quadrillé pastel</string>
+    <string name="template_blank">Vierge</string>
     <string name="template_sakura_blossom">Sakura</string>
     <string name="template_lavender_lined">Lavande</string>
 
@@ -636,6 +637,7 @@
     <string name="settings_paper_tone_themed">Assorti au thème</string>
     <string name="diary_paper_lined">Ligné</string>
     <string name="diary_paper_dotted">Pointillé</string>
+    <string name="diary_paper_grid">Quadrillé</string>
     <string name="diary_paper_plain">Uni</string>
     <string name="plan_type_task">Tâche</string>
     <string name="plan_type_reminder">Rappel</string>

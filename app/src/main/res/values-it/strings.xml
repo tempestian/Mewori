@@ -48,6 +48,7 @@
     <string name="template_cream_lined">Crema a righe</string>
     <string name="template_cream_dotted">Puntinato</string>
     <string name="template_pastel_grid">Quadretti pastello</string>
+    <string name="template_blank">Bianco</string>
     <string name="template_sakura_blossom">Sakura</string>
     <string name="template_lavender_lined">Lavanda</string>
 
@@ -636,6 +637,7 @@
     <string name="settings_paper_tone_themed">Abbinato al tema</string>
     <string name="diary_paper_lined">A righe</string>
     <string name="diary_paper_dotted">Puntinato</string>
+    <string name="diary_paper_grid">A quadretti</string>
     <string name="diary_paper_plain">Bianco</string>
     <string name="plan_type_task">Attività</string>
     <string name="plan_type_reminder">Promemoria</string>

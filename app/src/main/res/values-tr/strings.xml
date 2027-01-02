@@ -48,6 +48,7 @@
     <string name="template_cream_lined">Krem Çizgili</string>
     <string name="template_cream_dotted">Noktalı Defter</string>
     <string name="template_pastel_grid">Pastel Kareli</string>
+    <string name="template_blank">Boş Sayfa</string>
     <string name="template_sakura_blossom">Kiraz Çiçeği</string>
     <string name="template_lavender_lined">Lavanta Çizgili</string>
 
@@ -626,6 +627,7 @@
     <string name="settings_paper_tone_themed">Temaya Uyumlu</string>
     <string name="diary_paper_lined">Çizgili</string>
     <string name="diary_paper_dotted">Noktalı</string>
+    <string name="diary_paper_grid">Kareli</string>
     <string name="diary_paper_plain">Sade</string>
     <string name="plan_type_task">Görev</string>
     <string name="plan_type_reminder">Hatırlatma</string>

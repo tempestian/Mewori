@@ -48,6 +48,7 @@
     <string name="template_cream_lined">Cream Lined</string>
     <string name="template_cream_dotted">Dotted</string>
     <string name="template_pastel_grid">Pastel Grid</string>
+    <string name="template_blank">Blank</string>
     <string name="template_sakura_blossom">Sakura</string>
     <string name="template_lavender_lined">Lavender</string>
 
@@ -626,6 +627,7 @@
     <string name="settings_paper_tone_themed">Theme Matched</string>
     <string name="diary_paper_lined">Lined</string>
     <string name="diary_paper_dotted">Dotted</string>
+    <string name="diary_paper_grid">Grid</string>
     <string name="diary_paper_plain">Plain</string>
     <string name="plan_type_task">Task</string>
     <string name="plan_type_reminder">Reminder</string>

@@ -48,6 +48,7 @@
     <string name="template_cream_lined">Creme liniert</string>
     <string name="template_cream_dotted">Punktraster</string>
     <string name="template_pastel_grid">Pastell kariert</string>
+    <string name="template_blank">Blanko</string>
     <string name="template_sakura_blossom">Kirschblüte</string>
     <string name="template_lavender_lined">Lavendel liniert</string>
 
@@ -626,6 +627,7 @@
     <string name="settings_paper_tone_themed">Designfarben</string>
     <string name="diary_paper_lined">Liniert</string>
     <string name="diary_paper_dotted">Gepunktet</string>
+    <string name="diary_paper_grid">Kariert</string>
     <string name="diary_paper_plain">Blanko</string>
     <string name="plan_type_task">Aufgabe</string>
     <string name="plan_type_reminder">Erinnerung</string>

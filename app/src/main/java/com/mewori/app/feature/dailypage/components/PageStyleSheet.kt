@@ -1,10 +1,7 @@
 package com.mewori.app.feature.dailypage.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,7 +32,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -94,46 +89,10 @@ fun PageStyleSheet(
                     color = colors.inkSecondary,
                     modifier = Modifier.semantics { heading() },
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    PageTemplate.entries.forEach { template ->
-                        val swatchColor = when (template) {
-                            PageTemplate.CREAM_LINED,
-                            PageTemplate.CREAM_DOTTED,
-                            -> colors.notebookPaper
-                            PageTemplate.SAKURA_BLOSSOM -> colors.templateSakuraPaper
-                            PageTemplate.LAVENDER_LINED -> colors.templateLavenderPaper
-                            PageTemplate.PASTEL_GRID -> colors.sakuraPink.copy(alpha = 0.35f)
-                        }
-                        val swatchBorder = when (template) {
-                            PageTemplate.CREAM_LINED -> colors.notebookMargin
-                            PageTemplate.CREAM_DOTTED -> colors.notebookRule
-                            PageTemplate.SAKURA_BLOSSOM -> colors.sakuraPink
-                            PageTemplate.LAVENDER_LINED -> colors.templateLavenderMargin
-                            PageTemplate.PASTEL_GRID -> colors.sakuraDeep
-                        }
-                        FilterChip(
-                            selected = selectedTemplate == template,
-                            onClick = { onSelectTemplate(template) },
-                            leadingIcon = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp)
-                                        .clip(CircleShape)
-                                        .background(swatchColor)
-                                        .border(1.5.dp, swatchBorder, CircleShape),
-                                )
-                            },
-                            label = { Text(text = stringResource(id = template.labelRes)) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colors.sakuraSoft,
-                                selectedLabelColor = colors.inkPrimary,
-                            ),
-                        )
-                    }
-                }
+                PageTemplatePickerGrid(
+                    selectedTemplate = selectedTemplate,
+                    onSelectTemplate = onSelectTemplate,
+                )
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

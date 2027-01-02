@@ -92,9 +92,9 @@ val MeworiDarkPalette = MeworiExtendedColors(
     paperLine = Color(0xFF3A3134),
     paperMarginPink = Color(0xFF7D4B5A),
     notebookPaper = Color(0xFF1F1B1A),
-    notebookRule = Color(0xFF342E2C),
-    notebookMargin = Color(0xFF7D4B5A),
-    notebookBorder = Color(0xFF3B3234),
+    notebookRule = Color(0xFF3C3533),
+    notebookMargin = Color(0xFF8C5566),
+    notebookBorder = Color(0xFF3F3638),
     sakuraPink = Color(0xFFE99CB2),
     sakuraSoft = Color(0xFF422A33),
     sakuraDeep = Color(0xFFF2A4BA),
@@ -107,9 +107,9 @@ val MeworiDarkPalette = MeworiExtendedColors(
     softMint = Color(0xFF2B463C),
     softLavender = Color(0xFF382F47),
     alarmCoral = Color(0xFFF08A90),
-    templateSakuraPaper = Color(0xFF22191C),
-    templateLavenderPaper = Color(0xFF1D1A24),
-    templateLavenderMargin = Color(0xFF5D4D78),
+    templateSakuraPaper = Color(0xFF231A1D),
+    templateLavenderPaper = Color(0xFF1E1B26),
+    templateLavenderMargin = Color(0xFF766496),
 )
 
 private val MeworiLightColorScheme = lightColorScheme(
@@ -268,6 +268,7 @@ val MeworiShapes = Shapes(
 
 val LocalMeworiColors = staticCompositionLocalOf { MeworiPalette }
 val LocalMeworiIsDarkTheme = staticCompositionLocalOf { false }
+val LocalMeworiIsAmoled = staticCompositionLocalOf { false }
 
 object MeworiThemeTokens {
     val colors: MeworiExtendedColors
@@ -277,6 +278,10 @@ object MeworiThemeTokens {
     val isDarkTheme: Boolean
         @Composable
         get() = LocalMeworiIsDarkTheme.current
+
+    val isAmoled: Boolean
+        @Composable
+        get() = LocalMeworiIsAmoled.current
 }
 
 private data class MaterialPaletteSeed(
@@ -441,7 +446,7 @@ private fun ColorScheme.toMeworiExtendedColors(
         darkTheme -> lerp(surf, onSurface, 0.06f)
         else -> lerp(surf, Color.White, 0.45f)
     }
-    val line = if (darkTheme && amoledBlack) lerp(Color(0xFF242024), primary, 0.14f) else outlineVariant
+    val line = if (darkTheme && amoledBlack) lerp(Color(0xFF29252B), primary, 0.14f) else outlineVariant
     val classicMode = paperToneMode == PaperToneMode.CLASSIC_NOTEBOOK
     val notebookPaper = when {
         classicMode && darkTheme && amoledBlack -> Color(0xFF0B0B0D)
@@ -450,15 +455,15 @@ private fun ColorScheme.toMeworiExtendedColors(
         else -> bg
     }
     val notebookRule = when {
-        classicMode && darkTheme && amoledBlack -> Color(0xFF1F2024)
-        classicMode && darkTheme -> Color(0xFF342E2C)
-        classicMode -> Color(0xFFE5D6C3)
+        classicMode && darkTheme && amoledBlack -> Color(0xFF2A2B31)
+        classicMode && darkTheme -> Color(0xFF3C3533)
+        classicMode -> Color(0xFFE4D4C0)
         else -> line
     }
-    val notebookMargin = lerp(primary, notebookPaper, if (darkTheme) 0.45f else 0.42f)
+    val notebookMargin = lerp(primary, notebookPaper, if (darkTheme && amoledBlack) 0.40f else if (darkTheme) 0.44f else 0.40f)
     val notebookBorder = when {
-        classicMode && darkTheme && amoledBlack -> lerp(Color(0xFF232227), primary, 0.14f)
-        classicMode && darkTheme -> lerp(Color(0xFF393232), primary, 0.12f)
+        classicMode && darkTheme && amoledBlack -> lerp(Color(0xFF27262C), primary, 0.14f)
+        classicMode && darkTheme -> lerp(Color(0xFF3D3636), primary, 0.12f)
         classicMode -> lerp(Color(0xFFE3D4C0), primary, 0.14f)
         else -> outline
     }
@@ -481,9 +486,9 @@ private fun ColorScheme.toMeworiExtendedColors(
         inkMuted = onSurfaceVariant.copy(alpha = 0.72f),
         softLavender = tertiaryContainer,
         softMint = if (darkTheme && amoledBlack) Color(0xFF1A2D26) else base.softMint,
-        templateSakuraPaper = lerp(notebookPaper, primaryContainer, if (darkTheme && amoledBlack) 0.08f else if (darkTheme) 0.14f else 0.25f),
-        templateLavenderPaper = lerp(notebookPaper, tertiaryContainer, if (darkTheme && amoledBlack) 0.08f else if (darkTheme) 0.14f else 0.25f),
-        templateLavenderMargin = lerp(tertiary, notebookPaper, 0.35f),
+        templateSakuraPaper = lerp(notebookPaper, primaryContainer, if (darkTheme && amoledBlack) 0.14f else if (darkTheme) 0.18f else 0.25f),
+        templateLavenderPaper = lerp(notebookPaper, tertiaryContainer, if (darkTheme && amoledBlack) 0.14f else if (darkTheme) 0.18f else 0.25f),
+        templateLavenderMargin = lerp(tertiary, notebookPaper, if (darkTheme && amoledBlack) 0.36f else if (darkTheme) 0.40f else 0.35f),
     )
 }
 
@@ -541,6 +546,7 @@ fun MeworiTheme(
     CompositionLocalProvider(
         LocalMeworiColors provides extendedColors,
         LocalMeworiIsDarkTheme provides darkTheme,
+        LocalMeworiIsAmoled provides useAmoled,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

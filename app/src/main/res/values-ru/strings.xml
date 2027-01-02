@@ -48,6 +48,7 @@
     <string name="template_cream_lined">Кремовый в линейку</string>
     <string name="template_cream_dotted">В точку</string>
     <string name="template_pastel_grid">Пастельная клетка</string>
+    <string name="template_blank">Чистый лист</string>
     <string name="template_sakura_blossom">Сакура</string>
     <string name="template_lavender_lined">Лаванда</string>
 
@@ -646,6 +647,7 @@
     <string name="settings_paper_tone_themed">В тон темы</string>
     <string name="diary_paper_lined">В линейку</string>
     <string name="diary_paper_dotted">В точку</string>
+    <string name="diary_paper_grid">В клетку</string>
     <string name="diary_paper_plain">Чистый</string>
     <string name="plan_type_task">Задача</string>
     <string name="plan_type_reminder">Напоминание</string>

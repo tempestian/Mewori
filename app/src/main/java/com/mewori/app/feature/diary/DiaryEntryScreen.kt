@@ -100,6 +100,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -129,11 +130,13 @@ import com.mewori.app.feature.dailypage.components.MediaAttachmentsSection
 import com.mewori.app.feature.dailypage.components.MediaPeekOverlay
 import com.mewori.app.feature.dailypage.components.MediaViewerDialog
 import com.mewori.app.feature.dailypage.components.MoodSelectorBar
+import com.mewori.app.feature.dailypage.components.NotebookPaperGeometry
 import com.mewori.app.feature.dailypage.components.PeekPreviewItem
 import com.mewori.app.feature.dailypage.components.StickerCanvasLayer
 import com.mewori.app.feature.dailypage.components.StickerControlBar
 import com.mewori.app.feature.dailypage.components.StickerPickerSheet
 import com.mewori.app.feature.dailypage.components.VoiceNotesSection
+import com.mewori.app.feature.dailypage.components.resolveDiaryPaperRuleColor
 import com.mewori.app.domain.model.VoiceNoteItem
 import com.mewori.app.ui.components.CameraCaptureMode
 import com.mewori.app.ui.components.ConfirmDeleteDialog
@@ -935,14 +938,22 @@ fun DiaryEntryScreen(
             }
 
             val diaryDensity = LocalDensity.current
+            val isDarkTheme = MeworiThemeTokens.isDarkTheme
+            val isAmoled = MeworiThemeTokens.isAmoled
             val diaryPaperStyle = uiState.diaryPaperStyle
             val diaryStepDp = when (diaryPaperStyle) {
                 DiaryPaperStyle.LINED -> 34.dp
                 DiaryPaperStyle.DOTTED -> 28.dp
+                DiaryPaperStyle.GRID -> 28.dp
                 DiaryPaperStyle.PLAIN -> 24.dp
             }
-            val diaryFontScale = diaryDensity.fontScale.coerceAtLeast(1f)
-            val diaryScaledStepDp = diaryStepDp * diaryFontScale
+            val diaryScaledStepDp = NotebookPaperGeometry.scaledStepDp(diaryStepDp, diaryDensity.fontScale)
+            val diaryRuleColor = resolveDiaryPaperRuleColor(
+                style = diaryPaperStyle,
+                colors = colors,
+                isDarkTheme = isDarkTheme,
+                isAmoled = isAmoled,
+            )
             val diaryLineHeightSp = with(diaryDensity) { diaryScaledStepDp.toSp() }
             val diaryAlignedStyle = MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = activeFontFamily,
@@ -962,6 +973,7 @@ fun DiaryEntryScreen(
             }
             val diaryTextMeasurer = rememberTextMeasurer()
             val diaryLanguage = androidx.compose.ui.text.intl.Locale.current.language.lowercase(java.util.Locale.ROOT)
+            val usesTallDiaryScriptGap = diaryLanguage in setOf("ar", "ja", "ko", "zh")
             val diaryMetricSample = when (diaryLanguage) {
                 "ar" -> "ا\nا"
                 "ja" -> "あ\nあ"
@@ -982,12 +994,14 @@ fun DiaryEntryScreen(
             }
             val nextDiaryPaperStyle = when (diaryPaperStyle) {
                 DiaryPaperStyle.LINED -> DiaryPaperStyle.DOTTED
-                DiaryPaperStyle.DOTTED -> DiaryPaperStyle.PLAIN
+                DiaryPaperStyle.DOTTED -> DiaryPaperStyle.GRID
+                DiaryPaperStyle.GRID -> DiaryPaperStyle.PLAIN
                 DiaryPaperStyle.PLAIN -> DiaryPaperStyle.LINED
             }
             val diaryPaperStyleLabel = when (diaryPaperStyle) {
                 DiaryPaperStyle.LINED -> stringResource(id = R.string.diary_paper_lined)
                 DiaryPaperStyle.DOTTED -> stringResource(id = R.string.diary_paper_dotted)
+                DiaryPaperStyle.GRID -> stringResource(id = R.string.diary_paper_grid)
                 DiaryPaperStyle.PLAIN -> stringResource(id = R.string.diary_paper_plain)
             }
 
@@ -1193,7 +1207,7 @@ fun DiaryEntryScreen(
                                     if (diaryPaperStyle == DiaryPaperStyle.PLAIN) return@drawBehind
                                     val stepPx = diaryScaledStepDp.toPx()
                                     val effectiveStepPx = diaryMeasuredStepPx ?: stepPx
-                                    val baselineGapPx = 3.dp.toPx()
+                                    val baselineGapPx = if (usesTallDiaryScriptGap) 4.dp.toPx() else 3.dp.toPx()
                                     val strokePx = 1.dp.toPx()
                                     val activeTextForLines = if (activeExtraPage != null) {
                                         extraContentValue.text
@@ -1208,6 +1222,13 @@ fun DiaryEntryScreen(
 
                                     val lineYs = mutableListOf<Float>()
                                     if (layout != null && layout.lineCount > 0) {
+                                        val firstY = layout.getLineBaseline(0) + baselineGapPx
+                                        if (diaryPaperStyle == DiaryPaperStyle.GRID || diaryPaperStyle == DiaryPaperStyle.DOTTED) {
+                                            val aboveFirst = firstY - effectiveStepPx
+                                            if (aboveFirst >= 2f) {
+                                                lineYs += aboveFirst
+                                            }
+                                        }
                                         for (i in 0 until layout.lineCount) {
                                             lineYs += layout.getLineBaseline(i) + baselineGapPx
                                         }
@@ -1228,7 +1249,7 @@ fun DiaryEntryScreen(
                                         DiaryPaperStyle.LINED -> {
                                             lineYs.forEach { y ->
                                                 drawLine(
-                                                    color = colors.notebookRule,
+                                                    color = diaryRuleColor,
                                                     start = Offset(0f, y),
                                                     end = Offset(size.width, y),
                                                     strokeWidth = strokePx,
@@ -1236,17 +1257,45 @@ fun DiaryEntryScreen(
                                             }
                                         }
                                         DiaryPaperStyle.DOTTED -> {
-                                            val dotRadius = 1.4.dp.toPx()
+                                            val dotRadius = 1.25.dp.toPx()
+                                            val xs = NotebookPaperGeometry.computeCenteredDotXs(
+                                                widthPx = size.width,
+                                                stepPx = effectiveStepPx,
+                                                minEdgeInsetPx = 6.dp.toPx(),
+                                            )
                                             lineYs.forEach { y ->
-                                                var x = stepPx * 0.5f
-                                                while (x < size.width) {
+                                                xs.forEach { x ->
                                                     drawCircle(
-                                                        color = colors.notebookRule,
+                                                        color = diaryRuleColor,
                                                         radius = dotRadius,
                                                         center = Offset(x, y),
                                                     )
-                                                    x += stepPx
                                                 }
+                                            }
+                                        }
+                                        DiaryPaperStyle.GRID -> {
+                                            val gridStroke = 0.85.dp.toPx()
+                                            val xs = NotebookPaperGeometry.computeSquareGridXs(
+                                                widthPx = size.width,
+                                                stepPx = effectiveStepPx,
+                                                anchorInsetPx = 0f,
+                                                isRtl = layoutDirection == LayoutDirection.Rtl,
+                                            )
+                                            xs.forEach { x ->
+                                                drawLine(
+                                                    color = diaryRuleColor,
+                                                    start = Offset(x, 0f),
+                                                    end = Offset(x, size.height),
+                                                    strokeWidth = gridStroke,
+                                                )
+                                            }
+                                            lineYs.forEach { y ->
+                                                drawLine(
+                                                    color = diaryRuleColor,
+                                                    start = Offset(0f, y),
+                                                    end = Offset(size.width, y),
+                                                    strokeWidth = gridStroke,
+                                                )
                                             }
                                         }
                                         DiaryPaperStyle.PLAIN -> Unit

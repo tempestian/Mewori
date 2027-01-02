@@ -48,6 +48,7 @@
     <string name="template_cream_lined">クリーム横罫</string>
     <string name="template_cream_dotted">ドット方眼</string>
     <string name="template_pastel_grid">パステル方眼</string>
+    <string name="template_blank">無地</string>
     <string name="template_sakura_blossom">さくら</string>
     <string name="template_lavender_lined">ラベンダー</string>
 
@@ -616,6 +617,7 @@
     <string name="settings_paper_tone_themed">テーマ連動</string>
     <string name="diary_paper_lined">横罫</string>
     <string name="diary_paper_dotted">ドット</string>
+    <string name="diary_paper_grid">方眼</string>
     <string name="diary_paper_plain">無地</string>
     <string name="plan_type_task">タスク</string>
     <string name="plan_type_reminder">リマインダー</string>

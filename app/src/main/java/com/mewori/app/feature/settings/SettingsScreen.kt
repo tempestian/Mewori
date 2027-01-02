@@ -141,6 +141,7 @@ import com.mewori.app.data.local.datastore.PaperToneMode
 import com.mewori.app.data.local.datastore.ThemeMode
 import com.mewori.app.data.local.datastore.UserPreferences
 import com.mewori.app.domain.model.PageTemplate
+import com.mewori.app.feature.dailypage.components.PageTemplatePickerGrid
 import com.mewori.app.feature.settings.components.ColorSpectrumDialog
 import com.mewori.app.ui.components.AppIconPreview
 import com.mewori.app.ui.theme.MeworiThemeTokens
@@ -750,25 +751,16 @@ fun SettingsScreen(
 
                 HorizontalDivider(color = colors.paperLine)
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(id = R.string.settings_default_template_title),
                         style = MaterialTheme.typography.bodyLarge,
                         color = colors.inkPrimary,
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        PageTemplate.entries.forEach { template ->
-                            FilterChip(
-                                selected = selectedTemplate == template,
-                                onClick = { viewModel.onDefaultTemplateChange(template) },
-                                label = { Text(text = stringResource(id = template.labelRes)) },
-                                colors = chipColors,
-                            )
-                        }
-                    }
+                    PageTemplatePickerGrid(
+                        selectedTemplate = selectedTemplate,
+                        onSelectTemplate = viewModel::onDefaultTemplateChange,
+                    )
                 }
 
                 HorizontalDivider(color = colors.paperLine)

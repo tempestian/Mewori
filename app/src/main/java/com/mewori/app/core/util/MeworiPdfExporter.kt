@@ -53,6 +53,7 @@ enum class PdfPaperAppearance {
     CREAM_LINED,
     CREAM_DOTTED,
     PASTEL_GRID,
+    WARM_GRID,
     SAKURA_BLOSSOM,
     LAVENDER_LINED,
     BLANK_WARM,
@@ -112,7 +113,9 @@ object MeworiPdfExporter {
     private const val COLOR_LAVENDER_PAPER = 0xFFF8F5FF.toInt()
     private const val COLOR_PAPER_BORDER = 0xFFEAD8CF.toInt()
     private const val COLOR_RULE_LINE = 0xFFECDCD3.toInt()
-    private const val COLOR_DOT_GRID = 0xFFDFC8BE.toInt()
+    private const val COLOR_SAKURA_RULE = 0xFFF3D4DE.toInt()
+    private const val COLOR_LAVENDER_RULE = 0xFFE0D6F2.toInt()
+    private const val COLOR_DOT_GRID = 0xFFD9C0B5.toInt()
     private const val COLOR_MARGIN_PINK = 0xFFF2B8C6.toInt()
     private const val COLOR_MARGIN_LAVENDER = 0xFFC7B5E8.toInt()
     private const val COLOR_ACCENT_SAKURA = 0xFFD67A95.toInt()
@@ -268,6 +271,7 @@ object MeworiPdfExporter {
             val appearance = when (request.diaryPaperStyle) {
                 DiaryPaperStyle.LINED -> PdfPaperAppearance.CREAM_LINED
                 DiaryPaperStyle.DOTTED -> PdfPaperAppearance.CREAM_DOTTED
+                DiaryPaperStyle.GRID -> PdfPaperAppearance.WARM_GRID
                 DiaryPaperStyle.PLAIN -> PdfPaperAppearance.BLANK_WARM
             }
             val dateLabel = MeworiDateFormatter.formatFullDateWithWeekday(
@@ -380,6 +384,7 @@ object MeworiPdfExporter {
                 PageTemplate.CREAM_LINED -> PdfPaperAppearance.CREAM_LINED
                 PageTemplate.CREAM_DOTTED -> PdfPaperAppearance.CREAM_DOTTED
                 PageTemplate.PASTEL_GRID -> PdfPaperAppearance.PASTEL_GRID
+                PageTemplate.BLANK -> PdfPaperAppearance.BLANK_WARM
                 PageTemplate.SAKURA_BLOSSOM -> PdfPaperAppearance.SAKURA_BLOSSOM
                 PageTemplate.LAVENDER_LINED -> PdfPaperAppearance.LAVENDER_LINED
             }
@@ -839,7 +844,11 @@ object MeworiPdfExporter {
             PdfPaperAppearance.LAVENDER_LINED,
             -> {
                 val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = COLOR_RULE_LINE
+                    color = when (appearance) {
+                        PdfPaperAppearance.SAKURA_BLOSSOM -> COLOR_SAKURA_RULE
+                        PdfPaperAppearance.LAVENDER_LINED -> COLOR_LAVENDER_RULE
+                        else -> COLOR_RULE_LINE
+                    }
                     strokeWidth = 0.8f
                 }
                 var y = lineStartY
@@ -847,20 +856,22 @@ object MeworiPdfExporter {
                     canvas.drawLine(OUTER_MARGIN + 18f, y, PAGE_WIDTH - OUTER_MARGIN - 18f, y, linePaint)
                     y += LINE_STEP
                 }
-                val marginPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (appearance == PdfPaperAppearance.LAVENDER_LINED) {
-                        COLOR_MARGIN_LAVENDER
-                    } else {
-                        COLOR_MARGIN_PINK
+                if (appearance != PdfPaperAppearance.SAKURA_BLOSSOM) {
+                    val marginPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = if (appearance == PdfPaperAppearance.LAVENDER_LINED) {
+                            COLOR_MARGIN_LAVENDER
+                        } else {
+                            COLOR_MARGIN_PINK
+                        }
+                        strokeWidth = 1.2f
                     }
-                    strokeWidth = 1.2f
+                    val marginX = if (isRtl) {
+                        PAGE_WIDTH - OUTER_MARGIN - 28f
+                    } else {
+                        OUTER_MARGIN + 28f
+                    }
+                    canvas.drawLine(marginX, OUTER_MARGIN + 16f, marginX, PAGE_HEIGHT - OUTER_MARGIN - 16f, marginPaint)
                 }
-                val marginX = if (isRtl) {
-                    PAGE_WIDTH - OUTER_MARGIN - 28f
-                } else {
-                    OUTER_MARGIN + 28f
-                }
-                canvas.drawLine(marginX, OUTER_MARGIN + 16f, marginX, PAGE_HEIGHT - OUTER_MARGIN - 16f, marginPaint)
             }
             PdfPaperAppearance.CREAM_DOTTED -> {
                 val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -871,15 +882,21 @@ object MeworiPdfExporter {
                 while (y < bottomLimit) {
                     var x = OUTER_MARGIN + 26f
                     while (x < PAGE_WIDTH - OUTER_MARGIN - 20f) {
-                        canvas.drawCircle(x, y, 1.1f, dotPaint)
+                        canvas.drawCircle(x, y, 1.05f, dotPaint)
                         x += 22f
                     }
                     y += LINE_STEP
                 }
             }
-            PdfPaperAppearance.PASTEL_GRID -> {
+            PdfPaperAppearance.PASTEL_GRID,
+            PdfPaperAppearance.WARM_GRID,
+            -> {
                 val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = COLOR_RULE_LINE
+                    color = if (appearance == PdfPaperAppearance.PASTEL_GRID) {
+                        COLOR_SAKURA_RULE
+                    } else {
+                        COLOR_RULE_LINE
+                    }
                     strokeWidth = 0.6f
                 }
                 var y = lineStartY

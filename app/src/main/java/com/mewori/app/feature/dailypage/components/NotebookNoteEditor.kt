@@ -79,10 +79,19 @@ fun NotebookNoteEditor(
     readOnly: Boolean = false,
 ) {
     val colors = MeworiThemeTokens.colors
+    val isDarkTheme = MeworiThemeTokens.isDarkTheme
+    val isAmoled = MeworiThemeTokens.isAmoled
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val metrics = template.paperMetrics()
+    val paperStyle = resolvePaperTemplateStyle(
+        template = template,
+        colors = colors,
+        isDarkTheme = isDarkTheme,
+        isAmoled = isAmoled,
+    )
+    val scaledLineSpacing = NotebookPaperGeometry.scaledStepDp(metrics.lineSpacing, density.fontScale)
     val topPadding = 8.dp
 
     val draftHolder = remember(pageKey) {
@@ -165,7 +174,7 @@ fun NotebookNoteEditor(
         }
     }
 
-    val ruledLineHeightSp = with(density) { metrics.lineSpacing.toSp() }
+    val ruledLineHeightSp = with(density) { scaledLineSpacing.toSp() }
     val extraBottomPx = with(density) { 72.dp.toPx() }
     val selectionEdgeMarginPx = with(density) { 56.dp.toPx() }
     val alignedTextStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -225,11 +234,11 @@ fun NotebookNoteEditor(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = minPaperHeight)
                 .drawBehind {
-                    val stepPx = metrics.lineSpacing.toPx()
+                    if (template == PageTemplate.BLANK) return@drawBehind
+                    val stepPx = scaledLineSpacing.toPx()
                     val effectiveStepPx = measuredLineStepPx ?: stepPx
                     val topPx = topPadding.toPx()
                     val baselineGapPx = if (usesTallScriptGap) 4.dp.toPx() else 3.dp.toPx()
-                    val strokePx = 1.dp.toPx()
                     val layout = if (fieldValue.text.isEmpty()) {
                         hintLayoutResult ?: lastLayoutResult
                     } else {
@@ -261,79 +270,13 @@ fun NotebookNoteEditor(
                         }
                     }
 
-                    when (template) {
-                        PageTemplate.CREAM_LINED -> {
-                            lineYs.forEach { y ->
-                                drawLine(
-                                    color = colors.notebookRule,
-                                    start = Offset(0f, y),
-                                    end = Offset(size.width, y),
-                                    strokeWidth = strokePx,
-                                )
-                            }
-                        }
-
-                        PageTemplate.SAKURA_BLOSSOM -> {
-                            val petalLineColor = colors.sakuraPink.copy(alpha = 0.28f)
-                            lineYs.forEach { y ->
-                                drawLine(
-                                    color = petalLineColor,
-                                    start = Offset(0f, y),
-                                    end = Offset(size.width, y),
-                                    strokeWidth = strokePx,
-                                )
-                            }
-                        }
-
-                        PageTemplate.LAVENDER_LINED -> {
-                            val lavenderLine = colors.softLavender
-                            lineYs.forEach { y ->
-                                drawLine(
-                                    color = lavenderLine,
-                                    start = Offset(0f, y),
-                                    end = Offset(size.width, y),
-                                    strokeWidth = strokePx,
-                                )
-                            }
-                        }
-
-                        PageTemplate.CREAM_DOTTED -> {
-                            val dotRadius = 1.5.dp.toPx()
-                            lineYs.forEach { y ->
-                                var x = stepPx
-                                while (x < size.width) {
-                                    drawCircle(
-                                        color = colors.notebookRule,
-                                        radius = dotRadius,
-                                        center = Offset(x, y),
-                                    )
-                                    x += stepPx
-                                }
-                            }
-                        }
-
-                        PageTemplate.PASTEL_GRID -> {
-                            val gridColor = colors.sakuraPink.copy(alpha = 0.24f)
-                            var x = stepPx
-                            while (x < size.width) {
-                                drawLine(
-                                    color = gridColor,
-                                    start = Offset(x, 0f),
-                                    end = Offset(x, size.height),
-                                    strokeWidth = strokePx,
-                                )
-                                x += stepPx
-                            }
-                            lineYs.forEach { y ->
-                                drawLine(
-                                    color = gridColor,
-                                    start = Offset(0f, y),
-                                    end = Offset(size.width, y),
-                                    strokeWidth = strokePx,
-                                )
-                            }
-                        }
-                    }
+                    drawPaperPatternForLineYs(
+                        template = template,
+                        style = paperStyle,
+                        lineYs = lineYs,
+                        stepPx = effectiveStepPx,
+                        layoutDirection = layoutDirection,
+                    )
                 }
                 .padding(
                     start = metrics.textStartPadding,
