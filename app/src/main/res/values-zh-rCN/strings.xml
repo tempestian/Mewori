@@ -4,6 +4,7 @@
     <string name="cd_back">返回</string>
     <string name="cd_notifications">通知</string>
     <string name="cd_settings">设置</string>
+    <string name="cd_settings_auto_backup_error">设置（自动备份失败）</string>
     <string name="cd_previous_month">上个月</string>
     <string name="cd_next_month">下个月</string>
     <string name="cd_previous_day">前一天</string>
@@ -439,7 +440,7 @@
     <string name="settings_backup_export_ok">备份已成功保存。</string>
     <string name="settings_backup_import_ok">备份已恢复，正在重启…</string>
     <string name="settings_backup_failed">备份操作未能完成。</string>
-    <string name="settings_backup_too_large">备份文件超过 1 GB 大小限制。</string>
+    <string name="settings_backup_too_large">备份文件超过 8 GB 大小限制。</string>
     <string name="settings_backup_storage_full">存储空间不足，无法保存备份。</string>
     <string name="settings_backup_permission_denied">访问备份位置时权限被拒绝。</string>
     <string name="settings_backup_io_error">无法写入所选的备份文件。</string>
@@ -861,6 +862,8 @@
     <string name="alarm_queued_more_badge">+%1$d 个等待中</string>
     <string name="settings_auto_backup_unencrypted_warning">自动备份当前未加密。如果不设置密码，日记和媒体文件将以未加密形式保存在同步文件夹中。</string>
     <string name="settings_auto_backup_encrypted_status">自动备份已使用你的密码加密（AES-256）。</string>
+    <string name="settings_auto_backup_last_error_title">上次自动备份失败</string>
+    <string name="settings_auto_backup_last_error_dated">上次自动备份失败（%1$s）</string>
     <string name="settings_auto_backup_set_password">设置密码</string>
     <string name="settings_auto_backup_change_password">更改密码</string>
     <string name="settings_auto_backup_password_dialog_title">自动备份密码</string>

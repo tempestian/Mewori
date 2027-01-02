@@ -4,6 +4,7 @@
     <string name="cd_back">戻る</string>
     <string name="cd_notifications">通知</string>
     <string name="cd_settings">設定</string>
+    <string name="cd_settings_auto_backup_error">設定（自動バックアップ失敗）</string>
     <string name="cd_previous_month">前の月</string>
     <string name="cd_next_month">次の月</string>
     <string name="cd_previous_day">前の日</string>
@@ -439,7 +440,7 @@
     <string name="settings_backup_export_ok">バックアップを保存しました。</string>
     <string name="settings_backup_import_ok">バックアップを復元しました。再起動しています…</string>
     <string name="settings_backup_failed">バックアップ処理を完了できませんでした。</string>
-    <string name="settings_backup_too_large">バックアップが1 GBの上限を超えています。</string>
+    <string name="settings_backup_too_large">バックアップが8 GBの上限を超えています。</string>
     <string name="settings_backup_storage_full">バックアップを保存するための空き容量が不足しています。</string>
     <string name="settings_backup_permission_denied">バックアップ先へのアクセス権限がありません。</string>
     <string name="settings_backup_io_error">選択したバックアップファイルに書き込めませんでした。</string>
@@ -861,6 +862,8 @@
     <string name="alarm_queued_more_badge">+%1$d 件待機中</string>
     <string name="settings_auto_backup_unencrypted_warning">自動バックアップは現在暗号化されていません。パスワードを設定しない限り、日記やメディアは同期フォルダに平文で保存されます。</string>
     <string name="settings_auto_backup_encrypted_status">自動バックアップはパスワードで暗号化されています（AES-256）。</string>
+    <string name="settings_auto_backup_last_error_title">前回の自動バックアップに失敗しました</string>
+    <string name="settings_auto_backup_last_error_dated">前回の自動バックアップに失敗しました（%1$s）</string>
     <string name="settings_auto_backup_set_password">パスワードを設定</string>
     <string name="settings_auto_backup_change_password">パスワードを変更</string>
     <string name="settings_auto_backup_password_dialog_title">自動バックアップのパスワード</string>

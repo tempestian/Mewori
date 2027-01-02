@@ -40,6 +40,7 @@ import java.io.OutputStream
 import java.io.PushbackInputStream
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -76,7 +77,15 @@ enum class BackupExportError {
     INSUFFICIENT_STORAGE,
     PERMISSION_DENIED,
     IO_ERROR,
-    FAILED,
+    FAILED;
+
+    companion object {
+        fun fromName(raw: String?): BackupExportError? {
+            if (raw.isNullOrBlank()) return null
+            val parsed = entries.firstOrNull { it.name == raw } ?: return null
+            return parsed.takeUnless { it == NONE }
+        }
+    }
 }
 
 data class BackupExportResult(
@@ -102,8 +111,8 @@ object BackupManager {
     const val CURRENT_DB_SCHEMA_VERSION = MeworiDatabase.SCHEMA_VERSION
     internal const val CURRENT_ROOM_IDENTITY_HASH = "ccfb721909d699e2c99f8478da9d328f"
 
-    internal const val MAX_ARCHIVE_ENTRIES = 5_000
-    internal const val MAX_TOTAL_EXTRACTED_BYTES = 1_024L * 1024L * 1024L
+    internal const val MAX_ARCHIVE_ENTRIES = 25_000
+    internal const val MAX_TOTAL_EXTRACTED_BYTES = 8L * 1_024L * 1_024L * 1_024L
     internal const val MAX_MANIFEST_BYTES = 64L * 1024L
     internal const val SQLITE_HEADER_SIZE = 100
     private const val SQLITE_USER_VERSION_OFFSET = 60
@@ -1296,6 +1305,7 @@ object BackupManager {
             if (entryCount > maxEntries || totalBytes > maxTotalBytes) {
                 throw BackupTooLargeException("Backup exceeds maximum archive size or entry count")
             }
+            zip.setLevel(Deflater.DEFAULT_COMPRESSION)
             zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
             zip.write(manifestBytes)
             zip.closeEntry()
@@ -1435,7 +1445,7 @@ object BackupManager {
     }
 
     private fun computeMaxDecryptedPayloadBytes(maxTotalExtractedBytes: Long): Long {
-        val overhead = minOf(16L * 1024L * 1024L, maxOf(64L * 1024L, maxTotalExtractedBytes / 16L))
+        val overhead = minOf(32L * 1024L * 1024L, maxOf(64L * 1024L, maxTotalExtractedBytes / 16L))
         return if (maxTotalExtractedBytes > Long.MAX_VALUE - overhead) {
             Long.MAX_VALUE
         } else {
@@ -1771,8 +1781,12 @@ object BackupManager {
             val enabledKey = booleanPreferencesKey("auto_backup_enabled")
             val lastExportedKey = longPreferencesKey("auto_backup_last_exported_at_millis")
             val lastSigKey = stringPreferencesKey("auto_backup_last_sync_signature")
+            val lastErrorKey = stringPreferencesKey("auto_backup_last_error")
+            val lastErrorAtKey = longPreferencesKey("auto_backup_last_error_at_millis")
 
             val merged = restored.toMutablePreferences()
+            merged.remove(lastErrorKey)
+            merged.remove(lastErrorAtKey)
             val localFolder = existing?.get(folderKey)
             if (!localFolder.isNullOrBlank()) {
                 merged[folderKey] = localFolder
@@ -2277,12 +2291,48 @@ object BackupManager {
         }
     }
 
+    private val PRECOMPRESSED_MEDIA_EXTENSIONS = setOf(
+        "jpg",
+        "jpeg",
+        "png",
+        "webp",
+        "gif",
+        "heic",
+        "heif",
+        "avif",
+        "mp4",
+        "m4v",
+        "mov",
+        "mkv",
+        "webm",
+        "3gp",
+        "m4a",
+        "mp3",
+        "aac",
+        "ogg",
+        "oga",
+        "opus",
+        "flac",
+        "wma",
+    )
+
+    internal fun compressionLevelForEntry(entryName: String): Int {
+        if (!entryName.startsWith("media/")) return Deflater.DEFAULT_COMPRESSION
+        val ext = entryName.substringAfterLast('.', missingDelimiterValue = "").lowercase(java.util.Locale.ROOT)
+        return if (ext in PRECOMPRESSED_MEDIA_EXTENSIONS) {
+            Deflater.NO_COMPRESSION
+        } else {
+            Deflater.DEFAULT_COMPRESSION
+        }
+    }
+
     private fun addFileToZip(
         zip: ZipOutputStream,
         file: File,
         entryName: String,
         maxBytesRemaining: Long,
     ): Long {
+        zip.setLevel(compressionLevelForEntry(entryName))
         zip.putNextEntry(ZipEntry(entryName))
         var copied = 0L
         FileInputStream(file).use { input ->

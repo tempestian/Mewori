@@ -4,6 +4,7 @@
     <string name="cd_back">Назад</string>
     <string name="cd_notifications">Уведомления</string>
     <string name="cd_settings">Настройки</string>
+    <string name="cd_settings_auto_backup_error">Настройки (сбой авторезервного копирования)</string>
     <string name="cd_previous_month">Предыдущий месяц</string>
     <string name="cd_next_month">Следующий месяц</string>
     <string name="cd_previous_day">Предыдущий день</string>
@@ -460,7 +461,7 @@
     <string name="settings_backup_export_ok">Резервная копия успешно сохранена.</string>
     <string name="settings_backup_import_ok">Данные восстановлены. Перезапуск…</string>
     <string name="settings_backup_failed">Не удалось выполнить операцию с резервной копией.</string>
-    <string name="settings_backup_too_large">Размер резервной копии превышает лимит в 1 ГБ.</string>
+    <string name="settings_backup_too_large">Размер резервной копии превышает лимит в 8 ГБ.</string>
     <string name="settings_backup_storage_full">Недостаточно свободного места для сохранения копии.</string>
     <string name="settings_backup_permission_denied">Нет доступа к выбранному расположению резервной копии.</string>
     <string name="settings_backup_io_error">Не удалось записать данные в выбранный файл.</string>
@@ -900,6 +901,8 @@
     <string name="alarm_queued_more_badge">+%1$d в очереди</string>
     <string name="settings_auto_backup_unencrypted_warning">Авторезервные копии сейчас не зашифрованы. Дневник и медиафайлы сохраняются в папке синхронизации в открытом виде, пока не задан пароль.</string>
     <string name="settings_auto_backup_encrypted_status">Авторезервные копии шифруются вашим паролем (AES-256).</string>
+    <string name="settings_auto_backup_last_error_title">Последнее авторезервное копирование не удалось</string>
+    <string name="settings_auto_backup_last_error_dated">Последнее авторезервное копирование не удалось (%1$s)</string>
     <string name="settings_auto_backup_set_password">Задать пароль</string>
     <string name="settings_auto_backup_change_password">Изменить пароль</string>
     <string name="settings_auto_backup_password_dialog_title">Пароль авторезервирования</string>

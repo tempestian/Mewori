@@ -100,6 +100,7 @@ data class CalendarUiState(
     val fertileColorArgb: Long = UserPreferences.DEFAULT_FERTILE_COLOR_ARGB,
     val showOnboarding: Boolean = false,
     val unreadNotificationCount: Int = 0,
+    val hasAutoBackupError: Boolean = false,
 ) {
     val isCurrentMonthDisplayed: Boolean
         get() = displayedMonth == CalendarMonthKey.fromDate(today, calendarSystem)
@@ -404,14 +405,24 @@ class CalendarViewModel @Inject constructor(
         )
     }
 
+    private val hasAutoBackupErrorFlow = userPreferencesDataStore.preferencesFlow
+        .map { prefs ->
+            prefs.autoBackupEnabled &&
+                !prefs.autoBackupFolderUri.isNullOrBlank() &&
+                prefs.autoBackupLastError != null
+        }
+        .distinctUntilChanged()
+
     val uiState: StateFlow<CalendarUiState> = combine(
         monthCalendarFlow,
         selectedEpochDayFlow,
         selectedDayAgendaFlow,
-    ) { calendarState, selectedEpochDay, agenda ->
+        hasAutoBackupErrorFlow,
+    ) { calendarState, selectedEpochDay, agenda, hasAutoBackupError ->
         calendarState.copy(
             selectedEpochDay = selectedEpochDay,
             selectedDayAgenda = agenda,
+            hasAutoBackupError = hasAutoBackupError,
         )
     }.stateIn(
         scope = viewModelScope,

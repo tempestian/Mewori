@@ -4,6 +4,7 @@
     <string name="cd_back">رجوع</string>
     <string name="cd_notifications">الإشعارات</string>
     <string name="cd_settings">الإعدادات</string>
+    <string name="cd_settings_auto_backup_error">الإعدادات (فشل النسخ الاحتياطي التلقائي)</string>
     <string name="cd_previous_month">الشهر السابق</string>
     <string name="cd_next_month">الشهر التالي</string>
     <string name="cd_previous_day">اليوم السابق</string>
@@ -474,7 +475,7 @@
     <string name="settings_backup_export_ok">تم حفظ النسخة الاحتياطية بنجاح.</string>
     <string name="settings_backup_import_ok">تمت استعادة النسخة الاحتياطية. جارٍ إعادة التشغيل…</string>
     <string name="settings_backup_failed">تعذّر إتمام عملية النسخ الاحتياطي.</string>
-    <string name="settings_backup_too_large">تتجاوز النسخة الاحتياطية الحد الأقصى البالغ 1 غيغابايت.</string>
+    <string name="settings_backup_too_large">تتجاوز النسخة الاحتياطية الحد الأقصى البالغ 8 غيغابايت.</string>
     <string name="settings_backup_storage_full">لا توجد مساحة تخزين كافية لحفظ النسخة الاحتياطية.</string>
     <string name="settings_backup_permission_denied">تم رفض الإذن أثناء الوصول إلى موقع النسخة الاحتياطية.</string>
     <string name="settings_backup_io_error">تعذّرت الكتابة إلى ملف النسخة الاحتياطية المحدد.</string>
@@ -926,6 +927,8 @@
     <string name="alarm_queued_more_badge">+%1$d بالانتظار</string>
     <string name="settings_auto_backup_unencrypted_warning">النسخ الاحتياطية التلقائية غير مشفّرة حالياً. تُحفظ اليوميات والوسائط دون تشفير في مجلد المزامنة ما لم تعيّن كلمة مرور.</string>
     <string name="settings_auto_backup_encrypted_status">النسخ الاحتياطية التلقائية مشفّرة بكلمة مرورك (⁦AES-256⁩).</string>
+    <string name="settings_auto_backup_last_error_title">فشل آخر نسخ احتياطي تلقائي</string>
+    <string name="settings_auto_backup_last_error_dated">فشل آخر نسخ احتياطي تلقائي (%1$s)</string>
     <string name="settings_auto_backup_set_password">تعيين كلمة مرور</string>
     <string name="settings_auto_backup_change_password">تغيير كلمة المرور</string>
     <string name="settings_auto_backup_password_dialog_title">كلمة مرور النسخ التلقائي</string>

@@ -4,6 +4,7 @@
     <string name="cd_back">Kembali</string>
     <string name="cd_notifications">Notifikasi</string>
     <string name="cd_settings">Pengaturan</string>
+    <string name="cd_settings_auto_backup_error">Pengaturan (cadangan otomatis gagal)</string>
     <string name="cd_previous_month">Bulan sebelumnya</string>
     <string name="cd_next_month">Bulan berikutnya</string>
     <string name="cd_previous_day">Hari sebelumnya</string>
@@ -439,7 +440,7 @@
     <string name="settings_backup_export_ok">Cadangan berhasil disimpan.</string>
     <string name="settings_backup_import_ok">Cadangan dipulihkan. Memulai ulang…</string>
     <string name="settings_backup_failed">Operasi cadangan tidak dapat diselesaikan.</string>
-    <string name="settings_backup_too_large">Ukuran cadangan melebihi batas 1 GB.</string>
+    <string name="settings_backup_too_large">Ukuran cadangan melebihi batas 8 GB.</string>
     <string name="settings_backup_storage_full">Ruang penyimpanan tidak cukup untuk menyimpan cadangan.</string>
     <string name="settings_backup_permission_denied">Izin ditolak saat mengakses lokasi cadangan.</string>
     <string name="settings_backup_io_error">Tidak dapat menulis ke file cadangan yang dipilih.</string>
@@ -861,6 +862,8 @@
     <string name="alarm_queued_more_badge">+%1$d menunggu</string>
     <string name="settings_auto_backup_unencrypted_warning">Cadangan otomatis saat ini tidak terenkripsi. Buku harian dan media disimpan terbuka di folder sinkronisasi kecuali kamu mengatur kata sandi.</string>
     <string name="settings_auto_backup_encrypted_status">Cadangan otomatis dienkripsi dengan kata sandimu (AES-256).</string>
+    <string name="settings_auto_backup_last_error_title">Cadangan otomatis terakhir gagal</string>
+    <string name="settings_auto_backup_last_error_dated">Cadangan otomatis terakhir gagal (%1$s)</string>
     <string name="settings_auto_backup_set_password">Atur Kata Sandi</string>
     <string name="settings_auto_backup_change_password">Ubah Kata Sandi</string>
     <string name="settings_auto_backup_password_dialog_title">Kata Sandi Cadangan Otomatis</string>

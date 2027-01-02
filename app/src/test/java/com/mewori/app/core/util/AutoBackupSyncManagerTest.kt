@@ -168,6 +168,67 @@ class AutoBackupSyncManagerTest {
     }
 
     @Test
+    fun `runAutoBackupIfSafe reports failure error via onExportFailed when export fails`() = runBlocking {
+        var succeededCalled = false
+        var failedError: BackupExportError? = null
+
+        val exported = AutoBackupSyncManager.runAutoBackupIfSafe(
+            hasLocalChanged = { true },
+            hasNewerRemoteBackup = { false },
+            exportBackup = {
+                AutoSyncExportResult(success = false, error = BackupExportError.TOO_LARGE)
+            },
+            onExportSucceeded = { succeededCalled = true },
+            onExportFailed = { failedError = it },
+        )
+
+        assertFalse(exported)
+        assertFalse(succeededCalled)
+        assertEquals(BackupExportError.TOO_LARGE, failedError)
+    }
+
+    @Test
+    fun `runAutoBackupIfSafe normalizes NONE error to FAILED when export returns unsuccessful`() = runBlocking {
+        var failedError: BackupExportError? = null
+
+        val exported = AutoBackupSyncManager.runAutoBackupIfSafe(
+            hasLocalChanged = { true },
+            hasNewerRemoteBackup = { false },
+            exportBackup = {
+                AutoSyncExportResult(success = false, error = BackupExportError.NONE)
+            },
+            onExportSucceeded = {},
+            onExportFailed = { failedError = it },
+        )
+
+        assertFalse(exported)
+        assertEquals(BackupExportError.FAILED, failedError)
+    }
+
+    @Test
+    fun `runAutoBackupIfSafe does not invoke onExportFailed when skipped`() = runBlocking {
+        var failedCalled = false
+
+        AutoBackupSyncManager.runAutoBackupIfSafe(
+            hasLocalChanged = { false },
+            hasNewerRemoteBackup = { false },
+            exportBackup = { AutoSyncExportResult(success = false, error = BackupExportError.IO_ERROR) },
+            onExportSucceeded = {},
+            onExportFailed = { failedCalled = true },
+        )
+        assertFalse(failedCalled)
+
+        AutoBackupSyncManager.runAutoBackupIfSafe(
+            hasLocalChanged = { true },
+            hasNewerRemoteBackup = { true },
+            exportBackup = { AutoSyncExportResult(success = false, error = BackupExportError.IO_ERROR) },
+            onExportSucceeded = {},
+            onExportFailed = { failedCalled = true },
+        )
+        assertFalse(failedCalled)
+    }
+
+    @Test
     fun `autoBackupPasswordStore encryptWithKey and decryptWithKey roundTrip and reject tampering`() {
         val keyGen = KeyGenerator.getInstance("AES").apply { init(256) }
         val key = keyGen.generateKey()

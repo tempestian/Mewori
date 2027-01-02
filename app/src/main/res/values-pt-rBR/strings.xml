@@ -4,6 +4,7 @@
     <string name="cd_back">Voltar</string>
     <string name="cd_notifications">Notificações</string>
     <string name="cd_settings">Configurações</string>
+    <string name="cd_settings_auto_backup_error">Configurações (falha no backup automático)</string>
     <string name="cd_previous_month">Mês anterior</string>
     <string name="cd_next_month">Próximo mês</string>
     <string name="cd_previous_day">Dia anterior</string>
@@ -453,7 +454,7 @@
     <string name="settings_backup_export_ok">Backup salvo com sucesso.</string>
     <string name="settings_backup_import_ok">Backup restaurado. Reiniciando…</string>
     <string name="settings_backup_failed">Não foi possível concluir a operação de backup.</string>
-    <string name="settings_backup_too_large">O backup excede o limite de tamanho de 1 GB.</string>
+    <string name="settings_backup_too_large">O backup excede o limite de tamanho de 8 GB.</string>
     <string name="settings_backup_storage_full">Espaço de armazenamento insuficiente para salvar o backup.</string>
     <string name="settings_backup_permission_denied">Permissão negada ao acessar o local do backup.</string>
     <string name="settings_backup_io_error">Não foi possível gravar no arquivo de backup selecionado.</string>
@@ -887,6 +888,8 @@
     <string name="alarm_queued_more_badge">+%1$d aguardando</string>
     <string name="settings_auto_backup_unencrypted_warning">Os backups automáticos não estão criptografados. O diário e as mídias são salvos sem senha na pasta de sincronização até você definir uma senha.</string>
     <string name="settings_auto_backup_encrypted_status">Os backups automáticos estão criptografados com sua senha (AES-256).</string>
+    <string name="settings_auto_backup_last_error_title">Falha no último backup automático</string>
+    <string name="settings_auto_backup_last_error_dated">Falha no último backup automático (%1$s)</string>
     <string name="settings_auto_backup_set_password">Definir senha</string>
     <string name="settings_auto_backup_change_password">Alterar senha</string>
     <string name="settings_auto_backup_password_dialog_title">Senha do backup automático</string>

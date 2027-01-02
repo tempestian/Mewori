@@ -4,6 +4,7 @@
     <string name="cd_back">Atrás</string>
     <string name="cd_notifications">Notificaciones</string>
     <string name="cd_settings">Ajustes</string>
+    <string name="cd_settings_auto_backup_error">Ajustes (error en la copia automática)</string>
     <string name="cd_previous_month">Mes anterior</string>
     <string name="cd_next_month">Mes siguiente</string>
     <string name="cd_previous_day">Día anterior</string>
@@ -453,7 +454,7 @@
     <string name="settings_backup_export_ok">Copia de seguridad guardada correctamente.</string>
     <string name="settings_backup_import_ok">Copia de seguridad restaurada. Reiniciando…</string>
     <string name="settings_backup_failed">No se pudo completar la operación de copia de seguridad.</string>
-    <string name="settings_backup_too_large">La copia de seguridad supera el límite de 1 GB.</string>
+    <string name="settings_backup_too_large">La copia de seguridad supera el límite de 8 GB.</string>
     <string name="settings_backup_storage_full">No hay suficiente espacio de almacenamiento para guardar la copia.</string>
     <string name="settings_backup_permission_denied">Permiso denegado al acceder a la ubicación de la copia.</string>
     <string name="settings_backup_io_error">No se pudo escribir en el archivo de copia seleccionado.</string>
@@ -887,6 +888,8 @@
     <string name="alarm_queued_more_badge">+%1$d en espera</string>
     <string name="settings_auto_backup_unencrypted_warning">Las copias automáticas no están cifradas. El diario y los archivos multimedia se guardan sin cifrar en la carpeta de sincronización si no defines una contraseña.</string>
     <string name="settings_auto_backup_encrypted_status">Las copias automáticas están cifradas con tu contraseña (AES-256).</string>
+    <string name="settings_auto_backup_last_error_title">Error en la última copia automática</string>
+    <string name="settings_auto_backup_last_error_dated">Error en la última copia automática (%1$s)</string>
     <string name="settings_auto_backup_set_password">Establecer contraseña</string>
     <string name="settings_auto_backup_change_password">Cambiar contraseña</string>
     <string name="settings_auto_backup_password_dialog_title">Contraseña de copia automática</string>

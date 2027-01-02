@@ -4,6 +4,7 @@
     <string name="cd_back">Indietro</string>
     <string name="cd_notifications">Notifiche</string>
     <string name="cd_settings">Impostazioni</string>
+    <string name="cd_settings_auto_backup_error">Impostazioni (backup automatico non riuscito)</string>
     <string name="cd_previous_month">Mese precedente</string>
     <string name="cd_next_month">Mese successivo</string>
     <string name="cd_previous_day">Giorno precedente</string>
@@ -453,7 +454,7 @@
     <string name="settings_backup_export_ok">Backup salvato correttamente.</string>
     <string name="settings_backup_import_ok">Backup ripristinato. Riavvio…</string>
     <string name="settings_backup_failed">Impossibile completare l\'operazione di backup.</string>
-    <string name="settings_backup_too_large">Il backup supera il limite di 1 GB.</string>
+    <string name="settings_backup_too_large">Il backup supera il limite di 8 GB.</string>
     <string name="settings_backup_storage_full">Spazio di archiviazione insufficiente per salvare il backup.</string>
     <string name="settings_backup_permission_denied">Permesso negato durante l\'accesso alla posizione di backup.</string>
     <string name="settings_backup_io_error">Impossibile scrivere nel file di backup selezionato.</string>
@@ -887,6 +888,8 @@
     <string name="alarm_queued_more_badge">+%1$d in attesa</string>
     <string name="settings_auto_backup_unencrypted_warning">I backup automatici non sono crittografati. Diario e file multimediali vengono salvati in chiaro nella cartella di sincronizzazione finché non imposti una password.</string>
     <string name="settings_auto_backup_encrypted_status">I backup automatici sono crittografati con la tua password (AES-256).</string>
+    <string name="settings_auto_backup_last_error_title">Ultimo backup automatico non riuscito</string>
+    <string name="settings_auto_backup_last_error_dated">Ultimo backup automatico non riuscito (%1$s)</string>
     <string name="settings_auto_backup_set_password">Imposta password</string>
     <string name="settings_auto_backup_change_password">Cambia password</string>
     <string name="settings_auto_backup_password_dialog_title">Password backup automatico</string>

@@ -22,7 +22,9 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 class BackupManagerTest {
@@ -1338,5 +1340,199 @@ class BackupManagerTest {
         )
         assertFalse(txnDir.exists())
         assertEquals("current-db", targetDb.readText())
+    }
+
+    @Test
+    fun defaultArchiveLimits_supportMultiGigabyteBackupsAndLargeMediaLibraries() {
+        assertEquals(8L * 1_024L * 1_024L * 1_024L, BackupManager.MAX_TOTAL_EXTRACTED_BYTES)
+        assertEquals(25_000, BackupManager.MAX_ARCHIVE_ENTRIES)
+
+        val db = createFakeSqliteDb("default_limits.db")
+        assertFalse(
+            BackupManager.exceedsArchiveLimits(
+                manifestBytesSize = 2L * 1_024L * 1_024L * 1_024L,
+                dbFile = db,
+                prefsFile = null,
+                mediaEntries = emptyList(),
+            ),
+        )
+        assertTrue(
+            BackupManager.exceedsArchiveLimits(
+                manifestBytesSize = BackupManager.MAX_TOTAL_EXTRACTED_BYTES + 1L,
+                dbFile = db,
+                prefsFile = null,
+                mediaEntries = emptyList(),
+            ),
+        )
+    }
+
+    @Test
+    fun compressionLevelForEntry_skipsRecompressionForMediaAndCompressesDbAndMetadata() {
+        assertEquals(Deflater.NO_COMPRESSION, BackupManager.compressionLevelForEntry("media/note_media/clip.mp4"))
+        assertEquals(Deflater.NO_COMPRESSION, BackupManager.compressionLevelForEntry("media/note_media/photo.JPG"))
+        assertEquals(Deflater.NO_COMPRESSION, BackupManager.compressionLevelForEntry("media/page_images/bg.png"))
+        assertEquals(Deflater.NO_COMPRESSION, BackupManager.compressionLevelForEntry("media/voice_notes/v1.m4a"))
+        assertEquals(Deflater.NO_COMPRESSION, BackupManager.compressionLevelForEntry("media/alarm_sounds/bell.mp3"))
+        assertEquals(Deflater.NO_COMPRESSION, BackupManager.compressionLevelForEntry("media/note_media/shot.webp"))
+
+        assertEquals(Deflater.DEFAULT_COMPRESSION, BackupManager.compressionLevelForEntry(BackupManager.DB_ENTRY))
+        assertEquals(Deflater.DEFAULT_COMPRESSION, BackupManager.compressionLevelForEntry(BackupManager.MANIFEST_ENTRY))
+        assertEquals(Deflater.DEFAULT_COMPRESSION, BackupManager.compressionLevelForEntry(BackupManager.PREFS_ENTRY))
+        assertEquals(Deflater.DEFAULT_COMPRESSION, BackupManager.compressionLevelForEntry("media/alarm_sounds/raw.wav"))
+    }
+
+    @Test
+    fun writeMeworiArchive_avoidsRecompressingMediaWhileCompressingDbAndRoundTripsV1AndV2() {
+        val db = tempFolder.newFile("compressible.db").apply {
+            val header = ByteArray(BackupManager.SQLITE_HEADER_SIZE)
+            val magic = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+            System.arraycopy(magic, 0, header, 0, magic.size)
+            val schemaVersion = BackupManager.CURRENT_DB_SCHEMA_VERSION
+            header[60] = ((schemaVersion ushr 24) and 0xFF).toByte()
+            header[61] = ((schemaVersion ushr 16) and 0xFF).toByte()
+            header[62] = ((schemaVersion ushr 8) and 0xFF).toByte()
+            header[63] = (schemaVersion and 0xFF).toByte()
+            writeBytes(header + ByteArray(32_768) { 'D'.code.toByte() })
+        }
+        val mediaPayload = ByteArray(32_768) { 'V'.code.toByte() }
+        val video = tempFolder.newFile("clip.mp4").apply { writeBytes(mediaPayload) }
+        val wavPayload = ByteArray(32_768) { 'W'.code.toByte() }
+        val wav = tempFolder.newFile("tone.wav").apply { writeBytes(wavPayload) }
+        val manifest = MeworiBackupManifest(
+            formatVersion = BackupManager.FORMAT_VERSION_V1,
+            dbSchemaVersion = BackupManager.CURRENT_DB_SCHEMA_VERSION,
+            dbSha256 = BackupManager.sha256Hex(db),
+            mediaCount = 2,
+        )
+
+        val v1Out = ByteArrayOutputStream()
+        BackupManager.writeMeworiArchive(
+            outputStream = v1Out,
+            manifest = manifest,
+            dbFile = db,
+            prefsFile = null,
+            mediaEntries = listOf(
+                "media/note_media/clip.mp4" to video,
+                "media/alarm_sounds/tone.wav" to wav,
+            ),
+        )
+        val v1Bytes = v1Out.toByteArray()
+
+        val innerZipFile = tempFolder.newFile("inner_check.zip").apply {
+            writeBytes(v1Bytes.copyOfRange(BackupManager.MAGIC_HEADER.size, v1Bytes.size))
+        }
+        ZipFile(innerZipFile).use { zipFile ->
+            val dbEntry = zipFile.getEntry(BackupManager.DB_ENTRY)
+            val mediaEntry = zipFile.getEntry("media/note_media/clip.mp4")
+            val wavEntry = zipFile.getEntry("media/alarm_sounds/tone.wav")
+            assertTrue("Expected DB entry to be compressed", dbEntry.compressedSize < 2_048L)
+            assertTrue(
+                "Expected already-compressed media entry to be written with NO_COMPRESSION, got ${mediaEntry.compressedSize}",
+                mediaEntry.compressedSize >= mediaPayload.size.toLong(),
+            )
+            assertTrue(
+                "Expected compression level to switch back to DEFAULT for uncompressed media (.wav), got ${wavEntry.compressedSize}",
+                wavEntry.compressedSize < 2_048L,
+            )
+        }
+
+        val v1Staging = tempFolder.newFolder("extract_mixed_v1")
+        assertEquals(
+            BackupImportError.NONE,
+            BackupManager.extractAndVerifyArchiveWithStatus(ByteArrayInputStream(v1Bytes), v1Staging),
+        )
+        assertEquals(db.readBytes().toList(), File(v1Staging, BackupManager.DB_ENTRY).readBytes().toList())
+        assertEquals(mediaPayload.toList(), File(v1Staging, "media/note_media/clip.mp4").readBytes().toList())
+        assertEquals(wavPayload.toList(), File(v1Staging, "media/alarm_sounds/tone.wav").readBytes().toList())
+
+        val v2Out = ByteArrayOutputStream()
+        val scratchZip = tempFolder.newFile("scratch_mixed_v2.zip")
+        BackupManager.writeEncryptedMeworiArchive(
+            outputStream = v2Out,
+            manifest = manifest.copy(formatVersion = BackupManager.FORMAT_VERSION_V2),
+            dbFile = db,
+            prefsFile = null,
+            mediaEntries = listOf("media/note_media/clip.mp4" to video),
+            password = "mixed-level-password",
+            scratchZipFile = scratchZip,
+            iterations = BackupManager.V2_MIN_ITERATIONS,
+        )
+        val v2Staging = tempFolder.newFolder("extract_mixed_v2")
+        assertEquals(
+            BackupImportError.NONE,
+            BackupManager.extractAndVerifyArchiveWithStatus(
+                inputStream = ByteArrayInputStream(v2Out.toByteArray()),
+                stagingDir = v2Staging,
+                password = "mixed-level-password",
+            ),
+        )
+        assertEquals(mediaPayload.toList(), File(v2Staging, "media/note_media/clip.mp4").readBytes().toList())
+    }
+
+    @Test
+    fun mergeLocalAutoBackupPrefs_clearsPersistedAutoBackupErrors() = runBlocking {
+        val restoredPrefsFile = tempFolder.newFile("restored_err.preferences_pb")
+        val localPrefsFile = tempFolder.newFile("local_err.preferences_pb")
+        val errKey = stringPreferencesKey("auto_backup_last_error")
+        val errAtKey = longPreferencesKey("auto_backup_last_error_at_millis")
+
+        FileOutputStream(restoredPrefsFile).use { output ->
+            PreferencesFileSerializer.writeTo(
+                mutablePreferencesOf(
+                    errKey to BackupExportError.TOO_LARGE.name,
+                    errAtKey to 1111L,
+                ),
+                output,
+            )
+        }
+        FileOutputStream(localPrefsFile).use { output ->
+            PreferencesFileSerializer.writeTo(
+                mutablePreferencesOf(
+                    stringPreferencesKey("auto_backup_folder_uri") to "content://tree/local",
+                    booleanPreferencesKey("auto_backup_enabled") to true,
+                    errKey to BackupExportError.IO_ERROR.name,
+                    errAtKey to 2222L,
+                ),
+                output,
+            )
+        }
+
+        assertTrue(
+            BackupManager.mergeLocalAutoBackupPrefs(
+                restoredPrefsFile = restoredPrefsFile,
+                existingLocalPrefsFile = localPrefsFile,
+            ),
+        )
+
+        val merged = restoredPrefsFile.inputStream().use { PreferencesFileSerializer.readFrom(it) }
+        assertNull(merged[errKey])
+        assertNull(merged[errAtKey])
+    }
+
+    @Test
+    fun backupExportErrorFromName_parsesValidFailuresAndIgnoresNoneOrUnknown() {
+        assertEquals(BackupExportError.TOO_LARGE, BackupExportError.fromName("TOO_LARGE"))
+        assertEquals(BackupExportError.PERMISSION_DENIED, BackupExportError.fromName("PERMISSION_DENIED"))
+        assertNull(BackupExportError.fromName("NONE"))
+        assertNull(BackupExportError.fromName(""))
+        assertNull(BackupExportError.fromName(null))
+        assertNull(BackupExportError.fromName("NOT_A_REAL_ERROR"))
+    }
+
+    @Test
+    fun readRestoredPreferences_parsesAutoBackupLastErrorAndTimestamp() = runBlocking {
+        val prefsFile = tempFolder.newFile("auto_backup_err.preferences_pb")
+        val prefs = mutablePreferencesOf(
+            stringPreferencesKey("auto_backup_last_error") to BackupExportError.INSUFFICIENT_STORAGE.name,
+            longPreferencesKey("auto_backup_last_error_at_millis") to 987_654_321L,
+        )
+        FileOutputStream(prefsFile).use { output ->
+            PreferencesFileSerializer.writeTo(prefs, output)
+        }
+
+        val parsed = BackupManager.readRestoredPreferences(prefsFile)
+        assertTrue(parsed != null)
+        assertEquals(BackupExportError.INSUFFICIENT_STORAGE, parsed!!.autoBackupLastError)
+        assertEquals(987_654_321L, parsed.autoBackupLastErrorAtMillis)
     }
 }

@@ -615,6 +615,13 @@ class SettingsViewModel @Inject constructor(
             val result = AutoBackupSyncManager.exportToSyncFolder(appContext, database, folderUri)
             if (result.success) {
                 userPreferencesDataStore.recordAutoBackupSync(result.exportedAtMillis, result.signature)
+            } else {
+                val effectiveError = if (result.error == BackupExportError.NONE) {
+                    BackupExportError.FAILED
+                } else {
+                    result.error
+                }
+                userPreferencesDataStore.recordAutoBackupError(effectiveError, System.currentTimeMillis())
             }
             _backupStatus.value = if (result.success) {
                 BackupUiStatus.EXPORT_SUCCESS
@@ -622,6 +629,12 @@ class SettingsViewModel @Inject constructor(
                 mapExportErrorToUiStatus(result.error)
             }
             refreshStorageSummary()
+        }
+    }
+
+    fun onDismissAutoBackupError() {
+        viewModelScope.launch {
+            userPreferencesDataStore.clearAutoBackupError()
         }
     }
 

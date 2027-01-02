@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.mewori.app.core.alarm.AlarmSoundPickerHelper
 import com.mewori.app.core.alarm.AlarmSoundPreviewPlayer
+import com.mewori.app.core.util.BackupExportError
 import com.mewori.app.core.util.LocalPhotoStorage
 import com.mewori.app.domain.model.StickerCatalog
 import com.mewori.app.domain.model.StickerPackId
@@ -1570,6 +1571,71 @@ fun SettingsScreen(
                             else -> colors.inkSecondary
                         },
                     )
+                    val lastAutoBackupError = prefs.autoBackupLastError
+                    if (prefs.autoBackupEnabled && prefs.autoBackupFolderUri != null && lastAutoBackupError != null) {
+                        val errorHeader = prefs.autoBackupLastErrorAtMillis?.let { millis ->
+                            val formatted = MeworiDateFormatter.formatDateTime(
+                                instant = Instant.ofEpochMilli(millis),
+                                zoneId = ZoneId.systemDefault(),
+                                calendarSystem = prefs.calendarSystem,
+                                locale = currentLocale,
+                                use24Hour = prefs.use24HourTime,
+                            )
+                            stringResource(id = R.string.settings_auto_backup_last_error_dated, formatted)
+                        } ?: stringResource(id = R.string.settings_auto_backup_last_error_title)
+                        val errorReason = stringResource(
+                            id = when (lastAutoBackupError) {
+                                BackupExportError.TOO_LARGE -> R.string.settings_backup_too_large
+                                BackupExportError.INSUFFICIENT_STORAGE -> R.string.settings_backup_storage_full
+                                BackupExportError.PERMISSION_DENIED -> R.string.settings_backup_permission_denied
+                                BackupExportError.IO_ERROR -> R.string.settings_backup_io_error
+                                BackupExportError.FAILED,
+                                BackupExportError.NONE,
+                                -> R.string.settings_backup_failed
+                            },
+                        )
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = colors.alarmCoral.copy(alpha = 0.08f),
+                            border = BorderStroke(1.dp, colors.alarmCoral.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = errorHeader,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.alarmCoral,
+                                    )
+                                    Text(
+                                        text = errorReason,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.inkPrimary,
+                                    )
+                                }
+                                TextButton(
+                                    onClick = viewModel::onDismissAutoBackupError,
+                                    enabled = !isBackupLocked,
+                                ) {
+                                    Text(
+                                        text = stringResource(id = R.string.action_close),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.alarmCoral,
+                                    )
+                                }
+                            }
+                        }
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),

@@ -4,6 +4,7 @@
     <string name="cd_back">Geri</string>
     <string name="cd_notifications">Bildirimler</string>
     <string name="cd_settings">Ayarlar</string>
+    <string name="cd_settings_auto_backup_error">Ayarlar (otomatik yedekleme başarısız)</string>
     <string name="cd_previous_month">Önceki ay</string>
     <string name="cd_next_month">Sonraki ay</string>
     <string name="cd_previous_day">Önceki gün</string>
@@ -446,7 +447,7 @@
     <string name="settings_backup_export_ok">Yedek başarıyla kaydedildi.</string>
     <string name="settings_backup_import_ok">Yedek geri yüklendi, yeniden başlatılıyor…</string>
     <string name="settings_backup_failed">Yedekleme işlemi tamamlanamadı.</string>
-    <string name="settings_backup_too_large">Yedek boyutu 1 GB sınırını aşıyor.</string>
+    <string name="settings_backup_too_large">Yedek boyutu 8 GB sınırını aşıyor.</string>
     <string name="settings_backup_storage_full">Yedeği kaydetmek için yeterli depolama alanı yok.</string>
     <string name="settings_backup_permission_denied">Yedek konumuna erişim izni reddedildi.</string>
     <string name="settings_backup_io_error">Seçilen yedek dosyasına yazılamadı.</string>
@@ -874,6 +875,8 @@
     <string name="alarm_queued_more_badge">+%1$d bekliyor</string>
     <string name="settings_auto_backup_unencrypted_warning">Otomatik yedekler şu anda şifresizdir. Parola belirlemezsen günlük ve medya dosyaları eşitleme klasörüne açık kaydedilir.</string>
     <string name="settings_auto_backup_encrypted_status">Otomatik yedekler parolanla şifreleniyor (AES-256).</string>
+    <string name="settings_auto_backup_last_error_title">Son otomatik yedekleme başarısız oldu</string>
+    <string name="settings_auto_backup_last_error_dated">Son otomatik yedekleme başarısız oldu (%1$s)</string>
     <string name="settings_auto_backup_set_password">Parola Belirle</string>
     <string name="settings_auto_backup_change_password">Parolayı Değiştir</string>
     <string name="settings_auto_backup_password_dialog_title">Otomatik Yedek Parolası</string>

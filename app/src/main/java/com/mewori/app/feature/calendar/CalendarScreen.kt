@@ -251,12 +251,30 @@ fun CalendarScreen(
                             )
                         }
                     }
-                    IconButton(onClick = onSettingsClick) {
-                        Icon(
-                            imageVector = Icons.Outlined.Settings,
-                            contentDescription = stringResource(id = R.string.cd_settings),
-                            tint = colors.inkPrimary,
-                        )
+                    val settingsCd = stringResource(
+                        id = if (uiState.hasAutoBackupError) {
+                            R.string.cd_settings_auto_backup_error
+                        } else {
+                            R.string.cd_settings
+                        },
+                    )
+                    IconButton(
+                        onClick = onSettingsClick,
+                        modifier = Modifier.semantics { contentDescription = settingsCd },
+                    ) {
+                        BadgedBox(
+                            badge = {
+                                if (uiState.hasAutoBackupError) {
+                                    Badge(containerColor = colors.alarmCoral)
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = null,
+                                tint = colors.inkPrimary,
+                            )
+                        }
                     }
                 },
             )

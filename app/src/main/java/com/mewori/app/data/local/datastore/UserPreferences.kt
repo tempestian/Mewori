@@ -3,6 +3,7 @@ package com.mewori.app.data.local.datastore
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.mewori.app.R
+import com.mewori.app.core.util.BackupExportError
 import com.mewori.app.data.local.db.entity.DailyPageEntity
 
 enum class PageTurnStyle {
@@ -342,6 +343,8 @@ data class UserPreferences(
     val autoBackupEnabled: Boolean = false,
     val autoBackupLastExportedAtMillis: Long? = null,
     val autoBackupLastSyncSignature: String? = null,
+    val autoBackupLastError: BackupExportError? = null,
+    val autoBackupLastErrorAtMillis: Long? = null,
 ) {
     val resolvedAppIconVariant: AppIconVariant
         get() = AppIconVariant.resolve(colorTheme, appIconShowCat)

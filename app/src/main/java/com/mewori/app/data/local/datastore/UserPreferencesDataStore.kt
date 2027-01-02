@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.mewori.app.core.util.BackupExportError
 import com.mewori.app.core.util.BackupManager
 import com.mewori.app.core.util.CycleCalculator
 import com.mewori.app.core.util.ThemePrefsCache
@@ -280,19 +281,29 @@ class UserPreferencesDataStore @Inject constructor(
                 prefs[Keys.AUTO_BACKUP_ENABLED] = false
                 prefs.remove(Keys.AUTO_BACKUP_LAST_EXPORTED_AT_MILLIS)
                 prefs.remove(Keys.AUTO_BACKUP_LAST_SYNC_SIGNATURE)
+                prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR)
+                prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR_AT_MILLIS)
             } else {
                 val changed = prefs[Keys.AUTO_BACKUP_FOLDER_URI] != uri
                 prefs[Keys.AUTO_BACKUP_FOLDER_URI] = uri
                 if (changed) {
                     prefs.remove(Keys.AUTO_BACKUP_LAST_EXPORTED_AT_MILLIS)
                     prefs.remove(Keys.AUTO_BACKUP_LAST_SYNC_SIGNATURE)
+                    prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR)
+                    prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR_AT_MILLIS)
                 }
             }
         }
     }
 
     suspend fun setAutoBackupEnabled(enabled: Boolean) {
-        safeEdit { prefs -> prefs[Keys.AUTO_BACKUP_ENABLED] = enabled }
+        safeEdit { prefs ->
+            prefs[Keys.AUTO_BACKUP_ENABLED] = enabled
+            if (!enabled) {
+                prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR)
+                prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR_AT_MILLIS)
+            }
+        }
     }
 
     suspend fun recordAutoBackupSync(exportedAtMillis: Long?, signature: String?) {
@@ -304,6 +315,30 @@ class UserPreferencesDataStore @Inject constructor(
             if (!signature.isNullOrBlank()) {
                 prefs[Keys.AUTO_BACKUP_LAST_SYNC_SIGNATURE] = signature
             }
+            prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR)
+            prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR_AT_MILLIS)
+        }
+    }
+
+    suspend fun recordAutoBackupError(
+        error: BackupExportError,
+        failedAtMillis: Long = System.currentTimeMillis(),
+    ) {
+        safeEdit { prefs ->
+            if (error == BackupExportError.NONE) {
+                prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR)
+                prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR_AT_MILLIS)
+            } else {
+                prefs[Keys.AUTO_BACKUP_LAST_ERROR] = error.name
+                prefs[Keys.AUTO_BACKUP_LAST_ERROR_AT_MILLIS] = failedAtMillis
+            }
+        }
+    }
+
+    suspend fun clearAutoBackupError() {
+        safeEdit { prefs ->
+            prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR)
+            prefs.remove(Keys.AUTO_BACKUP_LAST_ERROR_AT_MILLIS)
         }
     }
 
@@ -405,6 +440,8 @@ class UserPreferencesDataStore @Inject constructor(
             val AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")
             val AUTO_BACKUP_LAST_EXPORTED_AT_MILLIS = longPreferencesKey("auto_backup_last_exported_at_millis")
             val AUTO_BACKUP_LAST_SYNC_SIGNATURE = stringPreferencesKey("auto_backup_last_sync_signature")
+            val AUTO_BACKUP_LAST_ERROR = stringPreferencesKey("auto_backup_last_error")
+            val AUTO_BACKUP_LAST_ERROR_AT_MILLIS = longPreferencesKey("auto_backup_last_error_at_millis")
         }
 
         fun parsePreferences(prefs: Preferences): UserPreferences {
@@ -464,6 +501,8 @@ class UserPreferencesDataStore @Inject constructor(
                 autoBackupEnabled = prefs[Keys.AUTO_BACKUP_ENABLED] ?: false,
                 autoBackupLastExportedAtMillis = prefs[Keys.AUTO_BACKUP_LAST_EXPORTED_AT_MILLIS],
                 autoBackupLastSyncSignature = prefs[Keys.AUTO_BACKUP_LAST_SYNC_SIGNATURE]?.takeIf { it.isNotBlank() },
+                autoBackupLastError = BackupExportError.fromName(prefs[Keys.AUTO_BACKUP_LAST_ERROR]),
+                autoBackupLastErrorAtMillis = prefs[Keys.AUTO_BACKUP_LAST_ERROR_AT_MILLIS],
             )
         }
     }

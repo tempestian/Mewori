@@ -63,6 +63,7 @@ object AutoBackupSyncManager {
         hasNewerRemoteBackup: suspend () -> Boolean,
         exportBackup: suspend () -> AutoSyncExportResult,
         onExportSucceeded: suspend (AutoSyncExportResult) -> Unit,
+        onExportFailed: suspend (BackupExportError) -> Unit = {},
     ): Boolean {
         if (!hasLocalChanged()) return false
         if (hasNewerRemoteBackup()) return false
@@ -71,6 +72,12 @@ object AutoBackupSyncManager {
             onExportSucceeded(result)
             return true
         }
+        val effectiveError = if (result.error == BackupExportError.NONE) {
+            BackupExportError.FAILED
+        } else {
+            result.error
+        }
+        onExportFailed(effectiveError)
         return false
     }
 
@@ -109,6 +116,9 @@ object AutoBackupSyncManager {
                     },
                     onExportSucceeded = { result ->
                         userPreferencesDataStore.recordAutoBackupSync(result.exportedAtMillis, result.signature)
+                    },
+                    onExportFailed = { error ->
+                        userPreferencesDataStore.recordAutoBackupError(error, System.currentTimeMillis())
                     },
                 )
             } finally {

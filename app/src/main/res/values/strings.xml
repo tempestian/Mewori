@@ -4,6 +4,7 @@
     <string name="cd_back">Back</string>
     <string name="cd_notifications">Notifications</string>
     <string name="cd_settings">Settings</string>
+    <string name="cd_settings_auto_backup_error">Settings (auto-backup failed)</string>
     <string name="cd_previous_month">Previous month</string>
     <string name="cd_next_month">Next month</string>
     <string name="cd_previous_day">Previous day</string>
@@ -446,7 +447,7 @@
     <string name="settings_backup_export_ok">Backup saved successfully.</string>
     <string name="settings_backup_import_ok">Backup restored. Restarting…</string>
     <string name="settings_backup_failed">Backup operation could not be completed.</string>
-    <string name="settings_backup_too_large">Backup exceeds the 1 GB size limit.</string>
+    <string name="settings_backup_too_large">Backup exceeds the 8 GB size limit.</string>
     <string name="settings_backup_storage_full">Not enough storage space to save the backup.</string>
     <string name="settings_backup_permission_denied">Permission denied while accessing the backup location.</string>
     <string name="settings_backup_io_error">Could not write to the selected backup file.</string>
@@ -874,6 +875,8 @@
     <string name="alarm_queued_more_badge">+%1$d waiting</string>
     <string name="settings_auto_backup_unencrypted_warning">Auto-backups are currently unencrypted. Diary entries and media are saved openly in the sync folder unless you set a password.</string>
     <string name="settings_auto_backup_encrypted_status">Auto-backups are encrypted with your password (AES-256).</string>
+    <string name="settings_auto_backup_last_error_title">Last auto-backup failed</string>
+    <string name="settings_auto_backup_last_error_dated">Last auto-backup failed (%1$s)</string>
     <string name="settings_auto_backup_set_password">Set Password</string>
     <string name="settings_auto_backup_change_password">Change Password</string>
     <string name="settings_auto_backup_password_dialog_title">Auto-Backup Password</string>
