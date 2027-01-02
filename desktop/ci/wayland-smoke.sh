@@ -42,7 +42,7 @@ run() {
     kill -0 "$app_pid" || { echo "FAIL: app exited on $1"; cat "$log"; exit 1; }
     if [ -n "$2" ]; then grep "SELFTEST OK" "$log"; fi
     grim "smoke/$1.png"
-    echo "SHOT_BEGIN $1"; grim -s 0.5 -t jpeg -q 60 - | base64 -w 76; echo "SHOT_END"
+    echo "SHOT_BEGIN $1"; grim - | convert png:- -resize 60% -quality 60 jpg:- | base64 -w 76; echo "SHOT_END"
     cat "$log"
     if grep -E "Exception|Error:" "$log"; then echo "FAIL: errors in the log of $1"; exit 1; fi
     kill "$app_pid"
