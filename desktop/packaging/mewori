@@ -1,4 +1,5 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # Needs Java 17 or newer and a Wayland session.
 DIR="$(dirname "$(readlink -f "$0")")"
-exec java --enable-native-access=ALL-UNNAMED -cp "$DIR/lib/*" com.mewori.desktop.MainKt "$@"
+# GTK takes the Wayland app id from the process name, so this makes it "mewori" instead of "java".
+exec -a mewori java --enable-native-access=ALL-UNNAMED -cp "$DIR/lib/*" com.mewori.desktop.MainKt "$@"
