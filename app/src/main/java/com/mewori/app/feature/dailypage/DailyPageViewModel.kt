@@ -1102,18 +1102,23 @@ class DailyPageViewModel @Inject constructor(
                 } else if (task.alarmEnabled) {
                     alarmScheduler.scheduleTaskAlarm(task.copy(isCompleted = false))
                 }
-            } else if (task.alarmEnabled && currentEpochDay >= LocalDate.now().toEpochDay()) {
-                val fullTask = taskRepository.getTaskById(task.id) ?: task
+            } else {
                 val todayEpoch = LocalDate.now().toEpochDay()
-                if (newCompleted) {
+                if (newCompleted && currentEpochDay <= todayEpoch) {
                     alarmScheduler.dismissActiveNotification(task.id, epochDay = currentEpochDay)
+                    if (currentEpochDay < todayEpoch) {
+                        alarmScheduler.cancelSnoozeForOccurrence(task.id, currentEpochDay)
+                    }
                 }
-                val completedDays = taskRepository.getCompletedEpochDaysFrom(fullTask.id, todayEpoch)
-                alarmScheduler.scheduleTaskAlarm(
-                    task = fullTask,
-                    completedEpochDays = completedDays,
-                    cancelExistingSnooze = newCompleted && currentEpochDay == todayEpoch,
-                )
+                if (task.alarmEnabled && currentEpochDay >= todayEpoch) {
+                    val fullTask = taskRepository.getTaskById(task.id) ?: task
+                    val completedDays = taskRepository.getCompletedEpochDaysFrom(fullTask.id, todayEpoch)
+                    alarmScheduler.scheduleTaskAlarm(
+                        task = fullTask,
+                        completedEpochDays = completedDays,
+                        cancelExistingSnooze = newCompleted && currentEpochDay == todayEpoch,
+                    )
+                }
             }
             MeworiWidgetProvider.requestUpdate(appContext)
         }

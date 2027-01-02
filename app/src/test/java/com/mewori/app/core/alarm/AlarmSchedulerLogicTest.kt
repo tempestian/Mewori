@@ -1148,4 +1148,101 @@ class AlarmSchedulerLogicTest {
         assertFalse(AlarmReceiver.isHabitSnoozeEligible(habit, wednesday, setOf(monday, tuesday), setOf(monday, tuesday), weekStartsOnMonday = true))
         assertTrue(AlarmReceiver.isHabitSnoozeEligible(habit, wednesday, setOf(monday), setOf(monday), weekStartsOnMonday = true))
     }
+
+    @Test
+    fun bootCompletedReceiver_dropsExcludedAndEndedRepeatingTasksEvenWhenNonCheckable() {
+        val day = LocalDate.of(2027, 1, 2)
+        val epochDay = day.toEpochDay()
+        val triggerAtMillis = ZonedDateTime.of(2027, 1, 2, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val bootAtMillis = ZonedDateTime.of(2027, 1, 2, 11, 0, 0, 0, zone).toInstant().toEpochMilli()
+
+        val excludedTask = TaskItem(
+            id = 201L,
+            epochDay = epochDay - 5,
+            title = "Excluded checkable task",
+            itemType = PlanItemType.TASK,
+            repeatRule = SpecialDayRepeat.DAILY,
+            excludedEpochDays = setOf(epochDay),
+            alarmEnabled = true,
+            alarmHour = 9,
+            alarmMinute = 0,
+            isCheckable = true,
+        )
+        val endedTask = TaskItem(
+            id = 202L,
+            epochDay = epochDay - 5,
+            title = "Ended checkable task",
+            itemType = PlanItemType.TASK,
+            repeatRule = SpecialDayRepeat.DAILY,
+            repeatEndEpochDay = epochDay - 1,
+            alarmEnabled = true,
+            alarmHour = 9,
+            alarmMinute = 0,
+            isCheckable = true,
+        )
+        val excludedReminder = TaskItem(
+            id = 203L,
+            epochDay = epochDay - 5,
+            title = "Excluded non-checkable reminder",
+            itemType = PlanItemType.REMINDER,
+            repeatRule = SpecialDayRepeat.DAILY,
+            excludedEpochDays = setOf(epochDay),
+            alarmEnabled = true,
+            alarmHour = 9,
+            alarmMinute = 0,
+            isCheckable = false,
+        )
+        val endedReminder = TaskItem(
+            id = 204L,
+            epochDay = epochDay - 5,
+            title = "Ended non-checkable reminder",
+            itemType = PlanItemType.REMINDER,
+            repeatRule = SpecialDayRepeat.DAILY,
+            repeatEndEpochDay = epochDay - 1,
+            alarmEnabled = true,
+            alarmHour = 9,
+            alarmMinute = 0,
+            isCheckable = false,
+        )
+        val activeReminder = TaskItem(
+            id = 205L,
+            epochDay = epochDay - 5,
+            title = "Active non-checkable reminder",
+            itemType = PlanItemType.REMINDER,
+            repeatRule = SpecialDayRepeat.DAILY,
+            alarmEnabled = true,
+            alarmHour = 9,
+            alarmMinute = 0,
+            isCheckable = false,
+        )
+
+        val persisted = listOf(excludedTask, endedTask, excludedReminder, endedReminder, activeReminder).map { task ->
+            PendingScheduledAlarm(
+                taskId = task.id,
+                title = task.title,
+                notes = "",
+                epochDay = epochDay,
+                triggerAtMillis = triggerAtMillis,
+                reminderOffset = 0,
+            )
+        }
+
+        val plan = BootCompletedReceiver.planScheduledAlarmRecovery(
+            persistedAlarms = persisted,
+            nowMillis = bootAtMillis,
+            activeTasksById = listOf(
+                excludedTask,
+                endedTask,
+                excludedReminder,
+                endedReminder,
+                activeReminder,
+            ).associateBy { it.id },
+        )
+
+        assertEquals(listOf(activeReminder.id), plan.missedAlarms.map { it.scheduled.taskId })
+        assertEquals(
+            setOf(excludedTask.id, endedTask.id, excludedReminder.id, endedReminder.id, activeReminder.id),
+            plan.taskIdsToRemove,
+        )
+    }
 }

@@ -371,12 +371,11 @@ class BootCompletedReceiver : BroadcastReceiver() {
                     specialDay.remindMe
                 }
                 taskId > 0L -> {
-                    val task = activeTasksById[taskId] ?: return false
-                    if (!task.alarmEnabled) return false
-                    if (!task.effectiveCheckable) return true
-                    if (!task.isRepeating) return !task.isCompleted
-                    val completedDays = completedByTask[task.id].orEmpty()
-                    epochDay <= 0L || !completedDays.contains(epochDay)
+                    AlarmReceiver.isTaskSnoozeEligible(
+                        task = activeTasksById[taskId],
+                        epochDay = epochDay,
+                        completedEpochDays = completedByTask[taskId].orEmpty(),
+                    )
                 }
                 else -> false
             }

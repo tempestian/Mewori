@@ -158,6 +158,16 @@ class AlarmScheduler @Inject constructor(
         )
     }
 
+    fun cancelSnoozeForOccurrence(taskId: Long, epochDay: Long) {
+        val matchingSnooze = PendingSnoozeStore.getAll(context).any {
+            it.taskId == taskId && (it.epochDay <= 0L || it.epochDay == epochDay)
+        }
+        if (matchingSnooze) {
+            cancelByRequestCode(requestCodeForSnooze(taskId))
+            PendingSnoozeStore.remove(context, taskId)
+        }
+    }
+
     fun cancelTaskAlarm(taskId: Long) {
         cancelByRequestCode(requestCodeForTask(taskId))
         PendingAlarmStore.remove(context, taskId)

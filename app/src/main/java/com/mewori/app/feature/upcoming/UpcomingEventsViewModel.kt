@@ -414,18 +414,23 @@ class UpcomingEventsViewModel @Inject constructor(
                 } else if (task.alarmEnabled) {
                     alarmScheduler.scheduleTaskAlarm(task.copy(isCompleted = false))
                 }
-            } else if (task.alarmEnabled && occurrenceEpochDay >= LocalDate.now().toEpochDay()) {
-                val fullTask = taskRepository.getTaskById(task.id) ?: task
+            } else {
                 val todayEpoch = LocalDate.now().toEpochDay()
-                if (newCompleted) {
+                if (newCompleted && occurrenceEpochDay <= todayEpoch) {
                     alarmScheduler.dismissActiveNotification(task.id, epochDay = occurrenceEpochDay)
+                    if (occurrenceEpochDay < todayEpoch) {
+                        alarmScheduler.cancelSnoozeForOccurrence(task.id, occurrenceEpochDay)
+                    }
                 }
-                val completedDays = taskRepository.getCompletedEpochDaysFrom(fullTask.id, todayEpoch)
-                alarmScheduler.scheduleTaskAlarm(
-                    task = fullTask,
-                    completedEpochDays = completedDays,
-                    cancelExistingSnooze = newCompleted && occurrenceEpochDay == todayEpoch,
-                )
+                if (task.alarmEnabled && occurrenceEpochDay >= todayEpoch) {
+                    val fullTask = taskRepository.getTaskById(task.id) ?: task
+                    val completedDays = taskRepository.getCompletedEpochDaysFrom(fullTask.id, todayEpoch)
+                    alarmScheduler.scheduleTaskAlarm(
+                        task = fullTask,
+                        completedEpochDays = completedDays,
+                        cancelExistingSnooze = newCompleted && occurrenceEpochDay == todayEpoch,
+                    )
+                }
             }
             MeworiWidgetProvider.requestUpdate(appContext)
         }

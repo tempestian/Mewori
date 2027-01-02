@@ -155,7 +155,7 @@ class HabitCoordinator @Inject constructor(
 
     private suspend fun rescheduleHabitAlarmIfNeeded(habitId: Long, epochDay: Long) {
         val habit = habitRepository.getHabitById(habitId) ?: return
-        if (!habit.alarmEnabled || habit.isArchived) return
+        val alarmTaskId = AlarmScheduler.habitAlarmTaskId(habitId)
         val today = LocalDate.now()
         val todayEpoch = today.toEpochDay()
         val weekStartsOnMonday = ThemePrefsCache.readWeekStartsOnMonday(appContext)
@@ -164,8 +164,37 @@ class HabitCoordinator @Inject constructor(
             fromDate = today,
             weekStartsOnMonday = weekStartsOnMonday,
         )
-        if (epochDay < queryStart.toEpochDay()) return
-        val completions = habitRepository.getAlarmCompletionsFrom(habitId, queryStart.toEpochDay())
+        val queryStartEpoch = queryStart.toEpochDay()
+        if (epochDay < queryStartEpoch) {
+            if (epochDay >= todayEpoch - 1L) {
+                val recentCompletions = habitRepository.getAlarmCompletionsFrom(habitId, epochDay)
+                if (recentCompletions.completedOrSkippedEpochDays.contains(epochDay)) {
+                    alarmScheduler.dismissActiveNotification(
+                        taskId = alarmTaskId,
+                        epochDay = epochDay,
+                    )
+                    alarmScheduler.cancelSnoozeForOccurrence(
+                        taskId = alarmTaskId,
+                        epochDay = epochDay,
+                    )
+                }
+            }
+            return
+        }
+        val completions = habitRepository.getAlarmCompletionsFrom(habitId, queryStartEpoch)
+        if (epochDay <= todayEpoch && completions.completedOrSkippedEpochDays.contains(epochDay)) {
+            alarmScheduler.dismissActiveNotification(
+                taskId = alarmTaskId,
+                epochDay = epochDay,
+            )
+            if (epochDay < todayEpoch) {
+                alarmScheduler.cancelSnoozeForOccurrence(
+                    taskId = alarmTaskId,
+                    epochDay = epochDay,
+                )
+            }
+        }
+        if (!habit.alarmEnabled || habit.isArchived) return
         val periodGoalMet = AlarmScheduler.isFlexibleHabitPeriodGoalMet(
             habit = habit,
             date = today,
@@ -176,7 +205,7 @@ class HabitCoordinator @Inject constructor(
             periodGoalMet
         if (shouldDismissToday) {
             alarmScheduler.dismissActiveNotification(
-                taskId = AlarmScheduler.habitAlarmTaskId(habitId),
+                taskId = alarmTaskId,
                 epochDay = todayEpoch,
             )
         }

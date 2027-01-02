@@ -263,8 +263,7 @@ class AlarmPlaybackService : Service() {
         if (next != null) {
             activateItemPlayback(item = next, alreadyStartedForeground = false)
         } else {
-            currentSnapshot = null
-            stopSelfSafely()
+            stopForegroundPlaybackAndSelf()
         }
     }
 
@@ -305,14 +304,7 @@ class AlarmPlaybackService : Service() {
             activateItemPlayback(item = next, alreadyStartedForeground = false)
             return true
         }
-        currentSnapshot = null
-        timeoutHandler.removeCallbacks(autoStopRunnable)
-        stopAlarmSound()
-        stopVibration()
-        runCatching {
-            getSystemService(NotificationManager::class.java)?.cancel(FOREGROUND_NOTIFICATION_ID)
-        }
-        stopSelfSafely()
+        stopForegroundPlaybackAndSelf()
         return false
     }
 
@@ -341,14 +333,7 @@ class AlarmPlaybackService : Service() {
                 activateItemPlayback(item = result.nextActive, alreadyStartedForeground = false)
                 return
             }
-            currentSnapshot = null
-            timeoutHandler.removeCallbacks(autoStopRunnable)
-            stopAlarmSound()
-            stopVibration()
-            runCatching {
-                getSystemService(NotificationManager::class.java)?.cancel(FOREGROUND_NOTIFICATION_ID)
-            }
-            stopSelfSafely()
+            stopForegroundPlaybackAndSelf()
             return
         }
 
@@ -368,6 +353,20 @@ class AlarmPlaybackService : Service() {
                 broadcastAlarmUpdated(active, queue.queuedCount)
             }
         }
+    }
+
+    private fun stopForegroundPlaybackAndSelf() {
+        currentSnapshot = null
+        timeoutHandler.removeCallbacks(autoStopRunnable)
+        stopAlarmSound()
+        stopVibration()
+        runCatching {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        }
+        runCatching {
+            getSystemService(NotificationManager::class.java)?.cancel(FOREGROUND_NOTIFICATION_ID)
+        }
+        stopSelfSafely()
     }
 
     private fun stopSelfSafely() {
@@ -423,6 +422,9 @@ class AlarmPlaybackService : Service() {
         stopAlarmSound()
         stopVibration()
         releaseWakeLock()
+        runCatching {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        }
         runCatching {
             getSystemService(NotificationManager::class.java)?.cancel(FOREGROUND_NOTIFICATION_ID)
         }
