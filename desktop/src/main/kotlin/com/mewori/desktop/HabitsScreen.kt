@@ -2,6 +2,7 @@ package com.mewori.desktop
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,15 +29,17 @@ fun ColumnScope.HabitsScreen(state: AppState) {
     var title by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("") }
     var time by remember { mutableStateOf("") }
+    // Turkish and most European keyboards type a decimal comma.
+    val count = target.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
+    val validTarget = target.isBlank() || count != null
     val validTime = time.isBlank() || parseTime(time) != null
 
     Title(state.strings["habit_badge_label"])
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(title, { title = it }, Modifier.width(260.dp), singleLine = true, label = { Text(state.strings["habit_editor_title_label"]) })
-        OutlinedTextField(target, { target = it }, Modifier.width(140.dp), singleLine = true, label = { Text("Target (count)") })
+        OutlinedTextField(target, { target = it }, Modifier.width(140.dp), singleLine = true, isError = !validTarget, label = { Text(state.strings["habit_target_label"]) })
         OutlinedTextField(time, { time = it }, Modifier.width(110.dp), singleLine = true, isError = !validTime, label = { Text("HH:MM") })
-        Button(enabled = title.isNotBlank() && validTime, onClick = {
-            val count = target.toDoubleOrNull()?.takeIf { it > 0 }
+        Button(enabled = title.isNotBlank() && validTarget && validTime, onClick = {
             val at = parseTime(time)
             val habit = HabitItem(
                 title = title.trim(),
@@ -58,7 +61,7 @@ fun ColumnScope.HabitsScreen(state: AppState) {
             val stats by live(null, habit.id, today) { state.graph.habits.observeHabitStats(habit.id, today) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(habit.title + if (habit.isArchived) " (${state.strings["habit_archived_badge"]})" else "", Modifier.weight(1f))
-                stats?.let { Text("🔥 ${it.currentStreak}   best ${it.bestStreak}   30d ${(it.completionRate30d * 100).toInt()}%") }
+                stats?.let { Text("🔥 ${it.currentStreak}   ${state.strings["habit_stat_best_streak"]}: ${it.bestStreak}   30d ${(it.completionRate30d * 100).toInt()}%") }
                 TextButton(onClick = { state.graph.write { state.graph.habits.setHabitArchived(habit.id, !habit.isArchived) } }) {
                     Text(state.strings[if (habit.isArchived) "habit_action_restore" else "habit_action_archive"])
                 }

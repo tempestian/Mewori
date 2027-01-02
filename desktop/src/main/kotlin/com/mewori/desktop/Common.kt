@@ -1,6 +1,7 @@
 package com.mewori.desktop
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -11,6 +12,8 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mewori.app.core.util.MeworiDateFormatter
 import com.mewori.app.domain.model.DailyMood
@@ -38,19 +41,23 @@ fun Title(text: String) = Text(text, style = MaterialTheme.typography.headlineSm
 @Composable
 fun Section(text: String) = Text(text, style = MaterialTheme.typography.titleMedium)
 
+/** Previous/next arrow that follows the reading direction. */
+@Composable
+fun Arrow(next: Boolean) = Text(if (next == (LocalLayoutDirection.current == LayoutDirection.Ltr)) "▶" else "◀")
+
 @Composable
 fun DateBar(state: AppState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { state.selectDate(state.date.minusDays(1)) }) { Text("◀") }
+        TextButton(onClick = { state.selectDate(state.date.minusDays(1)) }) { Arrow(false) }
         Title(state.formatDate(state.date))
-        TextButton(onClick = { state.selectDate(state.date.plusDays(1)) }) { Text("▶") }
+        TextButton(onClick = { state.selectDate(state.date.plusDays(1)) }) { Arrow(true) }
         TextButton(onClick = { state.selectDate(LocalDate.now()) }) { Text(state.strings["calendar_today_pill"]) }
     }
 }
 
 @Composable
 fun MoodRow(state: AppState, selected: DailyMood?, onSelect: (DailyMood?) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         DailyMood.entries.forEach { mood ->
             FilterChip(
                 selected = mood == selected,

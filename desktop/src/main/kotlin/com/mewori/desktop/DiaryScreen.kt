@@ -2,6 +2,7 @@ package com.mewori.desktop
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -30,17 +31,20 @@ import java.time.LocalDate
 fun ColumnScope.DiaryScreen(state: AppState) {
     val entries by live(emptyList()) { state.graph.diary.observeAllEntries() }
     DateBar(state)
-    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        LazyColumn(Modifier.width(260.dp)) {
-            items(entries, key = { it.epochDay }) { entry ->
-                val date = LocalDate.ofEpochDay(entry.epochDay)
-                Column(Modifier.fillMaxWidth().clickable { state.selectDate(date) }.padding(vertical = 8.dp)) {
-                    Text("${entry.mood?.emoji.orEmpty()} ${entry.title.ifBlank { state.strings["diary_untitled"] }}")
-                    Text(state.formatDate(date))
+    BoxWithConstraints(Modifier.weight(1f)) {
+        val listWidth = minOf(260.dp, maxWidth * 0.35f)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            LazyColumn(Modifier.width(listWidth)) {
+                items(entries, key = { it.epochDay }) { entry ->
+                    val date = LocalDate.ofEpochDay(entry.epochDay)
+                    Column(Modifier.fillMaxWidth().clickable { state.selectDate(date) }.padding(vertical = 8.dp)) {
+                        Text("${entry.mood?.emoji.orEmpty()} ${entry.title.ifBlank { state.strings["diary_untitled"] }}")
+                        Text(state.formatDate(date))
+                    }
                 }
             }
+            DiaryEditor(state, state.date.toEpochDay())
         }
-        DiaryEditor(state, state.date.toEpochDay())
     }
 }
 
