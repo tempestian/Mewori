@@ -88,6 +88,30 @@ class NotebookPaperGeometryTest {
     }
 
     @Test
+    fun computeSquareGridXs_stepInsetLeavesLeadingAndTrailingEdgesClear() {
+        val step = 28f
+        val width = 360f
+        val ltr = NotebookPaperGeometry.computeSquareGridXs(
+            widthPx = width,
+            stepPx = step,
+            anchorInsetPx = step,
+            isRtl = false,
+        )
+        val rtl = NotebookPaperGeometry.computeSquareGridXs(
+            widthPx = width,
+            stepPx = step,
+            anchorInsetPx = step,
+            isRtl = true,
+        )
+        assertTrue(ltr.isNotEmpty())
+        assertTrue(ltr.all { it > 0f && it < width })
+        assertEquals(step, ltr.first(), 0.001f)
+        assertTrue(rtl.isNotEmpty())
+        assertTrue(rtl.all { it > 0f && it < width })
+        assertEquals(width - step, rtl.last(), 0.001f)
+    }
+
+    @Test
     fun pastelGridTextStart_sitsInsideFirstCellNotOnGridLine() {
         val metrics = PageTemplate.PASTEL_GRID.paperMetrics()
         assertFalse(metrics.hasVerticalMargin)

@@ -224,10 +224,10 @@ fun DailyPageScreen(
         if (lastEpochDay != uiState.epochDay) {
             lastEpochDay = uiState.epochDay
             lastSettledPage = 0
-            pagerState.scrollToPage(0)
             if (playingVoiceNoteId != null) {
                 VoicePlaybackService.stop(context)
             }
+            pagerState.scrollToPage(0)
         }
     }
 

@@ -1306,7 +1306,7 @@ fun DiaryEntryScreen(
                                             val xs = NotebookPaperGeometry.computeSquareGridXs(
                                                 widthPx = size.width,
                                                 stepPx = effectiveStepPx,
-                                                anchorInsetPx = 0f,
+                                                anchorInsetPx = effectiveStepPx,
                                                 isRtl = layoutDirection == LayoutDirection.Rtl,
                                             )
                                             xs.forEach { x ->
