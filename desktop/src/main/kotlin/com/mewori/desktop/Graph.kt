@@ -12,6 +12,7 @@ import com.mewori.app.data.repository.DailyPageRepositoryImpl
 import com.mewori.app.data.repository.DiaryRepositoryImpl
 import com.mewori.app.data.repository.HabitRepositoryImpl
 import com.mewori.app.data.repository.SpecialDayRepositoryImpl
+import com.mewori.app.data.repository.StickerRepositoryImpl
 import com.mewori.app.data.repository.TaskRepositoryImpl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +58,7 @@ class Graph(val dir: File) {
         context, database, database.diaryEntryDao(), database.diaryExtraPageDao(), database.diaryReferenceDao(),
         database.stickerPlacementDao(), database.mediaAttachmentDao(), database.voiceNoteDao(), pages,
     )
+    val stickers = StickerRepositoryImpl(database.stickerPlacementDao())
     val specialDays = SpecialDayRepositoryImpl(context, database.specialDayDao())
     val cycle = CycleLogRepositoryImpl(database, database.cycleLogDao(), preferences)
     val calendar = CalendarRepositoryImpl(
