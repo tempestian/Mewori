@@ -15,5 +15,5 @@ On NixOS, put `gtk3`, `libglvnd`, `mesa`, `libxkbcommon`, `wayland`, `fontconfig
 Data lives in `$XDG_DATA_HOME/mewori` (default `~/.local/share/mewori`).
 Only one copy runs per data folder; starting a second one just exits.
 
-Not ported yet: drawings, stickers, photos and videos, voice notes, PDF export, widgets, app lock,
+Not ported yet: drawings, photos and videos, voice notes, PDF export, widgets, app lock,
 full-screen alarms, backup export, encrypted backups.
