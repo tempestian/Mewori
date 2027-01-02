@@ -67,9 +67,11 @@ val generateR = tasks.register("generateR") {
             }
             appendLine("}")
             appendLine()
-            appendLine("val stringNames: Map<Int, String> = buildMap {")
-            refs["string"].orEmpty().forEach { appendLine("    put(R.string.$it, \"$it\")") }
-            appendLine("}")
+            listOf("string", "drawable").forEach { type ->
+                appendLine("val ${type}Names: Map<Int, String> = buildMap {")
+                refs[type].orEmpty().forEach { appendLine("    put(R.$type.$it, \"$it\")") }
+                appendLine("}")
+            }
         }
         outDir.get().file("R.kt").asFile.writeText(text)
     }
@@ -80,11 +82,15 @@ kotlin.sourceSets.main {
     kotlin.srcDir(generateR)
 }
 
-// Reuse the Android translations.
+// Reuse the Android translations and stickers.
 tasks.processResources {
     from(appRes) {
         include("values*/strings.xml")
         into("i18n")
+    }
+    from(appRes) {
+        include("drawable/sticker_*.xml")
+        into("stickers")
     }
 }
 
