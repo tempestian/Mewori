@@ -137,21 +137,19 @@ fun ColumnScope.SettingsScreen(state: AppState) {
             }
         }
         Toggle(state.strings["settings_week_start_title"], prefs.weekStartsOnMonday) { graph.write { graph.preferences.setWeekStartsOnMonday(it) } }
-        Toggle("24h", prefs.use24HourTime) { graph.write { graph.preferences.setUse24HourTime(it) } }
+        Toggle(state.strings["settings_time_format_12h_title"], !prefs.use24HourTime) { graph.write { graph.preferences.setUse24HourTime(!it) } }
         Toggle(state.strings["settings_cycle_tracking_title"], prefs.cycleTrackingEnabled) { graph.write { graph.preferences.setCycleTrackingEnabled(it) } }
 
-        Section("Android backup (.mewori, unencrypted)")
-        Text("Replaces the data here. Photos, videos and voice notes are not imported.")
+        Section(state.strings["settings_backup_title"])
+        Text(state.strings["desktop_import_desc"])
         if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
-            OutlinedTextField(path, { path = it }, Modifier.width(420.dp), singleLine = true, label = { Text("/path/to/backup.mewori") })
+            OutlinedTextField(path, { path = it }, Modifier.width(420.dp), singleLine = true, label = { Text(state.strings["desktop_import_path"]) })
             Button(enabled = path.isNotBlank(), onClick = {
                 scope.launch {
                     val result = withContext(Dispatchers.IO) { BackupImport.stage(File(path.trim()), graph.dir) }
-                    message = result.fold(
-                        { "Ready. Restart Mewori to finish the import." },
-                        { "Import failed: ${it.message}" },
-                    )
+                    result.onFailure { System.err.println("Mewori: import failed: $it") }
+                    message = state.strings[if (result.isSuccess) "desktop_import_ready" else "desktop_import_failed"]
                 }
             }) { Text(state.strings["settings_backup_import"]) }
         }
